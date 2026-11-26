@@ -502,13 +502,13 @@ async function boot(){
   if(FH&&FSA)screenLogin();else screenWelcome();
 }
 function screenWelcome(){
-  L(`<h1>Jourish Home</h1><p>حسابات مشروع البناء – بيانات مشفّرة</p>
+  L(`<h1>Jourish Home</h1><p>حسابات مشروع البناء – بيانات مشفّرة</p>${location.protocol==="file:"?'<div class="note" style="background:var(--bad-bg);border-color:var(--bad-line)">⚠️ <b>هذي النسخة المحلية القديمة.</b> استخدم الرابط: <b dir="ltr">latayfeh.github.io/jourish</b></div>':""}
   <button class="btn full" onclick="useDbx()">☁️ ${dbxLinked()?'فتح من Dropbox':'ربط مع Dropbox'} ${FSA?'':'(للجوال)'}</button>
   ${FSA?`<button class="btn sec full" onclick="A.openFile()">📁 فتح ملف من الكمبيوتر (Jourish_Home.data)</button>`:'<div class="note">على الجوال استخدم Dropbox. فتح الملفات مباشرة يشتغل على Chrome وEdge في الكمبيوتر بس.</div>'}
   <button class="lnk" onclick="screenCreate()">إنشاء قاعدة بيانات جديدة</button><div class="err" id="err"></div>`);
 }
 function screenLogin(){
-  L(`<h1>Jourish Home</h1><p>أدخل الباسورد لفتح الحسابات</p>${MODE==='dbx'?'<div class="pill" style="display:inline-block;margin-bottom:6px">☁️ متصل بـ Dropbox</div>':''}
+  L(`<h1>Jourish Home</h1><p>أدخل الباسورد لفتح الحسابات</p>${location.protocol==="file:"?'<div class="note" style="background:var(--bad-bg);border-color:var(--bad-line)">⚠️ <b>هذي النسخة المحلية القديمة.</b> بياناتك الحين في Dropbox، واستخدم الرابط: <b dir="ltr">latayfeh.github.io/jourish</b>. أي تعديل هنا ما يوصل للجوال.</div>':""}${MODE==='dbx'?'<div class="pill" style="display:inline-block;margin-bottom:6px">☁️ متصل بـ Dropbox</div>':''}
   <label>الباسورد</label><input type="password" id="pw" autofocus onkeydown="if(event.key=='Enter')A.login()">
   <button class="btn full" onclick="A.login()">دخول</button><div class="err" id="err"></div>
   <button class="lnk" onclick="clearLogin()">مسح الحقل</button><br>
@@ -743,7 +743,7 @@ function attBoxHTML(t,rid){
 }
 A.attRefresh=(t,rid)=>{const b=$('#attbox');if(b)b.outerHTML=attBoxHTML(t,rid)};
 A.attAdd=(t,rid)=>{
-  if(MODE!=='dbx')return info('المرفقات تنحفظ مشفّرة في Dropbox. افتح التطبيق من الرابط (latayfeh.github.io/jourish) وهو مربوط مع Dropbox.');
+  if(MODE!=='dbx')return info(location.protocol==='file:'?'أنت فاتح النسخة المحلية القديمة من الكمبيوتر، وهذي ما فيها Dropbox. افتح الرابط: latayfeh.github.io/jourish، والمرفقات تشتغل هناك.':'المرفقات تنحفظ مشفّرة في Dropbox. هذا المتصفح مو مربوط للحين: اقفل التطبيق 🔒 واضغط «ربط مع Dropbox».','المرفقات تحتاج Dropbox');
   const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='image/*,application/pdf,.doc,.docx,.xls,.xlsx';
   i.onchange=async()=>{const fs=[...i.files];if(!fs.length)return;let ok=0;
     for(const f of fs){
