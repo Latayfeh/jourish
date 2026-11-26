@@ -345,7 +345,8 @@ async function idbSet(k,v){try{const d=await idb();d.transaction('k','readwrite'
 function emptyState(){return{v:1,expenses:[],custody:[],vendors:[],vledger:[],transfers:[],rent:[],rentPays:[],land:[],budget:[],bank:[],
  settings:{rates:{ILS:1,JOD:5.22,USD:3.65,AED:0.99},ratesConfirmed:false,sources:['جمال','قيصل','تامر','تغريد'],categories:[],custodians:['ابوعادل','ام سامح','ابوعمار'],
  banks:{UAE:[],Jordan:[],Palestine:[]},countries:{UAE:'الإمارات',Jordan:'الأردن',Palestine:'فلسطين'},email:'',lockMin:10,lastBackup:'',
- phases:[{id:'p1',short:'الأولى',name:'المرحلة الأولى',desc:'المحلات والبناء والتشطيبات'},{id:'p2',short:'الثانية',name:'المرحلة الثانية',desc:'تشطيبات الشقق والروف'}],
+ phases:[{id:'p0',short:'العامة',name:'المرحلة العامة',desc:'الهيكل ومواد البناء والأعمال المشتركة'},{id:'p1',short:'الأولى',name:'المرحلة الأولى',desc:'المحلات وتشطيباتها'},{id:'p2',short:'الثانية',name:'المرحلة الثانية',desc:'تشطيبات الشقق والروف'}],
+ generalKeys:['حفر','باجر','معلم بناء','معلم - البناء','مواد بناء','قصارة خارجي','قصير خارجي','حديد','باطون','اسمنت','طوب','بلوك','رمل','حصمة','صبة','عظم'],
  activePhase:'p2',
  phaseRules:[{l:'الكهربائي',k:'كهرب',cut:'2026-06-01'},{l:'الموسرجي',k:'مواسير|موسرجي|سباك',cut:'2026-06-01'},{l:'القصارة الداخلية',k:'قصار',not:'خارج',cut:'2026-06-01'},{l:'المنيوم',k:'منيوم',cut:'2026-06-01'}],
  vclosed:{},parties:[],
@@ -357,9 +358,25 @@ const phN=id=>{const p=PH().find(x=>x.id===id);return p?p.name+' – '+p.desc:'�
 const inPh=x=>!ST.ph||x.phase===ST.ph;
 const EXP=()=>S.expenses.filter(inPh);
 const ruleOf=t=>S.settings.phaseRules.find(r=>new RegExp(r.k).test(t)&&!(r.not&&new RegExp(r.not).test(t)));
-function phaseFor(text,date){const r=ruleOf(text||'');return r&&date&&date>r.cut?'p2':'p1'}
+/* المرحلة العامة: أي قيد نوعه أو وصفه فيه كلمة من "كلمات المرحلة العامة" (الإعدادات) */
+const isGeneral=t=>{const n=nz(t);return (S.settings.generalKeys||[]).some(k=>nz(k)&&n.includes(nz(k)))};
+function phaseFor(text,date){if(PH().some(p=>p.id==='p0')&&isGeneral(text||''))return 'p0';const r=ruleOf(text||'');return r&&date&&date>r.cut?'p2':'p1'}
+/* يحط القيود العامة على المرحلة العامة. يرجّع لقطة للتراجع وعدد القيود اللي انتقلت */
+function applyGeneral(){
+  const vn=id=>(S.vendors.find(v=>v.id===id)||{}).name||'';let n=0;
+  const mv=(x,t)=>{if(x.phase!=='p0'&&isGeneral(t)){x.phase='p0';n++}};
+  S.expenses.forEach(e=>mv(e,(e.cat||'')+' '+(e.desc||'')));
+  S.vledger.forEach(x=>mv(x,vn(x.vendor)+' '+(x.desc||'')));
+  S.custody.forEach(x=>mv(x,(x.cat||'')+' '+(x.desc||'')));
+  S.budget.forEach(b=>mv(b,b.cat||''));
+  return n;
+}
 function migrate(){
   let ch=0;S.bank=S.bank||[];
+  const st=S.settings;
+  if(!st.phases.some(p=>p.id==='p0')){st.phases.unshift({id:'p0',short:'العامة',name:'المرحلة العامة',desc:'الهيكل ومواد البناء والأعمال المشتركة'});ch++}
+  const p1=st.phases.find(p=>p.id==='p1');if(p1&&p1.desc==='المحلات والبناء والتشطيبات'){p1.desc='المحلات وتشطيباتها';ch++}
+  if(!st.p0Migrated){const n=applyGeneral();st.p0Migrated=today();ch++;if(n)UI.p0moved=n}
   const vn=id=>(S.vendors.find(v=>v.id===id)||{}).name||'';
   S.expenses.forEach(e=>{if(!e.phase){e.phase=phaseFor(e.cat+' '+e.desc,e.date);ch++}});
   S.vledger.forEach(x=>{if(!x.phase){x.phase=phaseFor(vn(x.vendor)+' '+x.desc,x.date);ch++}});
@@ -607,7 +624,8 @@ A.recover=async()=>{
     S=JSON.parse(td.decode(await aesDec(DEK,FILE.d)));FILE.pw=await wrap(p1,raw);await persist();A.enter();
   }catch(e){await new Promise(r=>setTimeout(r,1200));E('المفتاح غير صحيح')}
 };
-A.enter=()=>{$('#login').classList.add('hide');$('#app').classList.remove('hide');S.settings=Object.assign(emptyState().settings,S.settings);const ch=migrate();go(location.hash.slice(1)||'dash');armIdle();if(ch)save()};
+A.enter=()=>{$('#login').classList.add('hide');$('#app').classList.remove('hide');S.settings=Object.assign(emptyState().settings,S.settings);const ch=migrate();go(location.hash.slice(1)||'dash');armIdle();if(ch)save();
+  if(UI.p0moved){const n=UI.p0moved;UI.p0moved=0;setTimeout(()=>toast(`🏗 نقلنا ${n} قيد للمرحلة العامة (مواد البناء، ومعلم البناء، والحفر…)`),400)}};
 A.lock=async()=>{clearTimeout(saveT);clearTimeout(idleT);clearTimeout(vT);if(S&&dirty)await persist();V=null;VDEK=null;S=null;DEK=null;FILE=null;$('#app').classList.add('hide');$('#login').classList.remove('hide');$('#modal').innerHTML='';screenLogin()};
 let idleArmed=false;
 function idleReset(){clearTimeout(idleT);if(S)idleT=setTimeout(()=>{if(S)A.lock()},(S.settings.lockMin||10)*60000);
@@ -1148,7 +1166,7 @@ function phReview(){
     .filter(r=>r.date&&r.date>cut&&r.phase==='p1'&&!r.ok&&!cfgS().phOk?.[r.t+r.id]&&!ruleOf(r.m));
   if(!rows.length)return '';
   return `<details class="panel" open><summary style="cursor:pointer;font-weight:700">🔎 راجع: ${rows.length} قيد بعد ${cut} محسوب على المرحلة الأولى</summary>
-  <div class="mut" style="margin:6px 0">هذي قيود من أنواع غير الكهرباء والمواسير والقصارة الداخلية والمنيوم. حدّد مرحلة كل واحد، أو اضغط ✓ لو هو فعلاً من المرحلة الأولى.</div>
+  <div class="mut" style="margin:6px 0">هذي قيود من أنواع مو عامة (مو مواد بناء أو معلم بناء أو حفر) ومو كهرباء أو مواسير أو قصارة داخلية أو منيوم. حدّد مرحلة كل واحد، أو اضغط ✓ لو هو فعلاً من المرحلة الأولى.</div>
   ${table([{l:'التاريخ',k:'date'},{l:'التفاصيل',k:'txt'},{l:'النوع',k:'cat'},{l:'المبلغ',n:1,f:r=>fmt(r.amt)},{l:'',f:r=>`<button class="btn sm" onclick="A.setPh('${r.t}','${r.id}','p2')">➜ الثانية</button> <button class="btn sec sm" onclick="A.setPh('${r.t}','${r.id}','p1')">✓ الأولى</button>`}],byDate(rows),{actions:false})}</details>`;
 }
 A.setPh=(t,id,p)=>{const x=S[t].find(r=>r.id===id);if(!x)return;x.phase=p;if(p==='p1'){cfgS().phOk=cfgS().phOk||{};cfgS().phOk[t+id]=1}save();render()};
@@ -1194,6 +1212,8 @@ R.settings=()=>{
    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rc" style="width:auto" ${c.ratesConfirmed?'checked':''}> الأسعار مؤكدة</label>
    <div class="mut" style="font-size:12px;margin-top:6px">هذا السعر الافتراضي فقط. كل قيد يحتفظ بسعره الخاص ويمكن تعديله يدوياً.</div></div>
   <div class="panel"><h3>المراحل</h3>${PH().map(p=>`<div style="padding:5px 0;border-bottom:1px solid var(--line)"><b>${esc(p.name)}</b> – ${esc(p.desc)}</div>`).join('')}
+   <label>🏗 كلمات المرحلة العامة <span class="mut">(أي قيد نوعه أو وصفه فيه وحدة منها ينحط على المرحلة العامة)</span></label>${chips('generalKeys','',c.generalKeys||[])}
+   <div class="dft" style="margin-top:4px"><button class="btn sec sm" type="button" onclick="A.reGeneral()">🏗 طبّق الكلمات على القيود الحالية</button></div>
    <label for="s_ap">المرحلة الحالية (تنحط تلقائياً للقيود الجديدة)</label><select id="s_ap">${PH().map(p=>`<option value="${p.id}" ${c.activePhase===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
    <div class="mut" style="font-size:12px;margin-top:8px">الفصل التلقائي حسب التاريخ: ${c.phaseRules.map(r=>esc(r.l)).join('، ')}: لحد ${esc((c.phaseRules[0]||{}).cut||'')} المرحلة الأولى، وبعده الثانية. باقي الأنواع على الأولى وتراجعها من صفحة التقدير والإنجاز.</div></div>
   <div class="panel"><h3>اختصارات لوحة المفاتيح</h3>${shortcutsHTML()}</div></div>
@@ -1542,6 +1562,7 @@ function dupGroups(){
   const by={};S.expenses.forEach(e=>{if(!e.date)return;const k=e.date+'|'+Math.round(e.amt*100)+'|'+nz(e.desc);(by[k]=by[k]||[]).push(e)});
   const ign=cfgS().cleanIgnore||[];return Object.entries(by).filter(([k,g])=>g.length>1&&!ign.includes('dup:'+k)).map(([k,g])=>({k,rows:g}));
 }
+A.reGeneral=()=>{const undo=snapUndo();const n=applyGeneral();save();render();toast(n?`🏗 انتقل ${n} قيد للمرحلة العامة`:'كل القيود العامة في مكانها ✓',n?undo:null)};
 const cleanCount=()=>{try{return similarGroups().length+dupGroups().length}catch(e){return 0}};
 function cleanHTML(){
   const sg=similarGroups(),dg=dupGroups();UI.sg=sg;UI.dg=dg;
