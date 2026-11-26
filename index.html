@@ -2024,11 +2024,16 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){if($('#dlg').innerHTML)dlgCancel();else if($('#modal').innerHTML)closeM();else $('#nav').classList.remove('open');return}
   if(e.key==='Enter'&&!e.shiftKey&&$('#modal .mod')&&!$('#dlg').innerHTML){const t=e.target;if(t.tagName==='TEXTAREA'||t.tagName==='BUTTON'||t.type==='checkbox')return;if(t.getAttribute('list'))return;const b=$('#fsave');if(b){e.preventDefault();b.click()}}
 });
+/* القوائم المنسدلة (datalist): المتصفح يفلتر حسب النص الموجود، فلما الحقل معبّى ما بيبيّن غير خيار واحد.
+   الحل: لما تدخل الحقل نفضّيه مؤقتاً (القيمة القديمة تظهر باهتة) فتطلع كل الخيارات، وإذا طلعت بدون ما تختار ترجع القيمة. */
+document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.matches&&t.matches('input[list]')&&t.value){t.dataset.prev=t.value;t.dataset.ph=t.placeholder||'';t.placeholder=t.value;t.value=''}});
+document.addEventListener('focusout',e=>{const t=e.target;if(!(t&&t.matches&&t.matches('input[list]'))||t.dataset.prev==null)return;
+  if(!t.value.trim())t.value=t.dataset.prev;t.placeholder=t.dataset.ph||'';delete t.dataset.prev;delete t.dataset.ph});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v14';
+const APP_VER='v15';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
