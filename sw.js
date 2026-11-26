@@ -1,7 +1,7 @@
 /* Jourish Home – service worker
    يخزّن ملفات التطبيق (الكود والأيقونات فقط) عشان ينفتح بسرعة وبدون إنترنت.
    البيانات ما تنخزّن هنا أبداً: تنقرأ من Dropbox مشفّرة وتنفك داخل التطبيق. */
-const CACHE = 'jourish-v9';
+const CACHE = 'jourish-v10';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
