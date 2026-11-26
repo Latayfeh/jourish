@@ -1201,7 +1201,7 @@ R.bank=()=>{
   ${sumBox({l:'الرصيد الحالي · '+esc(a.name),v:fmt(bal)+' '+cur,s:(cur!=='ILS'?'≈ '+fmt(bal*rateOf(cur))+' ₪ · ':'')+all.length+' حركة',bad:bal<0},
      [{l:'مجموع الداخل',v:fmt(inn)+' '+cur,c:'pos'},{l:'مجموع الخارج',v:fmt(out)+' '+cur,c:'neg'},{l:'الرصيد الافتتاحي',v:fmt(a.open||0)+' '+cur,s:a.openDate?esc(a.openDate):'بدون تاريخ'}],
      [chipsRow('من وين أجت',byP(1).map(x=>[x.l,x.v]),{tot:inn}),chipsRow('لوين راحت',byP(-1).map(x=>[x.l,x.v]),{tot:out})])}
-  <div class="tool"><button class="btn" onclick="A.bankAdd('in')">⬇ وصلني / إيداع</button><button class="btn" onclick="A.bankAdd('out')">⬆ حوّلت / سحب</button><button class="btn sec" onclick="A.bankAdd('xfer')">⇄ بين حساباتي</button><button class="btn sec" onclick="A.bankImport()">📄 استيراد كشف البنك</button><button class="btn sec" onclick="A.accEdit()">✏️ الرصيد الافتتاحي</button>
+  <div class="tool"><button class="btn" onclick="A.bankAdd('in')">⬇ وصلني / إيداع</button><button class="btn" onclick="A.bankAdd('out')">⬆ حوّلت / سحب</button><button class="btn sec" onclick="A.bankAdd('xfer')">⇄ بين حساباتي</button><button class="btn sec" onclick="A.bankImport()">📄 استيراد كشف البنك</button><button class="btn sec" onclick="A.bankPaste()">📋 لصق من Excel</button><button class="btn sec" onclick="A.accEdit()">✏️ الرصيد الافتتاحي</button>
    <span style="display:flex;gap:6px;align-items:center"><input id="recv" type="number" step="any" placeholder="رصيد كشف البنك الفعلي" style="min-width:190px"><button class="btn sec" onclick="A.recon()">⚖️ طابق</button></span><span id="reco"></span></div>`+
   table([{l:'التاريخ',f:dateF},{l:'الحركة',f:m=>m.incoming?'<span class="pos">تحويل وارد من '+esc(accOf(m.acc).name)+'</span>':m.type==='xfer'?'<span class="neg">تحويل إلى '+esc(accOf(m.toAcc).name)+'</span>':m.type==='in'?'<span class="pos">إيداع</span>':'<span class="neg">سحب / صرف</span>'},{l:'الجهة',k:'party'},{l:'البيان',k:'desc'},{l:'داخل',n:1,f:m=>m.sg>0?fmt(m.sg):''},{l:'خارج',n:1,f:m=>m.sg<0?fmt(-m.sg):''},{l:'الرصيد',n:1,f:m=>`<b>${fmt(m.bal)}</b>`},{l:'المرجع',k:'ref'}],[...all].reverse(),{tab:'bank'});
 };
@@ -1211,11 +1211,13 @@ const loadJs=src=>new Promise((res,rej)=>{if([...document.scripts].some(s=>s.src
 const AR_DIG=t=>String(t??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
 function parseAmt(v){let t=AR_DIG(v).trim();if(!t)return null;let neg=/^\(.*\)$/.test(t)||/-\s*$/.test(t)||/^-/.test(t)||/\bDR\b|مدين/i.test(t);
   t=t.replace(/[^\d.,]/g,'');if(!t)return null;if(/,\d{1,2}$/.test(t)&&!/\./.test(t))t=t.replace(/\./g,'').replace(',','.');else t=t.replace(/,/g,'');const n=parseFloat(t);return isNaN(n)?null:(neg?-n:n)}
-function parseDate(v){let t=AR_DIG(v).trim();if(!t)return '';let m;
+function parseDate(v){if(v instanceof Date&&!isNaN(v))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');let t=AR_DIG(v).trim();if(!t)return '';let m;
   if(m=t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/))return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
   if(m=t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/)){let y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`}
   const mon={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
   if(m=t.match(/^(\d{1,2})[-\s/]([a-z]{3})[a-z]*[-\s/,]+(\d{2,4})/i)){const mm=mon[m[2].toLowerCase()];if(mm){let y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${String(mm).padStart(2,'0')}-${m[1].padStart(2,'0')}`}}
+  if(m=t.match(/^(\d{1,2})[-\s/.]([a-z]{3})[a-z]*\.?$/i)){const mm=mon[m[2].toLowerCase()];if(mm){UI.noYear=1;const y=(UI.stmt&&UI.stmt.year)||new Date().getFullYear();return `${y}-${String(mm).padStart(2,'0')}-${m[1].padStart(2,'0')}`}}
+  if(m=t.match(/^([a-z]{3})[a-z]*[-\s/.](\d{1,2})$/i)){const mm=mon[m[1].toLowerCase()];if(mm){UI.noYear=1;const y=(UI.stmt&&UI.stmt.year)||new Date().getFullYear();return `${y}-${String(mm).padStart(2,'0')}-${m[2].padStart(2,'0')}`}}
   if(/^\d{5}$/.test(t)){const d=new Date(Date.UTC(1899,11,30)+(+t)*864e5);return d.toISOString().slice(0,10)}
   return ''}
 function parseCsv(txt){const d=[',',';','\t'].map(c=>[c,(txt.split('\n')[0]||'').split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];const rows=[];let row=[],cell='',q=false;
@@ -1228,8 +1230,8 @@ function arFix(its){const out=[];let buf=[];const ar=it=>/[؀-ۿ]/.test(it.s)&&!
 async function readSheet(f){
   const name=f.name.toLowerCase();
   if(name.endsWith('.csv')||name.endsWith('.txt'))return parseCsv(await f.text());
-  if(/\.xlsx?$/.test(name)){await loadJs('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:false});
-    const ws=wb.Sheets[wb.SheetNames[0]];return XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}).filter(r=>r.some(c=>String(c).trim()))}
+  if(/\.xlsx?$/.test(name)){await loadJs('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+    const ws=wb.Sheets[wb.SheetNames[0]];return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}).map(r=>r.map(c=>c instanceof Date?parseDate(c):typeof c==='number'?String(c):c)).filter(r=>r.some(c=>String(c).trim()))}
   if(name.endsWith('.pdf')){await loadJs('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;const out=[];
     for(let pn=1;pn<=pdf.numPages;pn++){const tc=await (await pdf.getPage(pn)).getTextContent();const lines={};
@@ -1273,7 +1275,19 @@ function guessMap(rows){
   let h=0,best=-1;rows.slice(0,25).forEach((r,i)=>{const sc=r.filter(c=>Object.values(HK).some(re=>re.test(String(c)))).length;if(sc>best){best=sc;h=i}});
   const hr=rows[h]||[],m={head:best>=2?h:-1};
   Object.keys(HK).forEach(k=>{const i=hr.findIndex(c=>HK[k].test(String(c)));m[k]=best>=2?i:-1});
-  if(m.head<0){const r=rows.find(r=>r.some(c=>parseDate(c)))||[];m.date=r.findIndex(c=>parseDate(c));const nums=r.map((c,i)=>parseAmt(c)!==null&&i!==m.date?i:-1).filter(i=>i>=0);m.amount=nums[0]??-1;m.bal=nums.length>1?nums[nums.length-1]:-1;m.desc=r.findIndex((c,i)=>i!==m.date&&!nums.includes(i)&&String(c).trim().length>3)}
+  if(m.head<0){
+    const dr=rows.filter(r=>r.some(c=>parseDate(c))).slice(0,200),w=Math.max(0,...dr.map(r=>r.length));
+    const dc=[];for(let i=0;i<w;i++)dc[i]=dr.filter(r=>parseDate(r[i])).length;m.date=dc.indexOf(Math.max(...dc));
+    const nc=[],tc=[];for(let i=0;i<w;i++){if(i===m.date){nc[i]=0;tc[i]=0;continue}nc[i]=dr.filter(r=>parseAmt(r[i])!==null&&/\d/.test(String(r[i]))).length;tc[i]=dr.filter(r=>String(r[i]??'').trim()&&parseAmt(r[i])===null).length}
+    const nums=nc.map((n,i)=>n>=Math.max(1,dr.length*0.1)?i:-1).filter(i=>i>=0);m.desc=tc.indexOf(Math.max(...tc));
+    const both=(a,b)=>dr.filter(r=>parseAmt(r[a])!==null&&parseAmt(r[b])!==null).length;
+    if(nums.length>=2&&both(nums[0],nums[1])<=dr.length*0.1){
+      /* عمودين منفصلين: اللي أوصافه فيها "من / وصل / إيداع" هو الداخل */
+      const inWord=/تحويل من|^من |وصل|ايداع|إيداع|استلام|from/i,sc=i=>dr.filter(r=>parseAmt(r[i])!==null&&inWord.test(String(r[m.desc]??''))).length;
+      const [a,b]=nums;if(sc(b)>sc(a)){m.credit=b;m.debit=a}else{m.credit=a;m.debit=b}
+      m.bal=nums.length>2?nums[nums.length-1]:-1;
+    }else{m.amount=nums[0]??-1;m.bal=nums.length>1?nums[nums.length-1]:-1}
+  }
   return m;
 }
 function stmtRows(rows,m){
@@ -1288,12 +1302,23 @@ function stmtRows(rows,m){
     out.push({i,date,amt,desc,bal,ref,dup,on:!dup})});
   return out;
 }
+A.bankPaste=()=>{
+  if(!accOf(ST.acc).id)return info('اختر حساب البنك أول');
+  UI.res=null;dlg(`<div class="dhd"><h3>📋 لصق حركات من Excel</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <div class="note">في Excel حدّد الصفوف (التاريخ، البيان، الداخل، الخارج)، واضغط <b>Ctrl+C</b>، وبعدها الصقها هنا بـ <b>Ctrl+V</b>. ما يحتاج سطر عناوين.</div>
+   <textarea id="pst" rows="10" dir="auto" placeholder="الصق هنا…" style="font-family:Consolas,monospace;font-size:13px"></textarea>
+   <div class="dft"><button class="btn" type="button" onclick="A.pasteGo()">متابعة</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div>`);
+  $('#dlg .mod>div').style.maxWidth='680px';setTimeout(()=>{const x=$('#pst');x&&x.focus()},50);
+};
+A.pasteGo=()=>{const t=$('#pst').value;if(!t.trim())return toast('الصق الصفوف أول',null,1);dlgClose();
+  UI.noYear=0;UI.stmt={rows:parseCsv(t.replace(/\r/g,'')),name:'لصق من Excel'};UI.stmt.map=guessMap(UI.stmt.rows);A.stmtUI()};
+A.stmtYear=y=>{UI.stmt.year=+y;A.stmtUI()};
 A.bankImport=()=>{
   if(!accOf(ST.acc).id)return info('اختر حساب البنك أول');
   const inp=document.createElement('input');inp.type='file';inp.accept='.xlsx,.xls,.csv,.pdf,.txt';
   inp.onchange=async()=>{const f=inp.files[0];if(!f)return;toast('جاري قراءة الكشف…');
-    try{UI.stmt={rows:await readSheet(f),name:f.name};UI.stmt.map=guessMap(UI.stmt.rows);document.querySelector('.toast')?.remove();A.stmtUI()}
-    catch(e){toast(e.message==='pdf-image'?'ملف الـ PDF صورة (مصوّر) وما فيه نص. نزّل الكشف من البنك أونلاين بصيغة Excel أو PDF نصّي.':e.message==='type'?'نوع الملف غير مدعوم. استخدم Excel أو CSV أو PDF':'تعذّر قراءة الملف: '+e.message,null,1)}};
+    try{UI.noYear=0;UI.stmt={rows:await readSheet(f),name:f.name};UI.stmt.map=guessMap(UI.stmt.rows);document.querySelector('.toast')?.remove();A.stmtUI()}
+    catch(e){toast(/password|encrypt|CFB|zip/i.test(e.message)?'ملف الإكسل محمي بكلمة سر، فما ينقرأ. افتحه في Excel وانسخ الصفوف واستخدم «📋 لصق من Excel»، أو احفظ نسخة بدون كلمة سر.':e.message==='pdf-image'?'ملف الـ PDF صورة (مصوّر) وما فيه نص. نزّل الكشف من البنك أونلاين بصيغة Excel أو PDF نصّي.':e.message==='type'?'نوع الملف غير مدعوم. استخدم Excel أو CSV أو PDF':'تعذّر قراءة الملف: '+e.message,null,1)}};
   inp.click();
 };
 A.stmtUI=()=>{
@@ -1305,6 +1330,7 @@ A.stmtUI=()=>{
   $('#modal').innerHTML=`<div class="mod repov" onclick="if(event.target===this)closeM(true)"><div role="dialog" aria-modal="true" style="background:var(--card)">
    <div class="reptool" style="background:var(--card)"><b>📄 استيراد كشف إلى «${esc(a.name)}» · ${esc(st.name)}</b><button class="x" type="button" onclick="closeM(true)" aria-label="إغلاق">✕</button></div>
    <div class="alert ${R_.length?'ok':'bad'}" style="margin:4px 0 10px">${R_.length?`✓ ${isAB?'تعرّفنا على <b>كشف البنك العربي</b>':'قرأنا الكشف'}: <b>${R_.length}</b> حركة${ds.length?` من <b>${esc(ds[ds.length-1])}</b> إلى <b>${esc(ds[0])}</b>`:''}. راجعها تحت واضغط استيراد.`:'ما قدرنا نتعرّف على الحركات تلقائياً. حدد الأعمدة من «تعديل الأعمدة» تحت.'}</div>
+   ${UI.noYear?`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">📅 التواريخ في الملف بدون سنة (مثل 06-Aug). اختر السنة: <select style="width:auto" onchange="A.stmtYear(this.value)">${[0,1,2,3].map(k=>{const y=new Date().getFullYear()-k;return `<option ${(st.year||new Date().getFullYear())===y?'selected':''}>${y}</option>`}).join('')}</select> <span class="mut" style="font-size:12px">لو الكشف يعدّي من سنة لسنة، قسّمه واستورد كل سنة لحالها.</span></div>`:''}
    <details class="more" ${adv?'open':''} ontoggle="UI.stmt.adv=this.open"><summary>⚙️ تعديل الأعمدة (متقدم – لو الحركات طالعة غلط)</summary>
    <div class="row2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
     <div><label>سطر العناوين</label><select onchange="UI.stmt.map.head=+this.value;A.stmtUI()"><option value="-1">ما فيه</option>${st.rows.slice(0,25).map((r,i)=>`<option value="${i}" ${m.head===i?'selected':''}>سطر ${i+1}: ${esc(r.join(' | ').slice(0,30))}</option>`).join('')}</select></div>
@@ -1832,7 +1858,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v10';
+const APP_VER='v11';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
