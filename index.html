@@ -347,7 +347,7 @@ async function idbSet(k,v){try{const d=await idb();d.transaction('k','readwrite'
 function emptyState(){return{v:1,expenses:[],custody:[],vendors:[],vledger:[],transfers:[],rent:[],rentPays:[],land:[],budget:[],bank:[],
  settings:{rates:{ILS:1,JOD:5.22,USD:3.65,AED:0.99},ratesConfirmed:false,sources:['جمال','قيصل','تامر','تغريد'],categories:[],custodians:['ابوعادل','ام سامح','ابوعمار'],
  banks:{UAE:[],Jordan:[],Palestine:[]},countries:{UAE:'الإمارات',Jordan:'الأردن',Palestine:'فلسطين'},email:'',lockMin:10,lastBackup:'',
- phases:[{id:'p0',short:'العامة',name:'المرحلة العامة',desc:'الهيكل ومواد البناء والأعمال المشتركة'},{id:'p1',short:'الأولى',name:'المرحلة الأولى',desc:'المحلات وتشطيباتها'},{id:'p2',short:'الثانية',name:'المرحلة الثانية',desc:'تشطيبات الشقق والروف'}],
+ phases:[{id:'p0',short:'العامة',name:'المرحلة العامة',desc:'الهيكل ومواد البناء والأعمال المشتركة'},{id:'p1',short:'الأولى',name:'المرحلة الأولى',desc:'المحلات وتشطيباتها'},{id:'p2',short:'الثانية',name:'المرحلة الثانية',desc:'تشطيبات الشقق والروف'},{id:'px',short:'خارجي',name:'خارج المراحل',desc:'مصاريف ما تتبع أي مرحلة'}],
  generalKeys:['حفر','باجر','معلم بناء','معلم - البناء','مواد بناء','قصارة خارجي','قصير خارجي','حديد','باطون','اسمنت','طوب','بلوك','رمل','حصمة','صبة','عظم'],
  activePhase:'p2',
  phaseRules:[{l:'الكهربائي',k:'كهرب',cut:'2026-06-01'},{l:'الموسرجي',k:'مواسير|موسرجي|سباك',cut:'2026-06-01'},{l:'القصارة الداخلية',k:'قصار',not:'خارج',cut:'2026-06-01'},{l:'المنيوم',k:'منيوم',cut:'2026-06-01'}],
@@ -362,7 +362,7 @@ const EXP=()=>S.expenses.filter(inPh);
 const ruleOf=t=>S.settings.phaseRules.find(r=>new RegExp(r.k).test(t)&&!(r.not&&new RegExp(r.not).test(t)));
 /* المرحلة العامة: أي قيد نوعه أو وصفه فيه كلمة من "كلمات المرحلة العامة" (الإعدادات) */
 const isGeneral=t=>{const n=nz(t);return (S.settings.generalKeys||[]).some(k=>nz(k)&&n.includes(nz(k)))};
-function phaseFor(text,date){if(PH().some(p=>p.id==='p0')&&isGeneral(text||''))return 'p0';const r=ruleOf(text||'');return r&&date&&date>r.cut?'p2':'p1'}
+function phaseFor(text,date){const ok=id=>PH().some(p=>p.id===id)?id:(S.settings.activePhase&&PH().some(p=>p.id===S.settings.activePhase)?S.settings.activePhase:PH()[0].id);if(PH().some(p=>p.id==='p0')&&isGeneral(text||''))return 'p0';const r=ruleOf(text||'');return ok(r&&date&&date>r.cut?'p2':'p1')}
 /* يحط القيود العامة على المرحلة العامة. يرجّع لقطة للتراجع وعدد القيود اللي انتقلت */
 function applyGeneral(){
   const vn=id=>(S.vendors.find(v=>v.id===id)||{}).name||'';let n=0;
@@ -376,6 +376,7 @@ function applyGeneral(){
 function migrate(){
   let ch=0;S.bank=S.bank||[];
   const st=S.settings;
+  if(!st.pxAdded){if(!st.phases.some(p=>p.id==='px'))st.phases.push({id:'px',short:'خارجي',name:'خارج المراحل',desc:'مصاريف ما تتبع أي مرحلة'});st.pxAdded=1;ch++}
   if(!st.phases.some(p=>p.id==='p0')){st.phases.unshift({id:'p0',short:'العامة',name:'المرحلة العامة',desc:'الهيكل ومواد البناء والأعمال المشتركة'});ch++}
   const p1=st.phases.find(p=>p.id==='p1');if(p1&&p1.desc==='المحلات والبناء والتشطيبات'){p1.desc='المحلات وتشطيباتها';ch++}
   if(!st.p0Migrated){const n=applyGeneral();st.p0Migrated=today();ch++;if(n)UI.p0moved=n}
@@ -1436,7 +1437,8 @@ R.settings=()=>{
    ${['JOD','USD','AED'].map(k=>`<label for="r_${k}">${CURS[k]}</label><input type="number" step="any" id="r_${k}" value="${c.rates[k]}">`).join('')}
    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rc" style="width:auto" ${c.ratesConfirmed?'checked':''}> الأسعار مؤكدة</label>
    <div class="mut" style="font-size:12px;margin-top:6px">هذا السعر الافتراضي فقط. كل قيد يحتفظ بسعره الخاص ويمكن تعديله يدوياً.</div></div>
-  <div class="panel"><h3>المراحل</h3>${PH().map(p=>`<div style="padding:5px 0;border-bottom:1px solid var(--line)"><b>${esc(p.name)}</b> – ${esc(p.desc)}</div>`).join('')}
+  <div class="panel"><h3>المراحل</h3>${PH().map(p=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1"><b>${esc(p.name)}</b> – ${esc(p.desc)} <span class="pill">${esc(p.short)}</span> <span class="mut" style="font-size:12px">${phUse(p.id)} قيد</span></span><button class="btn sec sm" type="button" onclick="A.phEdit('${p.id}')">✏️</button><button class="btn red sm" type="button" onclick="A.phDel('${p.id}')">🗑</button></div>`).join('')}
+   <div class="dft" style="margin-top:8px"><button class="btn sec sm" type="button" onclick="A.phAdd()">＋ مرحلة جديدة</button></div>
    <label>🏗 كلمات المرحلة العامة <span class="mut">(أي قيد نوعه أو وصفه فيه وحدة منها ينحط على المرحلة العامة)</span></label>${chips('generalKeys','',c.generalKeys||[])}
    <div class="dft" style="margin-top:4px"><button class="btn sec sm" type="button" onclick="A.reGeneral()">🏗 طبّق الكلمات على القيود الحالية</button></div>
    <label for="s_ap">المرحلة الحالية (تنحط تلقائياً للقيود الجديدة)</label><select id="s_ap">${PH().map(p=>`<option value="${p.id}" ${c.activePhase===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
@@ -1788,6 +1790,26 @@ function dupGroups(){
   const ign=cfgS().cleanIgnore||[];return Object.entries(by).filter(([k,g])=>g.length>1&&!ign.includes('dup:'+k)).map(([k,g])=>({k,rows:g}));
 }
 A.reGeneral=()=>{const undo=snapUndo();const n=applyGeneral();save();render();toast(n?`🏗 انتقل ${n} قيد للمرحلة العامة`:'كل القيود العامة في مكانها ✓',n?undo:null)};
+/* ========= إدارة المراحل ========= */
+const PH_SETS=()=>[S.expenses,S.vledger,S.custody,S.budget];
+const phUse=id=>PH_SETS().reduce((n,a)=>n+a.filter(x=>x.phase===id).length,0);
+A.phAdd=async()=>{
+  const r=await askForm('مرحلة جديدة',[{k:'n',l:'اسم المرحلة',ph:'مثال: المرحلة الثالثة، أو مصاريف قانونية',req:1},{k:'s',l:'اسم قصير (يطلع في الجداول)',ph:'مثال: الثالثة',req:1},{k:'d',l:'الوصف',ph:'وش تشمل هذي المرحلة'}],
+    {ok:'إضافة',check:v=>PH().some(p=>p.name===v.n)?'فيه مرحلة بنفس الاسم':null});if(!r)return;
+  const undo=snapUndo();PH().push({id:'p'+uid(),name:r.n,short:r.s,desc:r.d||''});save();render();toast('✓ انضافت «'+r.n+'»',undo)};
+A.phEdit=async id=>{const p=PH().find(x=>x.id===id);if(!p)return;
+  const r=await askForm('تعديل المرحلة',[{k:'n',l:'اسم المرحلة',v:p.name,req:1},{k:'s',l:'اسم قصير',v:p.short,req:1},{k:'d',l:'الوصف',v:p.desc}]);if(!r)return;
+  p.name=r.n;p.short=r.s;p.desc=r.d;save();render();toast('✓ انحفظ')};
+A.phDel=async id=>{const p=PH().find(x=>x.id===id);if(!p)return;
+  if(PH().length<2)return info('لازم تبقى مرحلة وحدة على الأقل');
+  const n=phUse(id),others=PH().filter(x=>x.id!==id);let to=null;
+  if(n){const r=await askForm('حذف «'+p.name+'»',[{k:'to',l:`فيها ${n} قيد. انقلهم إلى`,t:'select',o:others.map(x=>({v:x.id,l:x.name})),v:others[0].id}],{ok:'انقل واحذف',note:'القيود ما تنحذف، بس تنتقل للمرحلة اللي تختارها.'});if(!r)return;to=r.to}
+  else if(!(await ask('حذف المرحلة «'+p.name+'»؟',{title:'حذف مرحلة',ok:'حذف',danger:true})))return;
+  const undo=snapUndo();
+  if(to)PH_SETS().forEach(a=>a.forEach(x=>{if(x.phase===id)x.phase=to}));
+  const c=cfgS();Object.keys(c.vclosed).forEach(k=>{if(k.endsWith('|'+id))delete c.vclosed[k]});
+  c.phases=c.phases.filter(x=>x.id!==id);if(c.activePhase===id)c.activePhase=c.phases[0].id;if(ST.ph===id)ST.ph='';
+  save();render();toast('انحذفت «'+p.name+'»'+(to?' وانتقلت قيودها':''),undo)};
 const cleanCount=()=>{try{return similarGroups().length+dupGroups().length}catch(e){return 0}};
 function cleanHTML(){
   const sg=similarGroups(),dg=dupGroups();UI.sg=sg;UI.dg=dg;
@@ -1858,7 +1880,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v11';
+const APP_VER='v12';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
