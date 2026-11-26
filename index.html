@@ -844,7 +844,13 @@ crud('rent',()=>S.rent,'مستأجر',[
  {k:'start',l:'بداية العقد',t:'date'},{k:'end',l:'نهاية العقد',t:'date'},{k:'rent',l:'قيمة الإيجار (شيقل)',t:'number'},
  {k:'activity',l:'نشاط الرخصة',t:'text'},{k:'status',l:'الحالة',t:'select',o:()=>['فعال','منهي']}]);
 crud('rentPays',()=>S.rentPays,'دفعة إيجار',[
- {k:'tenant',l:'المستأجر',t:'select',o:()=>S.rent.map(r=>({v:r.id,l:r.name+' – محل '+r.shop}))},F.date,{k:'amt',l:'المبلغ (شيقل)',t:'number'}]);
+ {k:'tenant',l:'المستأجر',t:'select',o:()=>S.rent.map(r=>({v:r.id,l:r.name+' – محل '+r.shop}))},F.date,{k:'amt',l:'المبلغ (شيقل)',t:'number',req:1},
+ {k:'how',l:'طريقة الدفع',t:'select',o:()=>['نقداً','تحويل بنكي','شيك']},
+ {k:'ref',l:'رقم الشيك / المرجع',t:'text',show:v=>v.how!=='نقداً'},
+ {k:'by',l:'مين استلمها',t:'list',o:()=>[...cfgS().sources,...cfgS().custodians]},{...F.note,more:1}]);
+/* دفعة إيجار من صف المستأجر: يعبّي الاسم والمبلغ الباقي */
+A.rentPay=tid=>{const r=S.rent.find(x=>x.id===tid);if(!r)return;const rem=r.rent-sum(S.rentPays.filter(p=>p.tenant===tid),p=>p.amt);
+  const o=C.rentPays.pre;C.rentPays.pre=()=>({tenant:tid,date:today(),amt:rem>0?rem:'',how:'نقداً'});closeM(true);C.rentPays.add();C.rentPays.pre=o};
 crud('budget',()=>S.budget,'بند تقدير',[F.phase,{k:'cat',l:'البند (نفس اسم نوع الصرف)',t:'list',o:()=>catsList(),req:1},{k:'est',l:'التكلفة التقديرية (شيقل)',t:'number'}]);
 crud('vendors',()=>S.vendors,'حساب جديد',[{k:'name',l:'اسم الحساب (معلم/مورّد)',t:'text',req:1}]);
 
@@ -1291,8 +1297,8 @@ R.rent=()=>{UI.rentHint=1;
   const tn=id=>(S.rent.find(r=>r.id===id)||{}).name||'';
   return `<div class="cards">${card('إجمالي الإيجارات',fmt(sum(S.rent,r=>r.rent))+' ₪')}${card('المحصّل',fmt(sum(S.rentPays,p=>p.amt))+' ₪','g')}${card('المتبقي',fmt(sum(S.rent,r=>r.rent-paid(r.id)))+' ₪','r')}</div>
   <div class="tool"><button class="btn" data-a="add" data-t="rent">+ مستأجر</button><button class="btn sec" data-a="add" data-t="rentPays">+ دفعة</button></div>`+
-  table([{l:'المحل',k:'shop'},{l:'المستأجر',k:'name'},{l:'النشاط',k:'activity'},{l:'من',f:r=>esc(r.start||'')},{l:'إلى',f:r=>esc(r.end||'')},{l:'الإيجار',n:1,f:r=>fmt(r.rent)},{l:'المدفوع',n:1,f:r=>fmt(paid(r.id))},{l:'الباقي',n:1,f:r=>fmt(r.rent-paid(r.id))},{l:'الحالة',k:'status'}],S.rent,{tab:'rent'})+
-  `<div class="panel" style="margin-top:14px"><h3>الدفعات</h3>${table([{l:'التاريخ',f:dateF},{l:'المستأجر',f:p=>esc(tn(p.tenant))},{l:'المبلغ ₪',n:1,f:p=>fmt(p.amt)}],byDate(S.rentPays),{tab:'rentPays'})}</div>`;
+  table([{l:'المحل',k:'shop'},{l:'المستأجر',k:'name'},{l:'النشاط',k:'activity'},{l:'من',f:r=>esc(r.start||'')},{l:'إلى',f:r=>esc(r.end||'')},{l:'الإيجار',n:1,f:r=>fmt(r.rent)},{l:'المدفوع',n:1,f:r=>fmt(paid(r.id))},{l:'الباقي',n:1,f:r=>fmt(r.rent-paid(r.id))},{l:'الحالة',k:'status'}],S.rent,{tab:'rent',extra:r=>`<button class="btn sm" onclick="event.stopPropagation();A.rentPay('${r.id}')" title="تسجيل دفعة لهذا المستأجر">＋ دفعة</button> `})+
+  `<div class="panel" style="margin-top:14px"><h3>الدفعات <span class="mut" style="font-weight:400;font-size:12.5px">كل دفعة سطر لحالها، والمدفوع والباقي يتحسبون تلقائياً</span></h3>${table([{l:'التاريخ',f:dateF},{l:'المستأجر',f:p=>esc(tn(p.tenant))},{l:'المبلغ ₪',n:1,f:p=>fmt(p.amt)},{l:'الطريقة',f:p=>esc(p.how||'')+(p.ref?' · '+esc(p.ref):'')},{l:'استلمها',k:'by'}],byDate(S.rentPays),{tab:'rentPays'})}</div>`;
 };
 
 /* --- ثمن الأرض --- */
