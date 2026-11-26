@@ -1235,19 +1235,21 @@ async function readSheet(f){
     for(let pn=1;pn<=pdf.numPages;pn++){const tc=await (await pdf.getPage(pn)).getTextContent();const lines={};
       tc.items.forEach(it=>{if(!it.str.trim())return;const y=Math.round(it.transform[5]/3)*3;(lines[y]=lines[y]||[]).push({x:it.transform[4],w:it.width||0,s:it.str.trim()})});
       Object.keys(lines).sort((a,b)=>b-a).forEach(y=>{const its=arFix(lines[y].sort((a,b)=>a.x-b.x)),cells=[];let last=null;
-        its.forEach(it=>{if(last&&it.x-(last.x+last.w)<4)cells[cells.length-1]+=' '+it.s;else cells.push(it.s);last=it});out.push(cells)})}
+        its.forEach(it=>{if(last&&it.x-(last.x+last.w)<4)cells[cells.length-1]+=' '+it.s;else cells.push(it.s);last=it});out.push(cells)});out.push(['##PAGE##'])}
     if(!out.length)throw new Error('pdf-image');const ab=arabBankRows(out);return ab||out}
   throw new Error('type');
 }
 /* قارئ كشوفات البنك العربي: التاريخ على اليمين dd/mm/yy، والتفاصيل أكثر من سطر،
    والحركة "100.000-" (سحب) أو "1,090.000" (إيداع)، والرصيد "592.086 C" أو "D"، وسطر "الرصيد المدور" للرصيد الافتتاحي */
 function arabBankRows(lines){
-  const RB=/([\d,]+\.\d{2,3})\s*([CD])(?![A-Za-z])/,RE=/(?:^|\s)(-?)([\d,]+\.\d{2,3})(-?)(?=\s|$)/,RD=/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g;
+  const RB=/([\d,]+\.\d{2,3})\s*([CD])(?![A-Za-z])/,RE=/(?:^|\s)(-?)([\d,]+\.\d{2,3})(\s*-)?(?=\s|$)/,RD=/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g;
   if(lines.filter(c=>RB.test(c.join(' '))).length<2)return null;
   const tx=[];let cur=null,lastDate='',open=null;
   const stop=/page|صفحة|المجموع|total|closing|الرصيد الختامي|Balance\s*$|Particulars|التفاصيل/i;
   for(const cells of lines){
+    if(cells[0]==='##PAGE##'){cur=null;continue}
     let t=AR_DIG(cells.join(' ')).replace(/\s+/g,' ').trim();if(!t)continue;
+    if(/[Ͱ-Ͽʰ-˿¿]|[A-Za-z]\[A-Za-z]/.test(t)||t.length>160)continue; /* ملاحظات البنك بخط مشفّر */
     if(/Particulars|Value Date|Entry|تاريخ الحق/i.test(t)){cur=null;continue}
     const dates=[...t.matchAll(RD)].map(m=>m[0]);let date='';
     for(let i=cells.length-1;i>=0&&!date;i--){const m=AR_DIG(cells[i]).match(/\d{1,2}\/\d{1,2}\/\d{2,4}/);if(m)date=m[0]}
@@ -1256,7 +1258,7 @@ function arabBankRows(lines){
     const e=t.match(RE);let amt=null;if(e){amt=(e[1]||e[3]?'-':'')+e[2];t=t.replace(e[0],' ')}
     const desc=t.replace(/\s+/g,' ').trim();
     if(amt!==null){cur={date:date||lastDate,amt,bal,desc:desc?[desc]:[]};tx.push(cur);if(date)lastDate=date;continue}
-    if(bal!==null&&/المدور|المنقول|B\/F|brought|opening/i.test(desc+' '+t)){open={date:date||lastDate,bal};if(date)lastDate=date;cur=null;continue}
+    if(bal!==null){if(!tx.length&&!open)open={date:date||lastDate,bal};if(date)lastDate=date;cur=null;continue}
     if(date&&!desc)lastDate=date;
     if(cur&&desc&&!stop.test(desc)&&desc.length<120)cur.desc.push(desc);
   }
