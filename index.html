@@ -1711,7 +1711,7 @@ function similarGroups(){
   return out;
 }
 function dupGroups(){
-  const by={};S.expenses.forEach(e=>{if(!e.date)return;const k=e.date+'|'+Math.round(e.amt*100)+'|'+nz(e.desc);(by[k]=by[k]||[]).push(e)});
+  const by={};S.expenses.forEach(e=>{if(!e.date)return;const k=e.date+'|'+Math.round(e.amt*100)+'|'+nz(e.desc)+'|'+nz(e.src);(by[k]=by[k]||[]).push(e)});
   const ign=cfgS().cleanIgnore||[];return Object.entries(by).filter(([k,g])=>g.length>1&&!ign.includes('dup:'+k)).map(([k,g])=>({k,rows:g}));
 }
 A.reGeneral=()=>{const undo=snapUndo();const n=applyGeneral();save();render();toast(n?`🏗 انتقل ${n} قيد للمرحلة العامة`:'كل القيود العامة في مكانها ✓',n?undo:null)};
@@ -1723,7 +1723,7 @@ function cleanHTML(){
      return `<div class="att ${g.sure?'':''}" style="cursor:default;flex-direction:column;align-items:stretch"><div><span class="pill">${esc(g.label)}</span> ${g.sure?'<b>نفس الاسم بكتابة مختلفة</b>':'<span class="mut">ممكن متشابهين</span>'}</div>
       <div style="display:flex;gap:14px;flex-wrap:wrap;margin:6px 0">${g.names.map((n,ni)=>`<label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--ink);font-size:14px"><input type="radio" name="sg${gi}" value="${ni}" style="width:auto" ${n===best?'checked':''}> ${esc(n)} <span class="mut">(${nameUse(g.kind,n)} قيد)</span></label>`).join('')}</div>
       <div style="display:flex;gap:8px"><button class="btn sm" onclick="A.cMerge(${gi})">دمج في المختار</button><button class="btn sec sm" onclick="A.cIgnore('${esc(g.id)}')">مختلفين، تجاهل</button></div></div>`}).join(''):'<div class="alert ok">ما فيه أسماء متشابهة ✓</div>'}</div>
-  <div class="panel"><h3>مصاريف مكررة (${dg.length})</h3><div class="mut" style="font-size:12.5px;margin-bottom:10px">نفس التاريخ ونفس المبلغ ونفس الوصف. راجعها قبل الحذف، ممكن تكون فعلاً دفعتين.</div>
+  <div class="panel"><h3>مصاريف مكررة (${dg.length})</h3><div class="mut" style="font-size:12.5px;margin-bottom:10px">نفس التاريخ والمبلغ والوصف و<b>نفس مصدر الدفع</b>. راجعها قبل الحذف، ممكن تكون فعلاً دفعتين.</div>
    ${dg.length?dg.map((g,gi)=>`<div class="att" style="cursor:default;flex-direction:column;align-items:stretch"><div><b>${esc(g.rows[0].desc)}</b> · ${esc(g.rows[0].date)} · <b>${fmt(g.rows[0].amt)} ₪</b> · مكرر ${g.rows.length} مرات</div>
       <div style="display:flex;gap:8px;margin-top:6px"><button class="btn red sm" onclick="A.cDup(${gi})">احذف المكرر وخلّ وحدة</button><button class="btn sec sm" onclick="A.cIgnore('dup:${esc(g.k)}')">مو مكرر، تجاهل</button></div></div>`).join(''):'<div class="alert ok">ما فيه مصاريف مكررة ✓</div>'}</div>`;
 }
