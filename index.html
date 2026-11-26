@@ -1221,6 +1221,10 @@ function parseDate(v){let t=AR_DIG(v).trim();if(!t)return '';let m;
 function parseCsv(txt){const d=[',',';','\t'].map(c=>[c,(txt.split('\n')[0]||'').split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];const rows=[];let row=[],cell='',q=false;
   for(let i=0;i<txt.length;i++){const ch=txt[i];if(q){if(ch==='"'){if(txt[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}else if(ch==='"')q=true;else if(ch===d){row.push(cell);cell=''}else if(ch==='\n'){row.push(cell.replace(/\r$/,''));rows.push(row);row=[];cell=''}else cell+=ch}
   if(cell||row.length){row.push(cell);rows.push(row)}return rows.filter(r=>r.some(c=>String(c).trim()))}
+/* عناصر النص العربي تنرتّب بصرياً (يسار ليمين) فتنقلب الجملة: نرجّع كل مجموعة عناصر عربية متتالية لترتيبها الصحيح */
+function arFix(its){const out=[];let buf=[];const ar=it=>/[؀-ۿ]/.test(it.s)&&!/[A-Za-z0-9]/.test(it.s);
+  its.forEach(it=>{if(ar(it))buf.push(it);else{if(buf.length){const xs=buf.map(b=>b.x),ws=buf.map(b=>b.w);buf.reverse().forEach((b,i)=>{b.x=xs[i];b.w=ws[i]});out.push(...buf);buf=[]}out.push(it)}});
+  if(buf.length){const xs=buf.map(b=>b.x),ws=buf.map(b=>b.w);buf.reverse().forEach((b,i)=>{b.x=xs[i];b.w=ws[i]});out.push(...buf)}return out}
 async function readSheet(f){
   const name=f.name.toLowerCase();
   if(name.endsWith('.csv')||name.endsWith('.txt'))return parseCsv(await f.text());
@@ -1230,10 +1234,37 @@ async function readSheet(f){
     const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;const out=[];
     for(let pn=1;pn<=pdf.numPages;pn++){const tc=await (await pdf.getPage(pn)).getTextContent();const lines={};
       tc.items.forEach(it=>{if(!it.str.trim())return;const y=Math.round(it.transform[5]/3)*3;(lines[y]=lines[y]||[]).push({x:it.transform[4],w:it.width||0,s:it.str.trim()})});
-      Object.keys(lines).sort((a,b)=>b-a).forEach(y=>{const its=lines[y].sort((a,b)=>a.x-b.x),cells=[];let last=null;
+      Object.keys(lines).sort((a,b)=>b-a).forEach(y=>{const its=arFix(lines[y].sort((a,b)=>a.x-b.x)),cells=[];let last=null;
         its.forEach(it=>{if(last&&it.x-(last.x+last.w)<4)cells[cells.length-1]+=' '+it.s;else cells.push(it.s);last=it});out.push(cells)})}
-    if(!out.length)throw new Error('pdf-image');return out}
+    if(!out.length)throw new Error('pdf-image');const ab=arabBankRows(out);return ab||out}
   throw new Error('type');
+}
+/* قارئ كشوفات البنك العربي: التاريخ على اليمين dd/mm/yy، والتفاصيل أكثر من سطر،
+   والحركة "100.000-" (سحب) أو "1,090.000" (إيداع)، والرصيد "592.086 C" أو "D"، وسطر "الرصيد المدور" للرصيد الافتتاحي */
+function arabBankRows(lines){
+  const RB=/([\d,]+\.\d{2,3})\s*([CD])(?![A-Za-z])/,RE=/(?:^|\s)(-?)([\d,]+\.\d{2,3})(-?)(?=\s|$)/,RD=/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g;
+  if(lines.filter(c=>RB.test(c.join(' '))).length<2)return null;
+  const tx=[];let cur=null,lastDate='',open=null;
+  const stop=/page|صفحة|المجموع|total|closing|الرصيد الختامي|Balance\s*$|Particulars|التفاصيل/i;
+  for(const cells of lines){
+    let t=AR_DIG(cells.join(' ')).replace(/\s+/g,' ').trim();if(!t)continue;
+    if(/Particulars|Value Date|Entry|تاريخ الحق/i.test(t)){cur=null;continue}
+    const dates=[...t.matchAll(RD)].map(m=>m[0]);let date='';
+    for(let i=cells.length-1;i>=0&&!date;i--){const m=AR_DIG(cells[i]).match(/\d{1,2}\/\d{1,2}\/\d{2,4}/);if(m)date=m[0]}
+    t=t.replace(RD,' ');
+    const b=t.match(RB);let bal=null;if(b){bal=(b[2]==='D'?'-':'')+b[1];t=t.replace(b[0],' ')}
+    const e=t.match(RE);let amt=null;if(e){amt=(e[1]||e[3]?'-':'')+e[2];t=t.replace(e[0],' ')}
+    const desc=t.replace(/\s+/g,' ').trim();
+    if(amt!==null){cur={date:date||lastDate,amt,bal,desc:desc?[desc]:[]};tx.push(cur);if(date)lastDate=date;continue}
+    if(bal!==null&&/المدور|المنقول|B\/F|brought|opening/i.test(desc+' '+t)){open={date:date||lastDate,bal};if(date)lastDate=date;cur=null;continue}
+    if(date&&!desc)lastDate=date;
+    if(cur&&desc&&!stop.test(desc)&&desc.length<120)cur.desc.push(desc);
+  }
+  if(!tx.length)return null;
+  const rows=[['التاريخ','البيان','المبلغ','الرصيد']];
+  if(open)rows.push([open.date,'الرصيد المدور','',open.bal]);
+  tx.forEach(x=>rows.push([x.date,x.desc.join(' · '),x.amt,x.bal??'']));
+  return rows;
 }
 const HK={date:/تاريخ|date|value date|posting/i,desc:/بيان|تفاصيل|وصف|شرح|description|details|narrative|particular|remark/i,debit:/مدين|سحب|خصم|debit|withdraw|dr\b/i,credit:/دائن|إيداع|ايداع|credit|deposit|cr\b/i,amount:/^(المبلغ|مبلغ|amount)$/i,bal:/رصيد|balance/i,ref:/مرجع|رقم|ref|cheque|chq/i};
 function guessMap(rows){
@@ -1266,7 +1297,7 @@ A.bankImport=()=>{
 A.stmtUI=()=>{
   const st=UI.stmt,m=st.map,a=accOf(ST.acc),cols=Math.max(...st.rows.slice(0,40).map(r=>r.length));
   const sel=(k,l)=>`<div><label>${l}</label><select onchange="UI.stmt.map.${k}=+this.value;A.stmtUI()"><option value="-1">—</option>${Array.from({length:cols},(_,i)=>`<option value="${i}" ${m[k]===i?'selected':''}>عمود ${i+1}${m.head>=0&&st.rows[m.head][i]?': '+esc(String(st.rows[m.head][i]).slice(0,18)):''}</option>`).join('')}</select></div>`;
-  const R_=st.parsed=stmtRows(st.rows,m),on=R_.filter(r=>r.on),inn=sum(on.filter(r=>r.amt>0),r=>r.amt),out=sum(on.filter(r=>r.amt<0),r=>-r.amt);
+  const R_=st.parsed=stmtRows(st.rows,m).sort((x,y)=>y.date.localeCompare(x.date)||y.i-x.i),on=R_.filter(r=>r.on),inn=sum(on.filter(r=>r.amt>0),r=>r.amt),out=sum(on.filter(r=>r.amt<0),r=>-r.amt);
   $('#modal').innerHTML=`<div class="mod repov" onclick="if(event.target===this)closeM(true)"><div role="dialog" aria-modal="true" style="background:var(--card)">
    <div class="reptool" style="background:var(--card)"><b>📄 استيراد كشف إلى «${esc(a.name)}» · ${esc(st.name)}</b><button class="x" type="button" onclick="closeM(true)" aria-label="إغلاق">✕</button></div>
    <div class="note">تأكد إن الأعمدة صح. التطبيق خمّنها من العناوين. والحركات اللي موجودة أصلاً (نفس التاريخ والمبلغ) ما تتعلّم، عشان ما تتكرر.</div>
@@ -1285,7 +1316,12 @@ A.stmtDo=()=>{
   const st=UI.stmt,a=accOf(ST.acc),sel=st.parsed.filter(r=>r.on);if(!sel.length)return;
   const undo=snapUndo(),batch='imp'+uid();
   sel.forEach(r=>S.bank.push({id:uid(),acc:a.id,type:r.amt>0?'in':'out',date:r.date,amt:Math.abs(r.amt),party:'',desc:r.desc,ref:r.ref,imp:batch}));
-  const ob=$('#st_open');if(ob&&ob.checked){const srt=[...st.parsed].sort((x,y)=>x.date.localeCompare(y.date)||x.i-y.i)[0];if(srt&&srt.bal!=null){a.open=Math.round((srt.bal-srt.amt)*100)/100;a.openDate=srt.date}}
+  const ob=$('#st_open');if(ob&&ob.checked){
+    /* الأدق: سطر "الرصيد المدور" لو موجود، وإلا: رصيد أول حركة ناقص مبلغها */
+    const m=st.map,fw=st.rows.find((r,i)=>i>m.head&&/المدور|المنقول|B\/F|opening/i.test(String(r[m.desc]??'')));
+    const fb=fw&&parseAmt(fw[m.bal]),fd=fw&&parseDate(fw[m.date]);
+    if(fb!=null&&fd){a.open=Math.round(fb*1000)/1000;a.openDate=fd}
+    else{const srt=[...st.parsed].sort((x,y)=>x.date.localeCompare(y.date)||x.i-y.i)[0];if(srt&&srt.bal!=null){a.open=Math.round((srt.bal-srt.amt)*1000)/1000;a.openDate=srt.date}}}
   closeM(true);save();render();toast(`✓ انضافت ${sel.length} حركة من الكشف`,undo);
   const last=[...st.parsed].filter(r=>r.bal!=null).sort((x,y)=>y.date.localeCompare(x.date)||y.i-x.i)[0];
   if(last){const d=Math.round((last.bal-accBal(a.id))*100)/100;setTimeout(()=>{const v=$('#recv');if(v){v.value=last.bal;A.recon()}},300)}
