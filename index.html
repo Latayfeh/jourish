@@ -496,11 +496,25 @@ function download(){if(!FILE)return;const b=new Blob([JSON.stringify(FILE)],{typ
 
 /* ========= شاشات الدخول ========= */
 const L=h=>{$('#lbox').innerHTML=h;document.querySelectorAll('#lbox input[type=password]').forEach(i=>{const w=document.createElement('div');w.className='pwwrap';i.parentNode.insertBefore(w,i);w.appendChild(i);const b=document.createElement('button');b.type='button';b.textContent='👁';b.title='إظهار / إخفاء الباسورد';b.onclick=()=>{i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'👁':'🙈';i.focus()};w.appendChild(b)})};
+/* تذكّر الدخول: مفتاح جهاز غير قابل للاستخراج (IndexedDB) يشفّر مفتاح البيانات.
+   عادي: يصلح بس خلال مدة القفل التلقائي (عشان التحديث وإعادة التحميل)، وجهاز موثوق: 30 يوم. زر القفل يمسحه. */
+const REM_DAYS=30;
+const remExp=t=>Date.now()+(t?REM_DAYS*864e5:((S&&S.settings.lockMin)||10)*60000);
+async function remSave(raw,trust){try{let dk=await idbGet('dk');if(!dk){dk=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);await idbSet('dk',dk)}
+  const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},dk,raw));
+  UI.trust=!!trust;await idbSet('rem',{iv,ct,trust:!!trust,exp:remExp(trust)})}catch(e){}}
+const remClear=()=>idbSet('rem',null);
+let remT=0;
+async function remTouch(){if(!S||Date.now()-remT<60000)return;remT=Date.now();const r=await idbGet('rem');if(r&&r.exp>Date.now()){r.exp=remExp(r.trust);await idbSet('rem',r)}}
+async function remTry(){const r=await idbGet('rem');if(!r||!r.ct||r.exp<Date.now())return false;E('🔓 جاري الفتح…');
+  try{const dk=await idbGet('dk');const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:r.iv},dk,r.ct);
+    FILE=await readFile();if(!FILE||!FILE.d)throw 0;DEK=await importDek(raw);S=JSON.parse(td.decode(await aesDec(DEK,FILE.d)));UI.trust=r.trust;A.enter();return true}
+  catch(e){DEK=null;S=null;E('');return false}}
 async function boot(){
   FH=await idbGet('fh');
   try{if(await dbxFinish()){toast('✓ انربط Dropbox');return screenLogin()}}catch(e){toast('فشل الربط مع Dropbox',null,1)}
-  if(MODE==='dbx'&&dbxLinked())return screenLogin();
-  if(FH&&FSA)screenLogin();else screenWelcome();
+  if(MODE==='dbx'&&dbxLinked()){screenLogin();return remTry()}
+  if(FH&&FSA){screenLogin();try{if(await FH.queryPermission({mode:'readwrite'})==='granted')remTry()}catch(e){}}else screenWelcome();
 }
 function screenWelcome(){
   L(`<h1>Jourish Home</h1><p>حسابات مشروع البناء – بيانات مشفّرة</p>${location.protocol==="file:"?'<div class="note" style="background:var(--bad-bg);border-color:var(--bad-line)">⚠️ <b>هذي النسخة المحلية القديمة.</b> استخدم الرابط: <b dir="ltr">latayfeh.github.io/jourish</b></div>':""}
@@ -511,6 +525,7 @@ function screenWelcome(){
 function screenLogin(){
   L(`<h1>Jourish Home</h1><p>أدخل الباسورد لفتح الحسابات</p>${location.protocol==="file:"?'<div class="note" style="background:var(--bad-bg);border-color:var(--bad-line)">⚠️ <b>هذي النسخة المحلية القديمة.</b> بياناتك الحين في Dropbox، واستخدم الرابط: <b dir="ltr">latayfeh.github.io/jourish</b>. أي تعديل هنا ما يوصل للجوال.</div>':""}${MODE==='dbx'?'<div class="pill" style="display:inline-block;margin-bottom:6px">☁️ متصل بـ Dropbox</div>':''}
   <label>الباسورد</label><input type="password" id="pw" autofocus onkeydown="if(event.key=='Enter')A.login()">
+  <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:400"><input type="checkbox" id="trust" style="width:auto"> تذكّرني على هذا الجهاز ${REM_DAYS} يوم (جهازك الشخصي بس)</label>
   <button class="btn full" onclick="A.login()">دخول</button><div class="err" id="err"></div>
   <button class="lnk" onclick="clearLogin()">مسح الحقل</button><br>
   <button class="lnk" onclick="screenRecover()">نسيت الباسورد؟ (مفتاح الاسترجاع)</button><br>
@@ -597,7 +612,7 @@ A.login=async()=>{
     if(!FILE||!FILE.pw||!FILE.d){E('هذا ليس ملف بيانات Jourish صالح (أو الملف فاضي). اختر Jourish_Home.data أو أنشئ قاعدة جديدة.');return}
     const raw=await unwrap(pw,FILE.pw);DEK=await importDek(raw);
     S=JSON.parse(td.decode(await aesDec(DEK,FILE.d)));
-    A.enter();
+    await remSave(raw,$('#trust')&&$('#trust').checked);A.enter();
   }catch(e){await new Promise(r=>setTimeout(r,1200));E('الباسورد خطأ (انتبه للغة الكيبورد) أو الملف غير صالح')}
 };
 A.create=async()=>{
@@ -624,14 +639,14 @@ A.recover=async()=>{
   try{
     if(MODE!=='dbx'&&FH){const p=await FH.queryPermission({mode:'readwrite'});if(p!=='granted')await FH.requestPermission({mode:'readwrite'})}
     FILE=await readFile();const raw=await unwrap(rk,FILE.rec);DEK=await importDek(raw);
-    S=JSON.parse(td.decode(await aesDec(DEK,FILE.d)));FILE.pw=await wrap(p1,raw);await persist();A.enter();
+    S=JSON.parse(td.decode(await aesDec(DEK,FILE.d)));FILE.pw=await wrap(p1,raw);await persist();await remSave(raw,false);A.enter();
   }catch(e){await new Promise(r=>setTimeout(r,1200));E('المفتاح غير صحيح')}
 };
 A.enter=()=>{$('#login').classList.add('hide');$('#app').classList.remove('hide');S.settings=Object.assign(emptyState().settings,S.settings);const ch=migrate();go(location.hash.slice(1)||'dash');armIdle();if(ch)save();
   if(UI.p0moved){const n=UI.p0moved;UI.p0moved=0;setTimeout(()=>toast(`🏗 نقلنا ${n} قيد للمرحلة العامة (مواد البناء، ومعلم البناء، والحفر…)`),400)}};
-A.lock=async()=>{clearTimeout(saveT);clearTimeout(idleT);clearTimeout(vT);if(S&&dirty)await persist();V=null;VDEK=null;S=null;DEK=null;FILE=null;$('#app').classList.add('hide');$('#login').classList.remove('hide');$('#modal').innerHTML='';screenLogin()};
+A.lock=async idle=>{if(!(idle===true&&UI.trust))await remClear();clearTimeout(saveT);clearTimeout(idleT);clearTimeout(vT);if(S&&dirty)await persist();V=null;VDEK=null;S=null;DEK=null;FILE=null;$('#app').classList.add('hide');$('#login').classList.remove('hide');$('#modal').innerHTML='';screenLogin()};
 let idleArmed=false;
-function idleReset(){clearTimeout(idleT);if(S)idleT=setTimeout(()=>{if(S)A.lock()},(S.settings.lockMin||10)*60000);
+function idleReset(){remTouch();clearTimeout(idleT);if(S)idleT=setTimeout(()=>{if(S)A.lock(true)},(S.settings.lockMin||10)*60000);
   if(V){clearTimeout(vT);vT=setTimeout(()=>vaultLock(),VLOCK_MIN*60000)}}
 function armIdle(){
   if(!idleArmed){['click','keydown','mousemove','touchstart'].forEach(e=>document.addEventListener(e,idleReset,{passive:true}));idleArmed=true}
@@ -777,9 +792,9 @@ A.attDel=async id=>{const a=(S.atts||[]).find(x=>x.id===id);if(!a)return;dlgCanc
 function openRow(tab,id){
   const T=(UI.tbl||{})[tab],row=C[tab]&&C[tab].arr().find(x=>x.id===id);if(!T||!row)return;
   const view=T.rows[id]||row;
-  $('#modal').innerHTML=`<div class="scrim" onclick="if(event.target===this)closeM(true)"><div class="drawer" role="dialog" aria-modal="true"><div class="dhd"><h3>التفاصيل${row.link?' <span class="pill">🔗 دفعة مربوطة</span>':''}</h3><button type="button" class="x" onclick="closeM(true)" aria-label="إغلاق">✕</button></div>
+  $('#modal').innerHTML=`<div class="scrim" onclick="if(event.target===this)closeM(true)"><div class="drawer" role="dialog" aria-modal="true"><div class="dhd"><h3>التفاصيل${row.link?' <span class="pill">🔗 حركة مربوطة</span>':''}</h3><button type="button" class="x" onclick="closeM(true)" aria-label="إغلاق">✕</button></div>
    <div class="dbd"><dl>${T.cols.map(c=>{const v=c.f?c.f(view):esc(view[c.k]??'');return strip(v)?`<dt>${strip(c.l)||'—'}</dt><dd>${v}</dd>`:''}).join('')}${row.note?`<dt>ملاحظات</dt><dd>${esc(row.note)}</dd>`:''}</dl>
-   ${row.link?'<div class="note">هذي دفعة مربوطة: مصروف + حساب المعلم + مصدر الدفع. التعديل والحذف يشمل الثلاثة.</div>':''}${row.bkLink?'<div class="note">هذا الاستلام انضاف تلقائياً من حركة سحب بالبنك. عدّله من صفحة البنك.</div>':''}${attBoxHTML(tab,id)}</div>
+   ${row.link?'<div class="note">هذي حركة مربوطة: كل أطرافها (من وين طلعت ولوين راحت) تتعدّل وتنحذف مع بعض.</div>':''}${row.bkLink?'<div class="note">هذا الاستلام انضاف تلقائياً من حركة سحب بالبنك. عدّله من صفحة البنك.</div>':''}${attBoxHTML(tab,id)}</div>
    <div class="dft"><button class="btn" type="button" data-a="edit" data-t="${tab}" data-id="${id}">تعديل</button>${T.extra?T.extra(view):''}<span class="sp"></span><button class="btn red" type="button" data-a="del" data-t="${tab}" data-id="${id}">حذف</button></div></div></div>`;
 }
 const byDate=a=>[...a].sort((x,y)=>(y.date||'0').localeCompare(x.date||'0'));
@@ -793,7 +808,7 @@ document.addEventListener('click',e=>{
   if(a==='sort'){const k=b.dataset.k,i=+b.dataset.i,o=ST.sort[k];ST.sort[k]=o&&o.i===i?(o.d===1?{i,d:-1}:null):{i,d:1};if(!ST.sort[k])delete ST.sort[k];render();return}
   if((a==='edit'||a==='del')&&b.closest('.drawer'))closeM(true);
   const lk=(a==='edit'||a==='del')&&(C[t].arr().find(x=>x.id===id)||{}).link;
-  if(lk){if(a==='edit')A.pay(lk);else A.payDel(lk);return}
+  if(lk){if(a==='edit')A.linkEdit(lk);else A.payDel(lk);return}
   if(a==='edit')C[t].edit(id);
   if(a==='del'){const L=C[t].arr();const i=L.findIndex(x=>x.id===id);if(i>=0){const [row]=L.splice(i,1);const kids=t==='bank'?S.custody.filter(x=>x.bkLink===id):[];if(kids.length)S.custody=S.custody.filter(x=>x.bkLink!==id);save();render();toast(kids.length?'انحذفت الحركة واستلام العُهدة المربوط فيها':'انحذف القيد',()=>{L.splice(i,0,row);kids.forEach(k=>S.custody.push(k));save();render()})}}
   if(a==='add')C[t].add();
@@ -971,7 +986,7 @@ R.dash=()=>{
    <section class="panel"><h3>آخر الحركات</h3><div class="feed">${fd.map(x=>`<div class="fi" onclick="${x.go}"><i class="${x.ic}">${x.ic==='n'?'↑':x.ic==='o'?'↓':'⇄'}</i><div>${esc(x.t)}${x.lk?' <span class="pill">🔗</span>':''}<small>${esc(x.d)} · ${esc(x.sub)}</small></div><b class="${x.v<0?'neg':'pos'}">${x.v<0?'−':'+'}${fmt(Math.abs(x.v))} ${x.cur}</b></div>`).join('')||'<div class="mut">ما فيه حركات</div>'}</div></section>
   </div><div class="dcol">
    <section class="panel"><h3>يحتاج انتباهك</h3>${al.length?attHTML(al.slice(0,6))+(al.length>6?`<a class="lnk" onclick="A.bell(event)">+ ${al.length-6} تنبيهات ثانية</a>`:''):'<div class="alert ok">كل شي تمام ✓</div>'}</section>
-   <section class="panel"><h3>إضافة سريعة</h3><div class="quick"><button onclick="A.pay()">💳 دفعة لمعلم</button><button onclick="C.expenses.add()">🧾 مصروف</button><button onclick="C.bank.add()">🏛 حركة بنك</button><button onclick="C.custody.add()">🤝 عُهدة</button></div></section>
+   <section class="panel"><h3>إضافة سريعة</h3><div class="quick"><button onclick="A.mv()">⚡ إدخال موحّد</button><button onclick="A.pay()">💳 دفعة لمعلم</button><button onclick="C.expenses.add()">🧾 مصروف</button><button onclick="C.bank.add()">🏛 حركة بنك</button><button onclick="A.mv(null,{t:'cust:'+(cfgS().custodians[0]||'')})">🤝 عُهدة</button></div></section>
    <section class="panel"><h3>المصروف الشهري <span class="mut" style="font-weight:400;font-size:12.5px">آخر 6 شهور</span></h3>${bars(mk.map(k=>({l:monthLabel(k),v:mm[k]})),{h:120})}</section>
    ${ST.ph?'':`<section class="panel"><h3>ملخص المشروع</h3><div class="sumlist"><div><span>إجمالي المشروع مع الأرض</span><b>${fmt(bld+land)} ₪</b></div><div><span>مصاريف البناء</span><b>${fmt(bld)} ₪</b></div><div><span>ثمن الأرض</span><b>${fmt(land)} ₪</b></div><div><span>إيجارات محصّلة</span><b class="pos">${fmt(rentPaid)} ₪</b></div><div><span>مستحق إيجارات</span><b class="${rentDue?'neg':''}">${fmt(rentDue)} ₪</b></div></div></section>`}
   </div></div>`;
@@ -1018,7 +1033,7 @@ R.custody=()=>{
   ${(()=>{const last=rows[0];return sumBox({l:'الرصيد لدى '+esc(ST.cust),v:fmt(inn-out)+' ₪',s:rows.length+' حركة',bad:inn-out<0},
      [{l:'المستلم',v:fmt(inn)+' ₪',c:'pos'},{l:'المسلَّم / المصروف',v:fmt(out)+' ₪',c:'neg'},{l:'آخر حركة',v:last?esc(last.date||'—'):'—',s:last?esc((last.type==='in'?'استلام ':'تسليم ')+fmt(last.amt)):''}],
      [chipsRow('استلم من',sortedPairs(groupSum(rows.filter(r=>r.type==='in'),r=>r.from||'غير محدد')),{tot:inn}),chipsRow('سلّم إلى',sortedPairs(groupSum(rows.filter(r=>r.type==='out'),r=>r.to||'غير محدد')),{tot:out})])})()}
-  <div class="tool"><button class="btn" data-a="add" data-t="custody">+ حركة جديدة</button></div>`+
+  <div class="tool"><button class="btn" onclick="A.mv(null,{t:'cust:'+ST.cust})">⬇ استلم ${esc(ST.cust)}</button><button class="btn sec" onclick="A.mv(null,{f:'cust:'+ST.cust,t:'exp'})">⬆ صرف / سلّم ${esc(ST.cust)}</button></div>`+
   table([{l:'التاريخ',f:dateF},{l:'الحركة',f:r=>r.type==='in'?'<span class="pos">استلام</span>':'<span class="neg">تسليم/صرف</span>'},{l:'التفاصيل',k:'desc'},{l:'من',k:'from'},{l:'إلى',k:'to'},{l:'المبلغ ₪',n:1,f:r=>money(r)}],rows,{tab:'custody',extra:r=>`<button class="btn sec sm" data-a="print" data-id="${r.id}">سند</button> `})+
   `<div class="panel" style="margin-top:14px"><h3>سلسلة التسليم (من ➜ إلى) – كل العُهَد</h3>${Object.keys(flows).length?hbars(Object.entries(flows).map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v)):'<span class="mut">عبّي حقلَي "من" و"إلى" بالحركات لتظهر السلسلة</span>'}</div>`;
 };
@@ -1119,6 +1134,91 @@ A.paySave=async()=>{
 A.payDel=lk=>{const parts=payParts(lk);if(!parts.length)return;
   parts.forEach(({t,x})=>{const a=S[t];a.splice(a.indexOf(x),1)});save();render();
   toast(`انحذفت الدفعة (${parts.length} قيود مربوطة)`,()=>{parts.forEach(({t,x})=>S[t].push(x));save();render()})};
+/* ========= ⚡ إدخال موحّد: من ← إلى. قيد واحد، والتطبيق يسجّل كل الأطراف مربوطة مع بعض ========= */
+function mvToOpts(){return [{v:'exp',l:'🧾 مصروف مباشر (مواد، متفرقات…)',g:'مصروف'},
+  ...S.vendors.map(v=>({v:'ven:'+v.id,l:'👷 '+v.name,g:'معلم / مورّد'})),
+  ...cfgS().custodians.map(n=>({v:'cust:'+n,l:'🤝 '+n,g:'أمين عُهدة'})),
+  ...ACC().map(a=>({v:'acc:'+a.id,l:'🏛 '+a.name,g:'حساب بنك'})),
+  ...[...new Set([...cfgS().sources,...cfgS().parties])].filter(n=>!cfgS().custodians.includes(n)).map(n=>({v:'per:'+n,l:'👤 '+n,g:'شخص / جهة'}))]}
+const mvKT=k=>{const i=k.indexOf(':');return i<0?[k,'']:[k.slice(0,i),k.slice(i+1)]};
+const mvLabel=k=>{const[t,v]=mvKT(k);return t==='acc'?accOf(v).name:t==='ven'?((S.vendors.find(x=>x.id===v)||{}).name||''):t==='exp'?'مصروف':v};
+const mvSel=(id,opts,def,on)=>{const g=[...new Set(opts.map(o=>o.g))];return `<select id="${id}" onchange="${on}">${g.map(x=>`<optgroup label="${x}">${opts.filter(o=>o.g===x).map(o=>`<option value="${esc(o.v)}" ${o.v===def?'selected':''}>${esc(o.l)}</option>`).join('')}</optgroup>`).join('')}</select>`};
+const MVK=[['exp','🧾 مصروف'],['ven','👷 دفعة لمعلم'],['cust','🤝 عُهدة'],['bout','⬆ سحب من البنك'],['bin','⬇ إيداع بالبنك'],['tf','🏦 حوالة خارجية']];
+A.mvK=k=>{if(k==='tf'){closeM(true);return C.transfers.add()}
+  const f=$('#mv_f'),t=$('#mv_t'),has=(s,v)=>[...s.options].some(o=>o.value===v),first=(s,pre,not)=>([...s.options].find(o=>o.value.startsWith(pre)&&o.value!==not)||{}).value;
+  const ils=ACC().find(a=>a.cur==='ILS')||ACC()[0];
+  if(k==='exp')t.value='exp';
+  if(k==='ven'&&!t.value.startsWith('ven:'))t.value=first(t,'ven:')||t.value;
+  if(k==='cust'&&!t.value.startsWith('cust:')){const c=first(t,'cust:','cust:'+mvKT(f.value)[1]);if(c)t.value=c;if(f.value.startsWith('acc:')||f.value===t.value)f.value=first(f,'src:')||f.value}
+  if(k==='bout'){if(!f.value.startsWith('acc:')&&ils)f.value='acc:'+ils.id;if(t.value.startsWith('acc:'))t.value='exp'}
+  if(k==='bin'){if(!t.value.startsWith('acc:')&&ils)t.value='acc:'+ils.id;if(f.value.startsWith('acc:'))f.value=first(f,'src:')||first(f,'cust:')||f.value}
+  A.mvTo()};
+A.linkEdit=lk=>{const p=payParts(lk);if(p.some(q=>q.x.mf))A.mv(lk);else A.pay(lk)};
+A.mv=(lk,pre)=>{
+  pre=pre||{};const old=lk?payParts(lk):[];const m=(old.find(q=>q.x.mf)||{}).x||{};
+  const ex=(old.find(q=>q.t==='expenses')||{}).x||{},base=old.map(q=>q.x).find(x=>x.orig!=null)||{};
+  const fo=paySrcOpts(),to=mvToOpts();
+  const f0=m.mf||pre.f||UI.lastSrc||(fo[0]||{}).v,t0=m.mt||pre.t||'exp';
+  const cur=base.cur||'ILS',o0=base.orig??(base.amt??'');UI.mvLk=lk||'';
+  $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true"><div class="dhd"><h3>${lk?'تعديل حركة':'⚡ إدخال موحّد'}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>
+   <div class="tabs" id="mv_k" style="margin-bottom:10px">${MVK.map(k=>`<span class="tab" data-k="${k[0]}" onclick="A.mvK('${k[0]}')">${k[1]}</span>`).join('')}</div>
+   <div class="row2"><div><label for="mv_f">من وين طلعت الفلوس؟ <b class="neg">*</b></label>${mvSel('mv_f',fo,f0,'A.mvCalc()')}</div>
+   <div><label for="mv_t">لوين راحت؟ <b class="neg">*</b></label>${mvSel('mv_t',to,t0,'A.mvTo()')}</div></div>
+   <div class="row2"><div><label for="mv_d">التاريخ</label><input type="date" id="mv_d" value="${m.date||base.date||today()}"></div><div><label for="mv_ph">المرحلة</label><select id="mv_ph" onchange="A.mvCalc()">${PH().map(p=>`<option value="${p.id}" ${p.id===(base.phase||curPh())?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div></div>
+   <label for="mv_o">المبلغ <b class="neg">*</b></label><div class="row3"><input type="number" step="any" id="mv_o" value="${o0}" oninput="A.mvCalc()" placeholder="0"><select id="mv_c" onchange="$('#mv_r').value=rateOf(this.value);A.mvCalc()">${Object.keys(CURS).map(c=>`<option value="${c}" ${c===cur?'selected':''}>${CURS[c]}</option>`).join('')}</select><input type="number" step="any" id="mv_r" value="${base.rate||rateOf(cur)}" oninput="A.mvCalc()" title="سعر الصرف: كم شيقل لكل وحدة" aria-label="سعر الصرف"></div>
+   <div class="row2"><div id="mv_catw"><label for="mv_cat">نوع الصرف</label><input id="mv_cat" list="mv_cats" value="${esc(ex.cat||base.cat||'')}"><datalist id="mv_cats">${catsList().map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div><div><label for="mv_desc">البيان</label><input id="mv_desc" value="${esc(m.desc||base.desc||'')}" placeholder="تلقائي"></div></div>
+   <label for="mv_n">ملاحظات</label><input id="mv_n" value="${esc(ex.note||base.note||'')}">
+   <div class="alert ok" id="mv_calc" style="margin-top:12px"></div>
+   <div class="err" id="ferr"></div>
+   <div class="dft" id="fft"><button class="btn" id="fsave" type="button" onclick="A.mvSave()">حفظ</button>${lk?'':`<button class="btn sec" type="button" id="fagain" onclick="UI.again=1;A.mvSave()">حفظ وإضافة غيرها</button>`}<button class="btn sec" type="button" onclick="closeM()">إلغاء</button>${lk?`<span class="sp"></span><button class="btn red sm" type="button" onclick="closeM(true);A.payDel('${lk}')">حذف الحركة</button>`:''}</div></div></div>`;
+  UI.fd=false;const box=$('#modal .mod>div');box.addEventListener('input',()=>{UI.fd=true});box.addEventListener('change',()=>{UI.fd=true});
+  A.mvTo(true);setTimeout(()=>{const f=$('#mv_o');f&&f.focus()},30);
+};
+A.mvTo=init=>{const[t,v]=mvKT($('#mv_t').value);const show=t==='exp'||t==='ven';$('#mv_catw').style.visibility=show?'':'hidden';
+  if(!init&&t==='ven'){const vd=S.vendors.find(x=>x.id===v);if(vd){$('#mv_ph').value=vOpenPhase(vd.id);const g=vGuessCat(vd);if(g)$('#mv_cat').value=g}}
+  A.mvCalc()};
+function mvPlan(){
+  const fk=$('#mv_f').value,tk=$('#mv_t').value,o=num($('#mv_o').value),c=$('#mv_c').value,r=num($('#mv_r').value)||1,ils=Math.round(o*r*100)/100,lk=UI.mvLk;
+  const[ft,fv]=mvKT(fk),[tt,tv]=mvKT(tk),L=[];
+  const back=(arr,f)=>lk?sum(arr.filter(x=>x.link===lk&&f(x)),x=>x.type==='in'?-x.amt:x.amt):0;
+  if(ft==='acc'){const a=accOf(fv),inA=a.cur===c?o:Math.round(ils/rateOf(a.cur)*100)/100;L.push(`⬆ سحب من <b>${esc(a.name)}</b>: ${fmt(inA)} ${a.cur} · الرصيد بعدها <b>${fmt(accBal(a.id)+back(S.bank,x=>x.acc===a.id)-inA)} ${a.cur}</b>`)}
+  if(ft==='cust')L.push(`⬆ ينخصم من عُهدة <b>${esc(fv)}</b> · رصيدها بعدها <b>${fmt(custBal(fv)+back(S.custody,x=>x.custodian===fv)-ils)} ₪</b>`);
+  if(ft==='src')L.push(`👤 مدفوع من <b>${esc(fv)}</b>`);
+  if(tt==='exp')L.push(`🧾 ينسجّل <b>مصروف</b> بالمشروع`);
+  if(tt==='ven'){const p=$('#mv_ph').value,R=S.vledger.filter(x=>x.vendor===tv&&x.phase===p&&(!lk||x.link!==lk)),ow=sum(R,x=>x.owed),pd=sum(R,x=>x.paid);
+    L.push(`🧾 مصروف + 👷 دفعة لـ <b>${esc(mvLabel(tk))}</b>${ow?` · باقي له بعدها <b>${fmt(ow-pd-ils)} ₪</b>`:''}`)}
+  if(tt==='cust'){const bk=lk?sum(S.custody.filter(x=>x.link===lk&&x.custodian===tv&&x.type==='in'),x=>x.amt):0;L.push(`⬇ استلام في عُهدة <b>${esc(tv)}</b> · رصيدها بعدها <b>${fmt(custBal(tv)-bk+ils)} ₪</b>`)}
+  if(tt==='acc'){const a=accOf(tv),inA=a.cur===c?o:Math.round(ils/rateOf(a.cur)*100)/100;L.push(`⬇ إيداع في <b>${esc(a.name)}</b>: ${fmt(inA)} ${a.cur}`)}
+  if(tt==='per')L.push(`👤 تسليم لـ <b>${esc(tv)}</b>`);
+  let err='';if(fk===tk||(ft==='src'&&tt==='per'&&fv===tv))err='المصدر والوجهة نفس الشي';
+  else if(ft==='src'&&tt==='per')err='من شخص لشخص ما بيأثر على حساباتك، ما في شي ينسجّل';
+  return{fk,tk,ft,fv,tt,tv,o,c,r,ils,L,err}}
+A.mvCalc=()=>{const p=mvPlan(),kk=p.tt==='ven'?'ven':p.tt==='exp'?'exp':p.tt==='acc'?'bin':p.ft==='acc'?'bout':(p.tt==='cust'||p.ft==='cust')?'cust':'';document.querySelectorAll('#mv_k .tab').forEach(e=>e.classList.toggle('on',e.dataset.k===kk));$('#mv_calc').className='alert '+(p.err?'bad':'ok');
+  $('#mv_calc').innerHTML=p.err?esc(p.err):`<div style="font-size:12.5px" class="mut">بضغطة حفظ ينسجّل:</div>${p.L.map(x=>`<div>${x}</div>`).join('')}${p.o&&p.c!=='ILS'?`<div class="mut" style="font-size:12.5px">= ${fmt(p.ils)} شيقل</div>`:''}`};
+A.mvSave=async()=>{
+  const lk=UI.mvLk,p=mvPlan(),err=m=>{$('#ferr').textContent=m;UI.again=0};
+  if(p.err)return err(p.err);if(!(p.o>0))return err('اكتب المبلغ');
+  const ph=$('#mv_ph').value,date=$('#mv_d').value||today(),cat=norm($('#mv_cat').value),note=$('#mv_n').value.trim();
+  const fl=mvLabel(p.fk),tl=mvLabel(p.tk),desc=norm($('#mv_desc').value)||(p.tt==='exp'?(cat||'مصروف'):p.tt==='ven'?'دفعة لـ'+tl:p.ft==='src'?'من '+fl:'إلى '+tl);
+  const again=UI.again;UI.again=0;const{o,c,r,ils:amt}=p;
+  if(!lk){const dup=[...S.custody,...S.expenses].find(x=>x.date===date&&Math.abs((x.amt||0)-amt)<0.01&&(x.custodian===p.fv||x.custodian===p.tv||(x.srcKey===p.fk)));
+    if(dup&&!(await ask(`فيه قيد بنفس التاريخ (${date}) ونفس المبلغ (${fmt(amt)} ₪): "${dup.desc||''}". متأكد إنها حركة ثانية؟`,{title:'حركة مكررة؟',ok:'نعم، احفظها'})))return}
+  if(p.tt==='ven'&&isClosed(p.tv,ph)&&!(await ask(`حساب ${tl} في ${phN(ph)} مُغلق. تسجّل الدفعة عليه؟`,{title:'حساب مُغلق',ok:'سجّلها'})))return;
+  const old=lk?payParts(lk):[];old.forEach(({t,x})=>{const a=S[t];a.splice(a.indexOf(x),1)});
+  const Lk=lk||('mv'+uid()),M={link:Lk,mf:p.fk,mt:p.tk};
+  const conv=a=>a.cur===c?o:Math.round(amt/rateOf(a.cur)*100)/100;
+  if(p.ft==='acc'){const a=accOf(p.fv);S.bank.push({id:uid(),...M,acc:a.id,type:'out',date,amt:conv(a),party:tl,desc,ref:'',note})}
+  if(p.ft==='cust')S.custody.push({id:uid(),...M,custodian:p.fv,type:'out',date,desc,amt,cur:c,rate:r,orig:o,from:'',to:tl,src:'',cat,phase:ph,note});
+  if(p.tt==='exp'||p.tt==='ven')S.expenses.push({id:uid(),...M,srcKey:p.fk,date,desc,amt,cur:c,rate:r,orig:o,src:paySrcLabel(p.fk),cat,phase:ph,note});
+  if(p.tt==='ven'){S.vledger.push({id:uid(),...M,vendor:p.tv,date,desc,owed:0,paid:amt,src:paySrcLabel(p.fk),phase:ph});const v=S.vendors.find(x=>x.id===p.tv);if(v&&cat&&!v.cat)v.cat=cat}
+  if(p.tt==='cust')S.custody.push({id:uid(),...M,custodian:p.tv,type:'in',date,desc,amt,cur:c,rate:r,orig:o,from:fl,to:'',src:'',cat:'',phase:ph,note});
+  if(p.tt==='acc'){const a=accOf(p.tv);S.bank.push({id:uid(),...M,acc:a.id,type:'in',date,amt:conv(a),party:fl,desc,ref:'',note})}
+  UI.lastSrc=p.fk;closeM(true);save();render();
+  const n=LINKED().reduce((s,[,a])=>s+a.filter(x=>x.link===Lk).length,0);
+  const undo=()=>{LINKED().forEach(([,a])=>{for(let i=a.length-1;i>=0;i--)if(a[i].link===Lk)a.splice(i,1)});old.forEach(({t,x})=>S[t].push(x));save();render()};
+  if(again){A.mv(null,{f:p.fk,t:p.tk});$('#mv_d').value=date;toast(`✓ انحفظت (${n} قيود مربوطة). أضف التالية`,undo)}
+  else toast(`✓ ${lk?'تعدّلت':'انحفظت'}: ${fl} ➜ ${tl} (${n} ${n>1?'قيود مربوطة':'قيد'})`,undo);
+};
 R.vendors=()=>{
   if(!S.vendors.find(v=>v.id===ST.vend))ST.vend=S.vendors[0]&&S.vendors[0].id;
   const rows=byDate(S.vledger.filter(x=>x.vendor===ST.vend&&inPh(x))),ow=sum(rows,r=>r.owed),pd=sum(rows,r=>r.paid);
@@ -1842,7 +1942,7 @@ A.sRun=()=>{
   const m=(txt,...amts)=>!q?false:(nz(txt).includes(q)||(isNum&&amts.some(a=>a!=null&&(Math.abs(+a-n)<0.5||String(Math.round(+a)).includes(dig)))));
   const vn=id=>(S.vendors.find(v=>v.id===id)||{}).name||'';
   const G=[];const add=(g,items)=>{if(items.length)G.push([g,items.slice(0,6),items.length])};
-  const cmds=[['💳','دفعة لمعلم',()=>A.pay()],['🧾','مصروف جديد',()=>C.expenses.add()],['🏛','حركة بنك جديدة',()=>C.bank.add()],['🤝','حركة عُهدة جديدة',()=>C.custody.add()],['📂','عرض المرحلة الأولى فقط',()=>{ST.ph='p1';render()}],['📂','عرض المرحلة الثانية فقط',()=>{ST.ph='p2';render()}],['📂','عرض كل المراحل',()=>{ST.ph='';render()}],['◐','الوضع الليلي',()=>A.theme()],['⬇','تنزيل نسخة احتياطية مشفّرة',()=>download()],['🔒','قفل التطبيق',()=>A.lock()]];
+  const cmds=[['⚡','إدخال موحّد',()=>A.mv()],['💳','دفعة لمعلم',()=>A.pay()],['🧾','مصروف جديد',()=>C.expenses.add()],['🏛','حركة بنك جديدة',()=>C.bank.add()],['🤝','حركة عُهدة جديدة',()=>A.mv(null,{t:'cust:'+(cfgS().custodians[0]||'')})],['📂','عرض المرحلة الأولى فقط',()=>{ST.ph='p1';render()}],['📂','عرض المرحلة الثانية فقط',()=>{ST.ph='p2';render()}],['📂','عرض كل المراحل',()=>{ST.ph='';render()}],['◐','الوضع الليلي',()=>A.theme()],['⬇','تنزيل نسخة احتياطية مشفّرة',()=>download()],['🔒','قفل التطبيق',()=>A.lock()]];
   add('أوامر',(q?cmds.filter(c=>nz(c[1]).includes(q)):cmds.slice(0,4)).map(c=>({ic:c[0],t:c[1],run:c[2]})));
   add('الصفحات',PAGES.filter(p=>q&&nz(p[1]).includes(q)).map(p=>({ic:p[1].split(' ')[0],t:p[1].replace(/^\S+\s/,''),run:()=>go(p[0])})));
   add('المعلمين',S.vendors.filter(v=>m(v.name)).map(v=>{const rem=sum(S.vledger.filter(l=>l.vendor===v.id&&!isClosed(v.id,l.phase)),l=>l.owed-l.paid);return{ic:'👷',t:v.name,sub:'باقي له '+fmt(rem)+' ₪',run:()=>{ST.vend=v.id;go('vendors')}}}));
@@ -1863,9 +1963,9 @@ function shortcutsHTML(){return `<div class="sumlist">${[['Ctrl + K','البحث
 A.keys=()=>{UI.res=null;dlg(`<div class="dhd"><h3>⌨ اختصارات لوحة المفاتيح</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${shortcutsHTML()}<div class="dft"><button class="btn" type="button" onclick="dlgCancel()">تمام</button></div>`)};
 document.addEventListener('click',e=>{const n=$('#nav');if(n&&n.classList.contains('open')&&!e.target.closest('#nav')&&!e.target.closest('.mob'))n.classList.remove('open')});
 A.newMenu=ev=>{ev.stopPropagation();const d=$('#newdrop');
-  const it=[['pay','💳','دفعة لمعلم','add'],['expenses','🧾','مصروف','add'],['vledger','👷','حركة حساب معلم','add'],['bank','🏛','حركة بنك','add'],['custody','🤝','حركة عُهدة','add'],['transfers','🏦','تحويل','add'],['vmoves','🔐','حركة في الخزنة','vault']];
+  const it=[['mv','⚡','إدخال موحّد (كل شي من مكان واحد)','add'],['pay','💳','دفعة لمعلم','add'],['expenses','🧾','مصروف','add'],['vledger','👷','حركة حساب معلم','add'],['bank','🏛','حركة بنك','add'],['cust','🤝','حركة عُهدة','add'],['transfers','🏦','تحويل','add'],['vmoves','🔐','حركة في الخزنة','vault']];
   d.innerHTML=it.filter(x=>x[3]!=='vault'||V).map(x=>`<button type="button" onclick="A.newPick('${x[0]}')">${x[1]} <span>${x[2]}</span></button>`).join('');d.classList.toggle('hide')};
-A.newPick=t=>{$('#newdrop').classList.add('hide');if(t==='pay')return A.pay();if(t==='vledger'&&!S.vendors.length)return info('أضف معلم أول من صفحة المعلمين');C[t].add()};
+A.newPick=t=>{$('#newdrop').classList.add('hide');if(t==='pay')return A.pay();if(t==='mv')return A.mv();if(t==='cust')return A.mv(null,{t:'cust:'+(ST.cust||cfgS().custodians[0]||'')});if(t==='vledger'&&!S.vendors.length)return info('أضف معلم أول من صفحة المعلمين');C[t].add()};
 document.addEventListener('click',()=>{const d=$('#newdrop');if(d)d.classList.add('hide')});
 A.theme=()=>{const r=document.documentElement,cur=r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');r.dataset.theme=cur==='dark'?'light':'dark';try{localStorage.setItem('jh_theme',r.dataset.theme)}catch(e){}};
 try{const t=localStorage.getItem('jh_theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
@@ -1880,7 +1980,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v12';
+const APP_VER='v13';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
