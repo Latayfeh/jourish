@@ -368,7 +368,7 @@ function migrate(){
   return ch;
 }
 /* ========= ☁️ Dropbox: نفس الملف المشفّر، يُقرأ ويُكتب من مجلد التطبيق فقط (Apps/Jourish Home) ========= */
-const DBX_APP_KEY='';           /* يتعبّى بعد إنشاء تطبيق Dropbox (المفتاح مو سرّي) */
+const DBX_APP_KEY='tlesni3ywkdp4t2';           /* يتعبّى بعد إنشاء تطبيق Dropbox (المفتاح مو سرّي) */
 const DBX_PATH='/Jourish_Home.data';
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
 let MODE=lsGet('jh_mode')||'file';const DBX={at:null,exp:0,rev:null};
