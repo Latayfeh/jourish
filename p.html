@@ -833,7 +833,7 @@ const kp=a=>`<div class="k">${a.map(x=>`<div><small>${x[0]}</small><b>${x[1]}</b
 const asc=a=>[...a].sort((x,y)=>(x.date||'').localeCompare(y.date||''));
 
 /* ========= البيانات ========= */
-function emptyState(){return{v:3,accounts:[],people:[],tx:[],docs:[],deposits:[],stocks:[],props:[],leases:[],snaps:[],archive:[],sheets:[],reviews:[],atts:[],
+function emptyState(){return{v:3,accounts:[],people:[],tx:[],docs:[],deposits:[],stocks:[],props:[],leases:[],snaps:[],recur:[],archive:[],sheets:[],reviews:[],atts:[],
  rates:[['USD',3.6725],['JOD',5.18],['ILS',1.0],['KWD',12],['SAR',0.9776]].map(r=>({id:'r_'+r[0],date:today(),cur:r[0],aed:r[1]})),
  settings:{base:'AED',currencies:['AED','USD','JOD','ILS','KWD','SAR'],ratesConfirmed:false,
   countries:{UAE:'الإمارات',Jordan:'الأردن',Palestine:'فلسطين',Kuwait:'الكويت',USA:'أمريكا',Other:'أخرى'},
@@ -983,7 +983,7 @@ function openEntry(row,pre){
   if(!S.accounts.length)return info('أضف حساب بنكي واحد على الأقل أول (من صفحة الحسابات).');
   const v=row||Object.assign({type:'t_pay',date:UI.lastDate||today()},pre||{});
   const cs=cfgS().currencies,curSel=(id,sel)=>`<select id="${id}" onchange="entCalc('cur')">${cs.map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('')}</select>`;
-  UI.ent={row:row?row.id:null,fk:v.frm?v.frm.id:null,tk:v.to?v.to.id:null,edit:!!row,lease:v.lease||'',prop:v.prop||'',fc:v.frm&&v.frm.cur,tc:v.to&&v.to.cur};
+  UI.ent={row:row?row.id:null,fk:v.frm?v.frm.id:null,tk:v.to?v.to.id:null,edit:!!row,recurId:v.recurId||null,lease:v.lease||'',prop:v.prop||'',fc:v.frm&&v.frm.cur,tc:v.to&&v.to.cur};
   $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true" style="max-width:600px"><div class="dhd"><h3>${row?'تعديل حركة':'حركة فلوس جديدة'}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>
    <div class="tabs" id="e_types" style="margin-bottom:8px">${Object.keys(TY).map(k=>`<span class="tab ${k===v.type?'on':''}" data-k="${k}" onclick="entType('${k}')">${TY[k].ic} ${TY[k].l}</span>`).join('')}</div>
    <input type="hidden" id="e_type" value="${v.type}">
@@ -996,6 +996,7 @@ function openEntry(row,pre){
    <div id="e_catb"><label for="e_cat">التصنيف</label><input id="e_cat" list="dl_cats" value="${esc(v.cat||'')}"><datalist id="dl_cats">${cfgS().cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
    <div id="e_propb"></div>
    <label for="e_note">ملاحظات</label><input id="e_note" value="${esc(v.note||'')}">
+   ${row||v.recurId?(v.recurId?`<div class="note" style="margin-top:10px">🔁 هذي دفعة من حركة متكررة. بعد الحفظ بيتقدّم موعدها للمرة الجاية.</div>`:''):`<div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap"><label style="display:flex;gap:6px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="e_rec" style="width:auto"> 🔁 كرّرها (راتب، قسط، فاتورة…)</label><select id="e_every" style="width:auto" aria-label="التكرار">${EVERY_R.map(e=>`<option ${e==='شهري'?'selected':''}>${e}</option>`).join('')}</select></div>`}
    <div class="err" id="ferr"></div>
    <div class="dft" id="fft"><button class="btn" id="fsave" type="button" onclick="entSave()">حفظ</button>${row?'':`<button class="btn sec" type="button" onclick="UI.again=1;entSave()">حفظ وإضافة غيرها</button>`}<button class="btn sec" type="button" onclick="closeM()">إلغاء</button>${row?`<span class="sp"></span><button class="btn red sm" type="button" onclick="closeM(true);A.del('tx','${row.id}')">حذف</button>`:''}</div></div></div>`;
   UI.fd=false;const box=$('#modal .mod>div');box.addEventListener('input',()=>{UI.fd=true});
@@ -1048,15 +1049,18 @@ async function entSave(){
   const base=t.frm||t.to;t.aed=Math.round(base.amt*rateAED(base.cur,date)*100)/100;
   if(!old){const dup=S.tx.find(x=>x.date===date&&x.type===k&&Math.abs((x.aed||0)-t.aed)<0.01);if(dup&&!(await ask(`فيه حركة بنفس التاريخ والنوع والمبلغ: "${dup.desc||tyL(dup.type)}". متأكد إنها حركة ثانية؟`,{title:'حركة مكررة؟',ok:'نعم، احفظها'})))return}
   UI.lastDate=date;const i=S.tx.findIndex(x=>x.id===t.id);const prev=i>=0?S.tx[i]:null;if(i>=0)S.tx[i]=t;else S.tx.push(t);
+  const rc=UI.ent.recurId&&recur(UI.ent.recurId),rcOld=rc&&rc.next;if(rc)rc.next=nextDate(rc.next,rc.every);
+  let newR=null;if($('#e_rec')&&$('#e_rec').checked){const ev=$('#e_every').value;newR={id:uid(),title:t.desc||t.cat||tyL(k),tpl:JSON.parse(JSON.stringify({type:k,desc:t.desc,frm:t.frm,to:t.to,rate:t.rate,fee:t.fee,cat:t.cat,prop:t.prop,lease:t.lease,note:t.note})),every:ev,next:nextDate(date,ev),remind:3,active:true};S.recur.push(newR)}
   const again=UI.again;UI.again=0;closeM(true);save();render();
-  const undo=()=>{const j=S.tx.findIndex(x=>x.id===t.id);if(prev)S.tx[j]=prev;else if(j>=0)S.tx.splice(j,1);save();render()};
+  const undo=()=>{const j=S.tx.findIndex(x=>x.id===t.id);if(prev)S.tx[j]=prev;else if(j>=0)S.tx.splice(j,1);if(rc)rc.next=rcOld;if(newR)S.recur=S.recur.filter(x=>x!==newR);save();render()};
   if(again){openEntry(null,{type:k,date,lease:t.lease,prop:t.prop,frm:t.frm?{...t.frm,amt:''}:null,to:t.to?{...t.to,amt:''}:null});toast('✓ انحفظت. أضف التالية',undo)}
+  else if(newR)toast(`✓ انحفظت، وصارت متكررة (${newR.every}) · الجاية ${newR.next}`,undo);
   else toast(`✓ ${prev?'تعدّلت':'انحفظت'}: ${legName(t.frm)||tyL(k)} ➜ ${legName(t.to)||t.cat||tyL(k)}`,undo);
 }
 
 /* ========= الصفحات ========= */
-const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['assets','🏧 الودائع والأسهم'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
-const NAVG=[[null,['dash','entry','people']],['الفلوس',['accounts','journal','transfers','rates']],['العائلة',['docs']],['الأملاك',['props','assets']],['التحليل',['pl','bs','reports']],['sep',['archive','settings']]];
+const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['assets','🏧 الودائع والأسهم'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
+const NAVG=[[null,['dash','entry','people']],['الفلوس',['accounts','journal','recur','transfers','rates']],['العائلة',['docs']],['الأملاك',['props','assets']],['التحليل',['pl','bs','reports']],['sep',['archive','settings']]];
 function navBadge(p){try{
   if(p==='accounts'){const t=sum(S.accounts.filter(a=>inC(a.country)),a=>toAED(accBal(a),a.cur));return fmt(t,0)+' د'}
   if(p==='people')return S.people.length;
@@ -1096,6 +1100,7 @@ function getAlerts(){
   S.people.filter(p=>String(p.note||'').startsWith('راجع')&&inC(p.country)).slice(0,8).forEach(p=>A_('',`راجع «${p.name}»: ${p.note.slice(0,80)}`,"ST.person='"+p.id+"';go('people')"));
   S.leases.forEach(l=>{const p=prop(l.prop);if(!p||!inC(p.country))return;const st=leaseStatus(l);if(st.over>0.5)A_('bad',`إيجار متأخر: ${leaseLabel(l)} – ${fmt(st.over)} ${l.cur}`,"A.rentIn('"+l.id+"')");
     if(leaseActive(l)&&l.end){const n=daysTo(l.end);if(n<=60)A_('',`عقد ${leaseLabel(l)} بينتهي بعد ${n} يوم`,"ST.prop='"+l.prop+"';go('props')")}});
+  S.recur.forEach(r=>{const st=rState(r);if(st==='late')A_('bad',`حركة متكررة متأخرة: ${r.title} (${r.next})`,"A.recurRec('"+r.id+"')");else if(st==='today'||st==='soon')A_('',`مستحقة ${st==='today'?'اليوم':'بتاريخ '+r.next}: ${r.title} – ${rAmtTxt(r)}`,"A.recurRec('"+r.id+"')")});
   const miss=c.currencies.filter(x=>!hasRate(x));if(miss.length)A_('',`ما فيه سعر صرف للعملات: ${miss.join('، ')}`,"go('rates')");
   if(!c.ratesConfirmed)A_('','أسعار الصرف مبدئية، حدّثها وأكّدها',"go('rates')");
   if(S.reviews.length)A_('',`${S.reviews.length} بند من مراجعة الإكسل لسا ما انراجع`,"ST.arT='review';go('archive')");
@@ -1141,6 +1146,7 @@ R.dash=()=>{
    <section class="panel"><h3>الحركة آخر 6 شهور <span class="mut" style="font-weight:400;font-size:12.5px">بالدرهم · وارد وصادر الحسابات</span></h3>${bars(D.months.flatMap(m=>[{l:monthLabel(m.k)+' ↑',v:Math.round(m.in),c:'#2f7a5b'},{l:'↓',v:Math.round(m.out),c:'#7a1f33'}]),{h:120})}</section>
   </div><div class="dcol">
    <section class="panel"><h3>إضافة سريعة</h3><div class="quick">${quick}</div><a class="lnk" onclick="go('entry')">كل أنواع الإدخال ←</a></section>
+   ${(S.recur.length||S.leases.length)?(()=>{const F=forecast(30);return `<section class="panel"><h3>📅 الجاي خلال 30 يوم</h3><div class="feed">${F.ev.filter(e=>e.v).slice(0,5).map(e=>`<div class="fi" onclick="${e.k==='recur'?`A.recurRec('${e.id}')`:`A.rentIn('${e.id}')`}"><i class="${e.v>0?'n':'o'}">${e.v>0?'↑':'↓'}</i><div>${esc(e.t)}<small>${esc(e.real)}</small></div><b class="${e.v>0?'pos':'neg'}">${fmt(e.v,0)} د</b></div>`).join('')||'<div class="mut">ما فيه شي</div>'}</div><div class="mut" style="font-size:12.5px;margin-top:6px">الرصيد المتوقع بعد 30 يوم: <b>${fmt(F.end,0)} د</b></div><a class="lnk" onclick="go('recur')">التوقع الكامل ←</a></section>`})():''}
    ${S.leases.length?(()=>{const ls=S.leases.filter(l=>{const p=prop(l.prop);return p&&inC(p.country)}),y=today().slice(0,4),got=sum(S.tx.filter(t=>t.lease&&(t.date||'').startsWith(y)&&ls.some(l=>l.id===t.lease)),t=>t.aed||0),ov=sum(ls,l=>toAED(leaseStatus(l).over,l.cur)),nx=ls.map(l=>({l,n:leaseStatus(l).next})).filter(x=>x.n&&leaseActive(x.l)).sort((a,b)=>a.n.date.localeCompare(b.n.date)).slice(0,4);
      return `<section class="panel"><h3>🏘 الإيجارات</h3><div class="sumlist"><div><span>المقبوض هالسنة</span><b class="pos">${fmt(got,0)} د</b></div><div><span>المتأخر</span><b class="${ov>0.5?'neg':''}">${fmt(ov,0)} د</b></div>${nx.map(x=>`<div style="cursor:pointer" onclick="A.rentIn('${x.l.id}')"><span>${esc(leaseLabel(x.l))} · ${esc(x.n.date)}</span><b>${fmt(x.n.amt-x.n.paid)} ${x.l.cur}</b></div>`).join('')}</div><a class="lnk" onclick="go('props')">كل الأملاك ←</a></section>`})():''}
    <section class="panel"><h3>السيولة حسب البلد</h3>${cashI.length?donut(cashI):'<div class="mut">لا يوجد</div>'}${curs.length?chipsRow('حسب العملة',curs.map(c=>[c,D.byCur[c]])):''}</section>
@@ -1530,6 +1536,53 @@ R.bs=()=>{const d=bsData(),line=(l,v,go)=>`<div ${go?`style="cursor:pointer" onc
   <section class="panel" style="margin-top:12px"><h3>تطور صافي الثروة <span class="mut" style="font-weight:400;font-size:12.5px">لقطة كل شهر تنحفظ تلقائياً لما تفتح البرنامج</span></h3>${sn.length>1?line_(sn):sn.length?`<div class="mut">أول لقطة: ${esc(sn[0].k)} · ${fmt(sn[0].net,0)} د. الرسم بيبيّن من الشهر الجاي.</div>`:'<div class="mut">ما فيه لقطات بعد</div>'}</section>`};
 const line_=sn=>line(sn.map(s=>({l:monthLabel(s.k),v:Math.max(0,s.net)})));
 
+/* ========= 🔁 الحركات المتكررة + 📈 توقع السيولة ========= */
+const EVERY_R=['أسبوعي','شهري','كل شهرين','ربع سنوي','نصف سنوي','سنوي'];
+function nextDate(ds,every){if(every==='أسبوعي')return addDays(ds,7);const n=EVERY[every]||1,d=new Date(ds+'T00:00:00'),day=d.getDate(),t=new Date(d.getFullYear(),d.getMonth()+n,1),last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(day,last));return iso(t)}
+const recur=id=>S.recur.find(r=>r.id===id);
+const rMain=r=>r.tpl.frm||r.tpl.to;
+const rAmtTxt=r=>legAmt(rMain(r));
+const rRoute=r=>[legName(r.tpl.frm),legName(r.tpl.to)].filter(Boolean).join(' ➜ ')||r.tpl.cat||tyL(r.tpl.type);
+/* أثر الحركة على السيولة (بالدرهم): وارد لحساب + ، صادر من حساب − */
+function cashEffect(tpl,date){let v=0;const fa=tpl.frm&&tpl.frm.kind==='acct',ta=tpl.to&&tpl.to.kind==='acct';
+  if(ta&&!fa)v+=toAED(+tpl.to.amt||0,tpl.to.cur,date);if(fa&&!ta)v-=toAED(+tpl.frm.amt||0,tpl.frm.cur,date);if(fa)v-=toAED(+tpl.fee||0,tpl.frm.cur,date);return v}
+const perMonth=r=>{const e=Math.abs(cashEffect(r.tpl));return r.every==='أسبوعي'?e*52/12:e/(EVERY[r.every]||1)};
+function recurDates(r,until){const out=[];if(r.active===false||!r.next)return out;let d=r.next;for(let i=0;i<400&&d<=until;i++){if(r.end&&d>r.end)break;out.push(d);d=nextDate(d,r.every)}return out}
+const rState=r=>{if(r.active===false)return 'off';if(r.end&&r.next>r.end)return 'done';const n=daysTo(r.next);return n<0?'late':n===0?'today':n<=(+r.remind||3)?'soon':'later'};
+const rBadge=s=>({late:'<span class="neg">⛔ متأخرة</span>',today:'<span class="neg">● اليوم</span>',soon:'<span class="pos">⏰ قريباً</span>',later:'<span class="mut">قادمة</span>',off:'<span class="mut">موقوفة</span>',done:'<span class="mut">خلصت</span>'})[s];
+A.recurRec=id=>{const r=recur(id);if(!r)return;const t=JSON.parse(JSON.stringify(r.tpl));openEntry(null,{...t,date:r.next,desc:t.desc||r.title,recurId:id})};
+A.recurSkip=async id=>{const r=recur(id);if(!r)return;if(!(await ask(`تخطّي دفعة ${r.next} من «${r.title}» بدون ما تنسجّل؟`,{title:'تخطّي',ok:'تخطّي'})))return;const old=r.next;r.next=nextDate(r.next,r.every);save();render();toast('✓ الموعد الجاي '+r.next,()=>{r.next=old;save();render()})};
+A.recurEdit=id=>{const r=recur(id);if(!r)return;const m=rMain(r);
+  openForm('تعديل – حركة متكررة',[{k:'title',l:'الاسم',t:'text',req:1},{k:'amt',l:'المبلغ ('+m.cur+')',t:'number',req:1},{k:'every',l:'التكرار',t:'select',o:()=>EVERY_R},{k:'next',l:'الموعد الجاي',t:'date',req:1},{k:'end',l:'ينتهي بتاريخ (اختياري)',t:'date'},{k:'remind',l:'ذكّرني قبل (أيام)',t:'number',d:3},{k:'active',l:'الحالة',t:'select',o:()=>[{v:'1',l:'شغّالة'},{v:'0',l:'موقوفة'}]}],
+  {id:r.id,title:r.title,amt:m.amt,every:r.every,next:r.next,end:r.end||'',remind:r.remind??3,active:r.active===false?'0':'1'},o=>{const k=o.amt/(+m.amt||1);r.title=o.title;r.every=o.every;r.next=o.next;r.end=o.end;r.remind=num(o.remind);r.active=o.active!=='0';
+   if(r.tpl.frm)r.tpl.frm.amt=Math.round(r.tpl.frm.amt*k*100)/100;if(r.tpl.to)r.tpl.to.amt=Math.round(r.tpl.to.amt*k*100)/100})};
+C.recur={arr:()=>S.recur,title:'حركة متكررة',add:()=>{info('اعمل الحركة مرة وحدة من "＋ إدخال"، وفعّل خيار «🔁 كرّرها» تحت النموذج قبل الحفظ.','حركة متكررة جديدة')},edit:id=>A.recurEdit(id)};
+/* التوقع: كل الأحداث الجاية اللي بتأثر على السيولة */
+function forecast(days){
+  const until=addDays(today(),days),ev=[];
+  S.recur.forEach(r=>{const acc=(r.tpl.frm&&r.tpl.frm.kind==='acct'&&acct(r.tpl.frm.id))||(r.tpl.to&&r.tpl.to.kind==='acct'&&acct(r.tpl.to.id));if(acc&&!inC(acc.country))return;
+    recurDates(r,until).forEach(d=>{const v=cashEffect(r.tpl,d);if(Math.abs(v)>0.005)ev.push({date:d<today()?today():d,real:d,v,t:r.title,k:'recur',id:r.id})})});
+  S.leases.filter(leaseActive).forEach(l=>{const p=prop(l.prop);if(!p||!inC(p.country))return;const c=l.collect||'';if(!c.startsWith('acct:'))return;
+    const s=leaseStatus(l);s.rows.filter(x=>x.st!=='paid'&&x.date<=until).forEach(x=>ev.push({date:x.date<today()?today():x.date,real:x.date,v:toAED(x.amt-x.paid,l.cur,today()),t:'إيجار – '+leaseLabel(l),k:'rent',id:l.id}))});
+  S.deposits.forEach(d=>{if(d.end&&d.end>=today()&&d.end<=until&&inC(d.country))ev.push({date:d.end,real:d.end,v:0,t:'تنتهي وديعة «'+d.desc+'» ('+fmt(d.amt)+' '+d.cur+')',k:'dep'})});
+  ev.sort((a,b)=>a.date.localeCompare(b.date));
+  const start=sum(S.accounts.filter(a=>inC(a.country)),a=>toAED(accBal(a),a.cur));let bal=start,min=start,minD=today();ev.forEach(e=>{bal+=e.v;e.bal=bal;if(bal<min){min=bal;minD=e.date}});
+  const weeks=[];for(let w=0;w<=Math.ceil(days/7);w++){const d=addDays(today(),w*7),last=[...ev].filter(e=>e.date<=d).pop();weeks.push({d,v:last?last.bal:start})}
+  return{ev,start,end:bal,min,minD,weeks,inn:sum(ev.filter(e=>e.v>0),e=>e.v),out:-sum(ev.filter(e=>e.v<0),e=>e.v)}}
+R.recur=()=>{
+  const rs=[...S.recur].sort((a,b)=>(a.active===false)-(b.active===false)||(a.next||'').localeCompare(b.next||'')),F=forecast(+ST.fdays||90);
+  const due=rs.filter(r=>['late','today','soon'].includes(rState(r)));
+  const mIn=sum(rs.filter(r=>r.active!==false&&cashEffect(r.tpl)>0),perMonth),mOut=sum(rs.filter(r=>r.active!==false&&cashEffect(r.tpl)<0),perMonth);
+  const row=r=>{const s=rState(r);return `<div class="fi"><i>${(TY[r.tpl.type]||{}).ic||'🔁'}</i><div style="cursor:pointer" onclick="A.recurEdit('${r.id}')">${esc(r.title)} ${rBadge(s)}<small>${esc(rRoute(r))} · ${esc(r.every)} · الجاي ${esc(r.next||'—')}${r.end?' · لحد '+esc(r.end):''}</small></div><b style="white-space:nowrap">${esc(rAmtTxt(r))}</b>
+    <span style="display:flex;gap:6px;flex-wrap:wrap">${r.active!==false&&s!=='done'?`<button class="btn sm" onclick="A.recurRec('${r.id}')">✓ سجّل</button><button class="btn sec sm" onclick="A.recurSkip('${r.id}')">تخطّي</button>`:''}<button class="btn red sm" onclick="A.recurDel('${r.id}')" aria-label="حذف">✕</button></span></div>`};
+  return `${ctryNote()}${sumBox({l:'السيولة المتوقعة بعد '+(+ST.fdays||90)+' يوم',v:fmt(F.end,0)+' د',s:'اليوم '+fmt(F.start,0)+' د',bad:F.end<0},[{l:'داخل متوقع',v:fmt(F.inn,0)+' د',c:'pos'},{l:'طالع متوقع',v:fmt(F.out,0)+' د',c:'neg'},{l:'أقل رصيد متوقع',v:fmt(F.min,0)+' د',s:F.min<F.start?'بتاريخ '+F.minD:'',c:F.min<0?'neg':''}])}
+  <div class="tabs" style="margin-top:10px">${[30,90,180,365].map(n=>`<span class="tab ${(+ST.fdays||90)===n?'on':''}" data-a="tab" data-t="fdays" data-v="${n}">${n} يوم</span>`).join('')}</div>
+  <section class="panel"><h3>📈 رصيدك المتوقع <span class="mut" style="font-weight:400;font-size:12.5px">كل أسبوع · من المتكررة والإيجارات اللي بتوصل لحساباتك</span></h3>${bars(F.weeks.map(w=>({l:w.d.slice(5),v:Math.max(0,Math.round(w.v)),c:w.v<0?'#7a1f33':'var(--pri)'})),{h:110})}</section>
+  <div class="grid2" style="margin-top:12px"><section class="panel"><h3>🔁 الحركات المتكررة <span class="mut" style="font-weight:400;font-size:12.5px">شهرياً: داخل ${fmt(mIn,0)} · طالع ${fmt(mOut,0)} د</span></h3>
+   ${due.length?`<div class="note">${due.length} حركة مستحقة أو قريبة. اضغط "✓ سجّل" وبتنفتح جاهزة بتاريخها.</div>`:''}<div class="feed">${rs.map(row).join('')||'<div class="mut" style="line-height:1.9">ما فيه حركات متكررة. سجّل الراتب أو القسط أو الفاتورة مرة وحدة من "＋ إدخال"، وفعّل «🔁 كرّرها» تحت النموذج.</div>'}</div></section>
+  <section class="panel"><h3>📅 الجاي خلال ${+ST.fdays||90} يوم</h3><div class="feed">${F.ev.slice(0,40).map(e=>`<div class="fi" ${e.k==='recur'?`onclick="A.recurRec('${e.id}')"`:e.k==='rent'?`onclick="A.rentIn('${e.id}')"`:''}><i class="${e.v>0?'n':e.v<0?'o':''}">${e.v>0?'↑':e.v<0?'↓':'•'}</i><div>${esc(e.t)}<small>${esc(e.real)}${e.real<today()?' (متأخرة)':''} · الرصيد بعدها ${fmt(e.bal,0)} د</small></div><b class="${e.v>0?'pos':e.v<0?'neg':''}">${e.v?fmt(e.v,0)+' د':''}</b></div>`).join('')||'<div class="mut">ما فيه أحداث</div>'}</div></section></div>`};
+A.recurDel=async id=>{const r=recur(id);if(!r)return;if(!(await ask(`حذف الحركة المتكررة «${r.title}»؟ الحركات اللي انسجّلت منها بتضل.`,{title:'حذف',ok:'حذف',danger:true})))return;const i=S.recur.indexOf(r);S.recur.splice(i,1);save();render();toast('انحذفت',()=>{S.recur.splice(i,0,r);save();render()})};
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -1569,7 +1622,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L3';
+const APP_VER='L4';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
