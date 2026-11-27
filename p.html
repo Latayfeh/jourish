@@ -917,20 +917,22 @@ const kp=a=>`<div class="k">${a.map(x=>`<div><small>${x[0]}</small><b>${x[1]}</b
 const asc=a=>[...a].sort((x,y)=>(x.date||'').localeCompare(y.date||''));
 
 /* ========= البيانات ========= */
-function emptyState(){return{v:3,accounts:[],people:[],tx:[],docs:[],deposits:[],stocks:[],props:[],leases:[],snaps:[],recur:[],archive:[],sheets:[],reviews:[],atts:[],
+function emptyState(){return{v:3,accounts:[],people:[],tx:[],docs:[],deposits:[],stocks:[],props:[],leases:[],snaps:[],recur:[],occ:[],archive:[],sheets:[],reviews:[],atts:[],
  rates:[['USD',3.6725],['JOD',5.18],['ILS',1.0],['KWD',12],['SAR',0.9776]].map(r=>({id:'r_'+r[0],date:today(),cur:r[0],aed:r[1]})),
  settings:{base:'AED',currencies:['AED','USD','JOD','ILS','KWD','SAR'],ratesConfirmed:false,
   countries:{UAE:'الإمارات',Jordan:'الأردن',Palestine:'فلسطين',Kuwait:'الكويت',USA:'أمريكا',Other:'أخرى'},
   cats:['مصروف عام','إيراد'],docTypes:['هوية','جواز سفر','إقامة','رخصة قيادة','بطاقة تأمين','ملكية سيارة','شهادة'],
   tags:['عائلة','قرابة','صديق','متعامل','جهة / شركة','بنك','عمل','بند / مشروع'],
   rels:['أنا','الزوجة','ابن','ابنة','الأب','الأم','أخ','أخت','عم','عمة','خال','خالة','نسيب','قريب','صديق','زميل'],
+  occTypes:['زواج','خطوبة','مولود','وفاة / عزاء','تخرج','نجاح','مرض / زيارة مريض','حج / عمرة','سفر / عودة','بيت جديد','عيد','أخرى'],
+  occRoles:['حضرت','زرت','اتصلت','أرسلت هدية','وكّلت حدا','ما قدرت أحضر'],
   email:'',lockMin:10,lastBackup:''}}}
 /* ترحيل من نسخة v9: المتعاملون + أفراد العائلة ← "الناس"، ونسخة الحبايل القديمة تنحفظ جانباً */
 function migrate(){
   let ch=0;const d=emptyState();
   for(const k of Object.keys(d))if(S[k]===undefined){S[k]=d[k];ch++}
   S.settings=Object.assign({},d.settings,S.settings);
-  ['tags','rels','docTypes','cats','currencies'].forEach(k=>{if(!Array.isArray(S.settings[k])){S.settings[k]=d.settings[k];ch++}});
+  ['tags','rels','docTypes','cats','currencies','occTypes','occRoles'].forEach(k=>{if(!Array.isArray(S.settings[k])){S.settings[k]=d.settings[k];ch++}});
   if(S.parties||S.persons){
     const people=S.people||[],ids=new Set(people.map(p=>p.id)),map={};
     (S.parties||[]).forEach(p=>{people.push({id:p.id,name:p.name,tag:p.kind==='item'?'بند / مشروع':'متعامل',rel:'',country:p.country||'',cur:p.cur||'AED',phone:'',note:p.note||'',kind:p.kind||'',sheet:p.sheet||''});ids.add(p.id)});
@@ -1018,7 +1020,7 @@ C.people.pre=()=>({tag:ST.ptag||'متعامل',country:ST.ctry||'',cur:'AED'});
 C.rates.pre=()=>({date:today(),cur:'USD'});
 C.docs.pre=()=>({person:ST.dp||(S.people.find(p=>p.tag==='عائلة')||{}).id,country:ST.dc||ST.ctry||'UAE'});
 C.deposits.pre=()=>({cur:'AED',country:ST.ctry||''});
-C.tx={arr:()=>S.tx,title:'حركة',add:()=>openEntry(),edit:id=>openEntry(S.tx.find(x=>x.id===id))};
+C.tx={arr:()=>S.tx,title:'حركة',add:()=>openEntry(),edit:id=>{const t=S.tx.find(x=>x.id===id);if(t&&t.occ&&occ(t.occ))return A.occForm(t.occ);openEntry(t)}};
 const ATT_OK_L=['docs','people','tx','accounts','deposits','stocks','props','leases'];
 
 /* الحذف مع الحماية والتراجع */
@@ -1029,6 +1031,7 @@ A.del=async(t,id)=>{
   if(t==='people'&&S.docs.some(x=>x.person===id))return info('عنده وثائق. احذفها أو انقلها أول.');
   if(t==='people'&&S.leases.some(l=>l.tenant===id))return info('مستأجر بعقد إيجار. احذف العقد أول.');
   if(t==='leases'&&S.tx.some(x=>x.lease===id))return info('على العقد دفعات مسجّلة. احذفها أو خلّي العقد "منتهي".');
+  if(t==='occ'){const snap=JSON.stringify(S);S.occ=S.occ.filter(o=>o.id!==id);S.tx=S.tx.filter(x=>x.occ!==id);save();render();return toast('انحذفت المناسبة',()=>{S=JSON.parse(snap);save();render()})}
   const L=C[t].arr(),i=L.findIndex(x=>x.id===id);if(i<0)return;
   const [row]=L.splice(i,1);if(t==='people'&&ST.person===id)ST.person=null;if(t==='accounts'&&ST.acct===id)ST.acct=null;
   save();render();toast('انحذف',()=>{L.splice(i,0,row);save();render()})};
@@ -1036,7 +1039,7 @@ A.del=async(t,id)=>{
 function bulkRemove(items){let ok=0,skip=0;const used=(k,id)=>S.tx.some(x=>(x.to&&x.to.kind===k&&x.to.id===id)||(x.frm&&x.frm.kind===k&&x.frm.id===id));
   items.forEach(({t,id})=>{const L=C[t]&&C[t].arr();if(!L)return;const i=L.findIndex(x=>x.id===id);if(i<0)return;
     if((t==='accounts'&&used('acct',id))||(t==='people'&&(used('party',id)||S.docs.some(d=>d.person===id)||S.leases.some(l=>l.tenant===id)))||(t==='props'&&(S.leases.some(l=>l.prop===id)||S.tx.some(x=>x.prop===id)))||(t==='leases'&&S.tx.some(x=>x.lease===id))){skip++;return}
-    L.splice(i,1);ok++});
+    L.splice(i,1);if(t==='occ')S.tx=S.tx.filter(x=>x.occ!==id);ok++});
   if(ST.person&&!person(ST.person))ST.person=null;if(ST.acct&&!acct(ST.acct))ST.acct=null;return{ok,skip}}
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');
@@ -1143,8 +1146,8 @@ async function entSave(){
 }
 
 /* ========= الصفحات ========= */
-const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['assets','🏧 الودائع والأسهم'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
-const NAVG=[[null,['dash','entry','people']],['الفلوس',['accounts','journal','recur','transfers','rates']],['العائلة',['docs']],['الأملاك',['props','assets']],['التحليل',['pl','bs','reports']],['sep',['archive','settings']]];
+const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['assets','🏧 الودائع والأسهم'],['occ','🎉 المناسبات والواجب'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
+const NAVG=[[null,['dash','entry','people']],['الفلوس',['accounts','journal','recur','transfers','rates']],['العائلة والعلاقات',['occ','docs']],['الأملاك',['props','assets']],['التحليل',['pl','bs','reports']],['sep',['archive','settings']]];
 function navBadge(p){try{
   if(p==='accounts'){const t=sum(S.accounts.filter(a=>inC(a.country)),a=>toAED(accBal(a),a.cur));return fmt(t,0)+' د'}
   if(p==='people')return S.people.length;
@@ -1185,6 +1188,7 @@ function getAlerts(){
   S.leases.forEach(l=>{const p=prop(l.prop);if(!p||!inC(p.country))return;const st=leaseStatus(l);if(st.over>0.5)A_('bad',`إيجار متأخر: ${leaseLabel(l)} – ${fmt(st.over)} ${l.cur}`,"A.rentIn('"+l.id+"')");
     if(leaseActive(l)&&l.end){const n=daysTo(l.end);if(n<=60)A_('',`عقد ${leaseLabel(l)} بينتهي بعد ${n} يوم`,"ST.prop='"+l.prop+"';go('props')")}});
   S.recur.forEach(r=>{const st=rState(r);if(st==='late')A_('bad',`حركة متكررة متأخرة: ${r.title} (${r.next})`,"A.recurRec('"+r.id+"')");else if(st==='today'||st==='soon')A_('',`مستحقة ${st==='today'?'اليوم':'بتاريخ '+r.next}: ${r.title} – ${rAmtTxt(r)}`,"A.recurRec('"+r.id+"')")});
+  S.occ.filter(o=>o.date>=today()&&daysTo(o.date)<=14).forEach(o=>{const p=person(o.person),r=p?recip(p.id):null;A_('',`${occIc(o.type)} ${o.title||o.type+(p?' – '+p.name:'')} بعد ${daysTo(o.date)} يوم (${o.date})${r&&r.rv?' · قدّملك قبل '+fmt(r.rv,0)+' د':''}`,"A.occForm('"+o.id+"')")});
   const miss=c.currencies.filter(x=>!hasRate(x));if(miss.length)A_('',`ما فيه سعر صرف للعملات: ${miss.join('، ')}`,"go('rates')");
   if(!c.ratesConfirmed)A_('','أسعار الصرف مبدئية، حدّثها وأكّدها',"go('rates')");
   if(S.reviews.length)A_('',`${S.reviews.length} بند من مراجعة الإكسل لسا ما انراجع`,"ST.arT='review';go('archive')");
@@ -1242,7 +1246,7 @@ R.dash=()=>{
 /* --- ＋ إدخال --- */
 R.entry=()=>{
   const money=Object.keys(TY).map(k=>[TY[k].ic,TY[k].l,TY[k].d,k==='rent'||k==='rent_p'?`S.leases.length?openEntry(null,{type:'${k}'}):info('أضف عقار وعقد إيجار أول')`:`openEntry(null,{type:'${k}'})`,['t_pay','t_recv','t_acct','exp','rent'].includes(k)]);
-  const other=[['👤','جهة تعامل','عائلة، صديق، متعامل، بنك…',"C.people.add()"],['🏘','عقار','شقة، محل، أرض… بأي بلد',"C.props.add()"],['📄','عقد إيجار','مستأجر ودفعات تلقائية',"S.props.length?C.leases.add():info('أضف عقار أول')"],['🏦','حساب بنكي','بأي بلد وأي عملة',"C.accounts.add()"],['🪪','وثيقة','هوية، جواز، إقامة، رخصة…',"C.docs.add()"],['💱','سعر صرف','بتاريخ معيّن',"C.rates.add()"],['🏧','وديعة','بنكية بتاريخ انتهاء',"C.deposits.add()"],['📈','سهم','اكتتاب أو شراء',"C.stocks.add()"]];
+  const other=[['🎉','مناسبة','زواج، عزاء، مولود… وشو قدّمت',"A.occForm()"],['👤','جهة تعامل','عائلة، صديق، متعامل، بنك…',"C.people.add()"],['🏘','عقار','شقة، محل، أرض… بأي بلد',"C.props.add()"],['📄','عقد إيجار','مستأجر ودفعات تلقائية',"S.props.length?C.leases.add():info('أضف عقار أول')"],['🏦','حساب بنكي','بأي بلد وأي عملة',"C.accounts.add()"],['🪪','وثيقة','هوية، جواز، إقامة، رخصة…',"C.docs.add()"],['💱','سعر صرف','بتاريخ معيّن',"C.rates.add()"],['🏧','وديعة','بنكية بتاريخ انتهاء',"C.deposits.add()"],['📈','سهم','اكتتاب أو شراء',"C.stocks.add()"]];
   const tile=x=>`<button type="button" class="${x[4]?'main':''}" onclick="${x[3]}"><span class="ti">${x[0]}</span><b>${x[1]}</b><small>${esc(x[2])}</small></button>`;
   const rc=byDate(S.tx).slice(0,0);const recent=[...S.tx].sort((a,b)=>String(b.id).localeCompare(String(a.id))).slice(0,10);
   return `<section class="panel"><h3>💰 حركة فلوس</h3><div class="tiles">${money.map(tile).join('')}</div></section>
@@ -1277,7 +1281,7 @@ function personPage(p){
    <span style="flex:1"></span><button class="btn sec sm" onclick="A.pText('${p.id}')">💬 كشف كنص</button><button class="btn sec sm" onclick="A.repPerson('${p.id}')">🖨 كشف حساب</button><button class="btn sec sm" data-a="edit" data-t="people" data-id="${p.id}">تعديل</button><button class="btn sec sm" onclick="A.merge('${p.id}')">دمج مع آخر</button><button class="btn red sm" data-a="del" data-t="people" data-id="${p.id}">حذف</button></div>
   <section class="panel"><h3>💰 كشف الحساب</h3>${table([{l:'التاريخ',f:dateF},{l:'التفاصيل',f:r=>esc(r.t.desc||tyL(r.t.type))},{l:'الطرف الآخر',f:r=>esc(r.other)},{l:'عليه',n:1,f:r=>r.v>0?fmt(r.v)+' '+r.cur:''},{l:'إله',n:1,f:r=>r.v<0?fmt(-r.v)+' '+r.cur:''},{l:'الرصيد',n:1,f:r=>balTxt(r.bal,r.cur)}],rows,{tab:'tx'})}</section>
   <section class="panel" style="margin-top:12px"><h3>🪪 الوثائق <button class="btn sec sm" onclick="ST.dp='${p.id}';C.docs.add()">+ وثيقة</button></h3>${docs.length?table(docCols(),docs,{tab:'docs'}):'<span class="mut">ما فيه وثائق</span>'}</section>
-  ${attBoxHTML('people',p.id)}`;
+  ${occSection(p)}${attBoxHTML('people',p.id)}`;
 }
 A.pEntry=type=>{const p=person(ST.person);if(!p)return;const leg={kind:'party',id:p.id,amt:'',cur:p.cur||'AED'};
   openEntry(null,{type,frm:['t_recv','party_cr','t_pp'].includes(type)?leg:null,to:['t_pay','party_dr'].includes(type)?leg:null})};
@@ -1439,10 +1443,10 @@ A.repHere=()=>{if(page==='people'&&ST.person)return A.repPerson(ST.person);if(pa
   ST.rp=Object.assign(ST.rp||{},{type:page==='docs'?'docs':page==='journal'?'journal':'summary'});go('reports')};
 
 /* --- ⚙️ الإعدادات --- */
-const LISTS={currencies:['العملات (الأساسية AED)'],cats:['تصنيفات المصروف والإيراد'],docTypes:['أنواع الوثائق'],tags:['تصنيفات جهات التعامل'],rels:['صلات القرابة والعلاقة'],countries:['الدول']};
+const LISTS={occTypes:['أنواع المناسبات'],occRoles:['طريقة المشاركة بالمناسبة'],currencies:['العملات (الأساسية AED)'],cats:['تصنيفات المصروف والإيراد'],docTypes:['أنواع الوثائق'],tags:['تصنيفات جهات التعامل'],rels:['صلات القرابة والعلاقة'],countries:['الدول']};
 const getL=k=>k==='countries'?Object.values(cfgS().countries):cfgS()[k];
 const useCount=(k,name)=>k==='currencies'?S.accounts.filter(a=>a.cur===name).length+S.tx.filter(t=>(t.frm&&t.frm.cur===name)||(t.to&&t.to.cur===name)).length
- :k==='cats'?S.tx.filter(t=>t.cat===name).length:k==='docTypes'?S.docs.filter(d=>d.type===name).length:k==='tags'?S.people.filter(p=>p.tag===name).length:k==='rels'?S.people.filter(p=>p.rel===name).length
+ :k==='occTypes'?S.occ.filter(o=>o.type===name).length:k==='occRoles'?S.occ.filter(o=>o.role===name).length:k==='cats'?S.tx.filter(t=>t.cat===name).length:k==='docTypes'?S.docs.filter(d=>d.type===name).length:k==='tags'?S.people.filter(p=>p.tag===name).length:k==='rels'?S.people.filter(p=>p.rel===name).length
  :(()=>{const key=Object.keys(cfgS().countries).find(x=>cfgS().countries[x]===name);return S.accounts.filter(a=>a.country===key).length+S.people.filter(p=>p.country===key).length+S.docs.filter(d=>d.country===key).length})();
 function chips(k){const items=getL(k);
   return `<label>${LISTS[k][0]}</label><div class="chips">${items.map((x,i)=>`<span class="chip"><span onclick="A.renItem('${k}',${i})" title="اضغط لتعديل الاسم">${esc(x)} <small class="mut">${useCount(k,x)||''}</small></span><b onclick="A.delItem('${k}',${i})" title="حذف">✕</b></span>`).join('')||'<span class="mut">لا يوجد</span>'}</div>
@@ -1456,7 +1460,7 @@ A.delItem=async(k,i)=>{const name=getL(k)[i],n=useCount(k,name);if(k==='currenci
 A.renItem=async(k,i)=>{if(k==='currencies')return info('رمز العملة ما بيتغيّر');const old=getL(k)[i];
   const r=await askForm('تعديل الاسم',[{k:'n',l:'الاسم الجديد',v:old,req:1}],{ok:'حفظ'});if(!r||r.n===old)return;const nv=norm(r.n);if(getL(k).includes(nv))return info('الاسم موجود');
   if(k==='countries'){const key=Object.keys(cfgS().countries).find(x=>cfgS().countries[x]===old);cfgS().countries[key]=nv}
-  else{cfgS()[k][i]=nv;if(k==='docTypes')S.docs.forEach(d=>{if(d.type===old)d.type=nv});if(k==='cats')S.tx.forEach(t=>{if(t.cat===old)t.cat=nv});if(k==='tags')S.people.forEach(p=>{if(p.tag===old)p.tag=nv});if(k==='rels')S.people.forEach(p=>{if(p.rel===old)p.rel=nv})}
+  else{cfgS()[k][i]=nv;if(k==='docTypes')S.docs.forEach(d=>{if(d.type===old)d.type=nv});if(k==='cats')S.tx.forEach(t=>{if(t.cat===old)t.cat=nv});if(k==='tags')S.people.forEach(p=>{if(p.tag===old)p.tag=nv});if(k==='rels')S.people.forEach(p=>{if(p.rel===old)p.rel=nv});if(k==='occTypes')S.occ.forEach(o=>{if(o.type===old)o.type=nv});if(k==='occRoles')S.occ.forEach(o=>{if(o.role===old)o.role=nv})}
   save();render();toast('✓ تعدّل')};
 R.settings=()=>{const c=cfgS(),T=ST.stab;
   const tabs=`<div class="tabs">${[['lists','📋 القوائم'],['security','🔒 الأمان والنسخ'],['data','🗂 البيانات']].map(x=>`<span class="tab ${x[0]===T?'on':''}" data-a="tab" data-t="stab" data-v="${x[0]}">${x[1]}</span>`).join('')}</div>`;
@@ -1466,7 +1470,7 @@ R.settings=()=>{const c=cfgS(),T=ST.stab;
     <div class="dft" style="padding:0;margin-top:10px"><button class="btn sec sm" onclick="download()">⬇ نسخة احتياطية مشفّرة</button><button class="btn sec sm" onclick="persist()">حفظ الآن</button>${MODE==='dbx'?'<button class="btn sec sm" onclick="dbxReload(true)">↻ حمّل آخر نسخة</button><button class="btn red sm" onclick="dbxUnlink()">قطع ربط Dropbox</button>':'<button class="btn sm" onclick="A.toDbx()">☁️ انقل البيانات لـ Dropbox</button>'}</div></section></div>`;
   if(T==='data')return tabs+`<section class="panel"><h3>تصدير (غير مشفّر)</h3><div class="dft" style="padding:0"><button class="btn sec sm" onclick="A.csvTx()">السجل CSV</button><button class="btn sec sm" onclick="csv('people')">جهات التعامل CSV</button><button class="btn sec sm" onclick="csv('accounts')">الحسابات CSV</button></div><div class="note">ملفات CSV مش مشفّرة. احذفها بعد الاستخدام.</div></section>
    ${S.legacyHome?`<section class="panel" style="margin-top:12px"><h3>نسخة الحبايل القديمة</h3><div class="mut" style="font-size:13px;line-height:1.8">كان فيه نسخة منسوخة من بيانات الحبايل داخل هذا الملف (${(S.legacyHome.data.expenses||[]).length} مصروف). صارت محفوظة جانباً وما بتنعرض، لأن الحبايل إله تطبيقه وبياناته على Dropbox. بالمرحلة الجاية بينربط ملخصه مباشرة.</div><div class="dft" style="padding:0;margin-top:8px"><button class="btn red sm" onclick="A.dropLegacy()">حذف النسخة القديمة</button></div></section>`:''}`;
-  return tabs+`<section class="panel"><div class="mut" style="font-size:12.5px;margin-bottom:6px">اكتب الاسم واضغط إضافة (أو Enter). اضغط على الاسم لتعديله (بيتعدّل بكل السجلات)، و✕ للحذف. الرقم الصغير = عدد مرات الاستخدام.</div><div class="grid2"><div>${chips('tags')}${chips('rels')}${chips('countries')}</div><div>${chips('currencies')}${chips('cats')}${chips('docTypes')}</div></div></section>`};
+  return tabs+`<section class="panel"><div class="mut" style="font-size:12.5px;margin-bottom:6px">اكتب الاسم واضغط إضافة (أو Enter). اضغط على الاسم لتعديله (بيتعدّل بكل السجلات)، و✕ للحذف. الرقم الصغير = عدد مرات الاستخدام.</div><div class="grid2"><div>${chips('tags')}${chips('rels')}${chips('countries')}</div><div>${chips('currencies')}${chips('cats')}${chips('docTypes')}${chips('occTypes')}${chips('occRoles')}</div></div></section>`};
 A.saveSet=()=>{const c=cfgS();c.email=$('#s_em').value.trim();c.lockMin=num($('#s_lk').value)||10;save();toast('✓ انحفظ')};
 A.dropLegacy=async()=>{if(!(await ask('حذف نسخة الحبايل القديمة من هذا الملف؟ بيانات الحبايل الأصلية على Dropbox ما بتتأثر.',{title:'حذف',ok:'حذف',danger:true})))return;delete S.legacyHome;save();render();toast('انحذفت')};
 A.toDbx=async()=>{if(!dbxLinked())return info('افتح التطبيق من الرابط latayfeh.github.io/jourish/p.html واربط Dropbox من شاشة الدخول أول.');
@@ -1493,6 +1497,7 @@ A.sRun=()=>{
   add('الحسابات',S.accounts.filter(a=>m(accFull(a)+' '+ctry(a.country))).map(a=>({ic:'🏦',t:accLabel(a),sub:ctry(a.country),amt:fmt(accBal(a))+' '+a.cur,run:()=>{ST.acct=a.id;ST.bankC=a.country;go('accounts');render()}})));
   add('الحركات',byDate(S.tx.filter(t=>m([t.desc,t.note,t.cat,legName(t.frm),legName(t.to)].join(' '),t.frm&&t.frm.amt,t.to&&t.to.amt))).map(t=>({ic:(TY[t.type]||{}).ic||'•',t:t.desc||tyL(t.type),sub:[t.date,[legName(t.frm),legName(t.to)].filter(Boolean).join(' ➜ ')].join(' · '),amt:legAmt(t.frm||t.to),run:()=>C.tx.edit(t.id)})));
   add('الأملاك',S.props.filter(p=>m([p.name,p.location,p.kind,ctry(p.country)].join(' '))).map(p=>({ic:'🏘',t:p.name,sub:[p.kind,ctry(p.country)].join(' · '),run:()=>{ST.prop=p.id;go('props');render()}})));
+  add('المناسبات',byDate(S.occ.filter(o=>m([o.type,o.title,o.place,(person(o.person)||{}).name].join(' '),o.gift&&o.gift.amt))).map(o=>({ic:occIc(o.type),t:o.title||o.type+' – '+((person(o.person)||{}).name||''),sub:o.date,run:()=>A.occForm(o.id)})));
   add('الوثائق',S.docs.filter(d=>m([d.type,(person(d.person)||{}).name,ctry(d.country),d.issuer].join(' '))).map(d=>({ic:'🪪',t:d.type+' – '+((person(d.person)||{}).name||''),sub:[ctry(d.country),d.exp?'ينتهي '+d.exp:''].filter(Boolean).join(' · '),run:()=>C.docs.edit(d.id)})));
   UI.sItems=G.flatMap(g=>g[1]);UI.sSel=0;let k=0;
   $('#sres').innerHTML=G.map(([g,it,tot])=>`<div class="pg">${g}${tot>it.length?` · ${tot} نتيجة (أول ${it.length})`:''}</div>`+it.map(x=>`<div class="pr ${k===0?'on':''}" data-si="${k++}" onclick="A.sGo(${k-1})"><span>${x.ic}</span><span>${esc(x.t)}${x.sub?`<span class="sub">${esc(x.sub)}</span>`:''}</span><small>${esc(x.amt||'')}</small></div>`).join('')).join('')||`<div class="pg" style="padding:18px">ما فيه نتائج</div>`;
@@ -1730,6 +1735,81 @@ A.stDo=()=>{const st=UI.stmt,a=acct(st.aid),snap=JSON.stringify(S),batch='imp'+u
   const last=[...st.lines].filter(l=>l.bal!=null).sort((x,y)=>y.date.localeCompare(x.date)||y.i-x.i)[0];if(last){a.stmtBal=last.bal;a.stmtDate=last.date}
   closeM(true);ST.acct=a.id;save();render();toast(`✓ تعلّم ${mk} حركة ✓ وانضاف ${ad} من الكشف`,()=>{S=JSON.parse(snap);save();render()})};
 
+/* ========= 🎉 المناسبات والعلاقات + سجل الواجب ========= */
+const occ=id=>S.occ.find(o=>o.id===id);
+const OCC_IC={'زواج':'💍','خطوبة':'💍','مولود':'👶','وفاة / عزاء':'🕊','تخرج':'🎓','نجاح':'🎓','مرض / زيارة مريض':'🏥','حج / عمرة':'🕋','سفر / عودة':'✈️','بيت جديد':'🏠','عيد':'🌙'};
+const occIc=t=>OCC_IC[t]||'🎉';
+const giftAED=g=>g&&+g.amt?toAED(+g.amt,g.cur||'AED',g.date):0;
+/* سجل الواجب مع شخص: شو قدّمت بمناسباته، وشو قدّملي بمناسباتي */
+function recip(pid){
+  const given=S.occ.filter(o=>!o.mine&&o.person===pid&&o.gift&&(+o.gift.amt||o.gift.desc)).map(o=>({o,g:o.gift,v:toAED(+o.gift.amt||0,o.gift.cur||'AED',o.date)}));
+  const got=[];S.occ.filter(o=>o.mine).forEach(o=>(o.gifts||[]).filter(g=>g.person===pid).forEach(g=>got.push({o,g,v:toAED(+g.amt||0,g.cur||'AED',o.date)})));
+  return{given,got,gv:sum(given,x=>x.v),rv:sum(got,x=>x.v),n:S.occ.filter(o=>o.person===pid||(o.gifts||[]).some(g=>g.person===pid)).length}}
+const recipTxt=r=>!r.given.length&&!r.got.length?'<span class="mut">ما فيه سجل واجب سابق</span>':
+  `قدّمتله: <b>${r.given.map(x=>(x.g.amt?fmt(x.g.amt)+' '+x.g.cur:'')+(x.g.desc?' '+esc(x.g.desc):'')+' ('+esc(x.o.type)+' '+esc(x.o.date.slice(0,4))+')').join('، ')||'—'}</b><br>قدّملك: <b>${r.got.map(x=>(x.g.amt?fmt(x.g.amt)+' '+x.g.cur:'')+(x.g.desc?' '+esc(x.g.desc):'')+' ('+esc(x.o.type)+' '+esc(x.o.date.slice(0,4))+')').join('، ')||'—'}</b>`;
+/* النموذج */
+A.occForm=(id,pre,state)=>{
+  const o=state||(id?JSON.parse(JSON.stringify(occ(id))):Object.assign({mine:false,date:today(),type:'زواج',role:'حضرت',gift:{kind:'نقدي',amt:'',cur:'JOD',acct:'',desc:''},gifts:[],country:ST.ctry||''},pre||{}));
+  UI.occ=o;UI.occId=id||null;const ppl=[...S.people].filter(p=>p.kind!=='item').sort(byName);
+  const pSel=(sel,on)=>`<select ${on}><option value="">— اختر</option>${ppl.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`;
+  const g=o.gift||{};
+  $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true" style="max-width:640px"><div class="dhd"><h3>${id?'تعديل مناسبة':'🎉 مناسبة جديدة'}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>
+   <div class="tabs" style="margin-bottom:8px"><span class="tab ${!o.mine?'on':''}" onclick="UI.occ.mine=false;A.occRe()">🤝 مناسبة عند غيري</span><span class="tab ${o.mine?'on':''}" onclick="UI.occ.mine=true;A.occRe()">🏡 مناسبتي أنا أو عائلتي</span></div>
+   <div class="row2"><div><label for="o_type">نوع المناسبة</label><input id="o_type" list="dl_occT" value="${esc(o.type||'')}"><datalist id="dl_occT">${cfgS().occTypes.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div><div><label for="o_date">التاريخ</label><input type="date" id="o_date" value="${esc(o.date||today())}"></div></div>
+   <div class="row2"><div><label>${o.mine?'صاحب المناسبة (من عائلتك)':'صاحب المناسبة'}</label>${pSel(o.person,'id="o_person" onchange="UI.occ.person=this.value;A.occHint()"')}</div><div><label for="o_title">الوصف</label><input id="o_title" value="${esc(o.title||'')}" placeholder="${o.mine?'مثلاً: زواج ابني':'مثلاً: زواج ابن فلان'}"></div></div>
+   <div class="row2"><div><label for="o_country">البلد</label><select id="o_country"><option value="">—</option>${countryOpts().map(c=>`<option value="${c.v}" ${c.v===o.country?'selected':''}>${esc(c.l)}</option>`).join('')}</select></div><div><label for="o_place">المكان</label><input id="o_place" value="${esc(o.place||'')}"></div></div>
+   <div id="o_hint" class="note" style="margin-top:10px"></div>
+   ${o.mine?`<section class="panel" style="margin-top:10px;padding:10px 12px"><b>🎁 اللي قدّموا (الواجب اللي وصلك)</b><div id="o_gifts"></div><button type="button" class="btn sec sm" style="margin-top:6px" onclick="A.occAddGift()">+ إضافة شخص</button></section>`
+   :`<section class="panel" style="margin-top:10px;padding:10px 12px"><b>🎁 واجبي</b><div class="row2"><div><label for="o_role">مشاركتي</label><input id="o_role" list="dl_occR" value="${esc(o.role||'')}"><datalist id="dl_occR">${cfgS().occRoles.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div><div><label for="o_gk">نوع الواجب</label><select id="o_gk">${['نقدي','هدية','ذهب','بدون'].map(x=>`<option ${x===g.kind?'selected':''}>${x}</option>`).join('')}</select></div></div>
+     <div class="row3"><input type="number" step="any" id="o_ga" value="${g.amt??''}" placeholder="المبلغ / القيمة"><select id="o_gc">${cfgS().currencies.map(c=>`<option ${c===(g.cur||'JOD')?'selected':''}>${c}</option>`).join('')}</select><input id="o_gd" value="${esc(g.desc||'')}" placeholder="وصف الهدية (اختياري)"></div>
+     <label for="o_gacct">انخصم من حساب؟</label><select id="o_gacct"><option value="">— لا (نقدي من جيبي / بدون تسجيل بالبنك)</option>${S.accounts.map(a=>`<option value="${a.id}" ${a.id===g.acct?'selected':''}>${esc(accFull(a))}</option>`).join('')}</select>
+     <div class="mut" style="font-size:12px;margin-top:4px">إذا اخترت حساب، بينسجّل مصروف "واجبات ومناسبات" وبينخصم من الحساب، ومربوط بالمناسبة.</div></section>`}
+   <label for="o_note">ملاحظات</label><input id="o_note" value="${esc(o.note||'')}">
+   <div class="err" id="ferr"></div>
+   <div class="dft" id="fft"><button class="btn" id="fsave" type="button" onclick="A.occSave()">حفظ</button><button class="btn sec" type="button" onclick="closeM()">إلغاء</button>${id?`<span class="sp"></span><button class="btn red sm" type="button" onclick="closeM(true);A.del('occ','${id}')">حذف</button>`:''}</div></div></div>`;
+  UI.fd=false;$('#modal .mod>div').addEventListener('input',()=>{UI.fd=true});A.occHint();if(o.mine)A.occGifts();
+};
+A.occKeep=()=>{const o=UI.occ;if(!o||!$('#o_type'))return;o.type=$('#o_type').value;o.date=$('#o_date').value;o.person=$('#o_person').value;o.title=$('#o_title').value;o.country=$('#o_country').value;o.place=$('#o_place').value;o.note=$('#o_note').value;
+  if(!o.mine&&$('#o_role')){o.role=$('#o_role').value;o.gift={kind:$('#o_gk').value,amt:$('#o_ga').value,cur:$('#o_gc').value,desc:$('#o_gd').value,acct:$('#o_gacct').value}}
+  if(o.mine&&$('#o_gifts'))document.querySelectorAll('#o_gifts [data-gi]').forEach(r=>{const i=+r.dataset.gi,g=o.gifts[i];g.person=r.querySelector('select').value;g.amt=r.querySelector('[data-k=amt]').value;g.cur=r.querySelector('[data-k=cur]').value;g.desc=r.querySelector('[data-k=desc]').value})};
+A.occRe=()=>{A.occKeep();A.occForm(UI.occId,null,UI.occ)};
+A.occHint=()=>{const h=$('#o_hint');if(!h)return;const pid=$('#o_person')&&$('#o_person').value;if(!pid){h.innerHTML='اختر صاحب المناسبة وبيطلعلك سجل الواجب بينكم.';return}const p=person(pid),r=recip(pid);
+  h.innerHTML=`📖 <b>سجل الواجب مع ${esc(p.name)}</b>${p.rel?' ('+esc(p.rel)+')':''}:<br>${recipTxt(r)}${r.given.length||r.got.length?`<br><span class="mut">المجموع: قدّمت ${fmt(r.gv,0)} د · وصلك ${fmt(r.rv,0)} د</span>`:''}`};
+A.occGifts=()=>{const o=UI.occ,box=$('#o_gifts');if(!box)return;o.gifts=o.gifts||[];const ppl=[...S.people].filter(p=>p.kind!=='item').sort(byName);
+  box.innerHTML=o.gifts.map((g,i)=>`<div data-gi="${i}" style="display:grid;grid-template-columns:1.4fr .8fr .7fr 1.2fr auto;gap:6px;margin-top:6px"><select aria-label="الشخص"><option value="">— الشخص</option>${ppl.map(p=>`<option value="${p.id}" ${p.id===g.person?'selected':''}>${esc(p.name)}</option>`).join('')}</select><input data-k="amt" type="number" step="any" value="${g.amt??''}" placeholder="المبلغ"><select data-k="cur">${cfgS().currencies.map(c=>`<option ${c===(g.cur||'JOD')?'selected':''}>${c}</option>`).join('')}</select><input data-k="desc" value="${esc(g.desc||'')}" placeholder="هدية / ملاحظة"><button type="button" class="btn red sm" onclick="A.occKeep();UI.occ.gifts.splice(${i},1);A.occGifts()" aria-label="حذف">✕</button></div>`).join('')||'<div class="mut" style="font-size:12.5px;margin-top:6px">ما في حدا لسا</div>'};
+A.occAddGift=()=>{A.occKeep();UI.occ.gifts.push({person:'',amt:'',cur:'JOD',desc:''});A.occGifts()};
+A.occSave=()=>{A.occKeep();const o=UI.occ,E2=m=>$('#ferr').textContent=m;
+  if(!o.type)return E2('اكتب نوع المناسبة');if(!o.date)return E2('التاريخ مطلوب');if(!o.mine&&!o.person)return E2('اختر صاحب المناسبة');
+  learn('occTypes',o.type);if(!o.mine&&o.role)learn('occRoles',o.role);
+  if(o.mine){o.gifts=(o.gifts||[]).filter(g=>g.person&&(+g.amt||g.desc));o.gift=null}else{o.gifts=[];if(o.gift.kind==='بدون'){o.gift.amt='';o.gift.acct=''}}
+  const snap=JSON.stringify(S),id=UI.occId||uid();o.id=id;
+  const i=S.occ.findIndex(x=>x.id===id);if(i>=0)S.occ[i]=o;else S.occ.push(o);
+  /* المصروف المربوط بالحساب */
+  S.tx=S.tx.filter(t=>t.occ!==id);
+  if(!o.mine&&o.gift&&o.gift.acct&&+o.gift.amt){const a=acct(o.gift.acct);if(a){const amt=Math.round(conv(+o.gift.amt,o.gift.cur,a.cur,o.date)*100)/100;const p=person(o.person);
+    S.tx.push({id:uid(),occ:id,date:o.date,type:'exp',desc:`واجب ${o.type}${p?' – '+p.name:''}${o.title?' ('+o.title+')':''}`,frm:{kind:'acct',id:a.id,amt,cur:a.cur},cat:'واجبات ومناسبات',fee:0,note:'',aed:Math.round(toAED(amt,a.cur,o.date)*100)/100});learn('cats','واجبات ومناسبات')}}
+  closeM(true);save();render();toast('✓ انحفظت المناسبة',()=>{S=JSON.parse(snap);save();render()})};
+C.occ={arr:()=>S.occ,title:'مناسبة',add:()=>A.occForm(),edit:id=>A.occForm(id)};
+/* الصفحة */
+R.occ=()=>{
+  const y=today().slice(0,4),T=ST.oT||'all';let os=S.occ.filter(o=>inC(o.country)||!o.country);
+  const up=os.filter(o=>o.date>=today()).sort((a,b)=>a.date.localeCompare(b.date));
+  const yr=os.filter(o=>(o.date||'').startsWith(y)),gv=sum(yr.filter(o=>!o.mine),o=>giftAED(o.gift&&{...o.gift,date:o.date})),rv=sum(yr.filter(o=>o.mine),o=>sum(o.gifts||[],g=>toAED(+g.amt||0,g.cur||'AED',o.date)));
+  if(T==='up')os=up;else if(T==='others')os=os.filter(o=>!o.mine);else if(T==='mine')os=os.filter(o=>o.mine);
+  if(T!=='up')os=byDate(os);
+  const row=o=>{const p=person(o.person),g=o.gift,gs=o.gifts||[];return `<div class="fi" style="cursor:pointer" onclick="A.occForm('${o.id}')"><i>${occIc(o.type)}</i><div>${esc(o.title||(o.type+(p?' – '+p.name:'')))}${o.mine?' <span class="pill">مناسبتي</span>':''}${o.date>=today()?` <span class="pill">بعد ${daysTo(o.date)} يوم</span>`:''}<small>${esc([o.date,o.type,p&&p.name,ctry(o.country),o.place,o.role].filter(Boolean).join(' · '))}</small></div>
+    <b>${o.mine?(gs.length?gs.length+' قدّموا · '+fmt(sum(gs,x=>toAED(+x.amt||0,x.cur||'AED',o.date)),0)+' د':'—'):(g&&+g.amt?fmt(g.amt)+' '+esc(g.cur):g&&g.desc?esc(g.desc):'—')}${!o.mine&&g&&g.acct?' 🏦':''}</b></div>`};
+  const ids=[...new Set(S.occ.flatMap(o=>[o.mine?null:o.person,...(o.gifts||[]).map(g=>g.person)]).filter(Boolean))];
+  const led=ids.map(id=>({p:person(id),r:recip(id)})).filter(x=>x.p&&(x.r.gv||x.r.rv)).sort((a,b)=>(b.r.gv+b.r.rv)-(a.r.gv+a.r.rv));
+  return `${ctryNote()}${sumBox({l:'الواجب اللي قدّمته '+y,v:fmt(gv,0)+' د',s:yr.filter(o=>!o.mine).length+' مناسبة عند غيري'},[{l:'الواجب اللي وصلك '+y,v:fmt(rv,0)+' د',c:'pos'},{l:'مناسبات جاية',v:up.length,s:up[0]?esc(up[0].type)+' · '+esc(up[0].date):''}],[chipsRow('حسب النوع',sortedPairs(groupSum(S.occ,o=>o.type,()=>1)))])}
+  <div class="tool"><button class="btn" onclick="A.occForm()">+ مناسبة عند غيري</button><button class="btn sec" onclick="A.occForm(null,{mine:true})">+ مناسبتي أنا</button></div>
+  <div class="tabs">${[['all','الكل'],['up','الجاية ('+up.length+')'],['others','عند غيري'],['mine','مناسباتي']].map(x=>`<span class="tab ${x[0]===T?'on':''}" data-a="tab" data-t="oT" data-v="${x[0]}">${x[1]}</span>`).join('')}</div>
+  <div class="grid2"><section class="panel"><h3>🎉 المناسبات</h3><div class="feed">${os.map(row).join('')||'<div class="mut" style="line-height:1.9">ما فيه مناسبات. سجّل أي زواج أو عزاء أو مولود رحت عليه وشو قدّمت، ومناسباتك وشو وصلك، وبيصير عندك سجل واجب لكل شخص.</div>'}</div></section>
+  <section class="panel"><h3>📖 سجل الواجب حسب الشخص <span class="mut" style="font-weight:400;font-size:12.5px">بالدرهم</span></h3>${led.length?`<div class="xt" style="overflow-x:auto;border:1px solid var(--line);border-radius:12px"><table style="min-width:100%"><thead><tr><th>الشخص</th><th class="n">قدّمتله</th><th class="n">قدّملك</th><th>آخر مناسبة</th></tr></thead><tbody>${led.map(x=>{const last=[...x.r.given,...x.r.got].map(z=>z.o).sort((a,b)=>b.date.localeCompare(a.date))[0];return `<tr style="cursor:pointer" data-a="person" data-id="${x.p.id}"><td>${esc(x.p.name)}</td><td class="n">${fmt(x.r.gv,0)}</td><td class="n pos">${fmt(x.r.rv,0)}</td><td>${last?esc(last.type+' '+last.date):''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="mut">بيطلع هون لما تسجّل مناسبات فيها واجب</div>'}</section></div>`};
+function occSection(p){const r=recip(p.id),list=byDate(S.occ.filter(o=>o.person===p.id||(o.gifts||[]).some(g=>g.person===p.id)));
+  return `<section class="panel" style="margin-top:12px"><h3>🎉 المناسبات والواجب <button class="btn sec sm" onclick="A.occForm(null,{person:'${p.id}',country:'${p.country||''}'})">+ مناسبة</button></h3>
+  ${list.length?`<div class="sumlist"><div><span>قدّمتله</span><b>${fmt(r.gv,0)} د</b></div><div><span>قدّملك</span><b class="pos">${fmt(r.rv,0)} د</b></div></div><div class="feed" style="margin-top:6px">${list.map(o=>{const mine=o.mine,g=mine?(o.gifts||[]).find(x=>x.person===p.id):o.gift;return `<div class="fi" style="cursor:pointer" onclick="A.occForm('${o.id}')"><i>${occIc(o.type)}</i><div>${esc(o.title||o.type)}<small>${esc(o.date)} · ${mine?'مناسبتي – هو قدّم':'مناسبته – أنا قدّمت'}</small></div><b class="${mine?'pos':''}">${g&&+g.amt?fmt(g.amt)+' '+esc(g.cur||''):g&&g.desc?esc(g.desc):'—'}</b></div>`}).join('')}</div>`:'<span class="mut">ما فيه مناسبات مسجّلة معه</span>'}</section>`}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -1769,7 +1849,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L5';
+const APP_VER='L6';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
