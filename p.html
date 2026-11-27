@@ -2046,19 +2046,23 @@ A.freshUndo=async()=>{const f=(S.fresh||[]).slice(-1)[0];if(!f)return;if(!(await
   const ops=new Set(f.ops);S.tx=S.tx.filter(t=>!ops.has(t.id));const back=(S.txArch||[]).filter(t=>t.date<f.date);S.txArch=(S.txArch||[]).filter(t=>t.date>=f.date);S.tx=S.tx.concat(back);S.fresh.pop();save();render();toast('✓ رجعت '+back.length+' حركة')};
 
 /* 🧨 مسح شامل والبدء من الصفر: نسخة احتياطية إجبارية أول، واختيار شو ينمسح، وكتابة كلمة "امسح" */
-const WIPE_K=[['tx','💰 كل حركات الفلوس (والمؤرشفة)',()=>S.tx.length+(S.txArch||[]).length],['people','👥 جهات التعامل (إلا أفراد العائلة)',()=>S.people.filter(p=>!p.fam).length],['fam','👨‍👩‍👧 أفراد العائلة',()=>S.people.filter(p=>p.fam).length],
+const WIPE_K=[['tx','💰 حركات الفلوس والمؤرشفة (إيرادات ومصاريف العقارات بتضل إلا إذا اخترت العقارات)',()=>S.tx.length+(S.txArch||[]).length],['people','👥 جهات التعامل (إلا أفراد العائلة ومستأجري العقارات اللي بتضل)',()=>S.people.filter(p=>!p.fam).length],['fam','👨‍👩‍👧 أفراد العائلة',()=>S.people.filter(p=>p.fam).length],
  ['accounts','🏦 الحسابات البنكية',()=>S.accounts.length],['props','🏘 العقارات والعقود',()=>S.props.length+S.leases.length],['recur','🔁 الحركات المتكررة',()=>S.recur.length],
  ['occ','🎉 المناسبات',()=>S.occ.length],['docs','🪪 الوثائق',()=>S.docs.length],['assets','🏧 الودائع والأسهم',()=>S.deposits.length+S.stocks.length],['old','🗄 الأرشيف القديم (Daily، أوراق الإكسل، المراجعة)',()=>S.archive.length+S.sheets.length+S.reviews.length]];
 A.wipe=()=>{UI.res=null;dlg(`<div class="dhd"><h3>🧨 مسح شامل والبدء من الصفر</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
   <div class="note" style="background:var(--bad-bg);border-color:var(--bad-line)">قبل المسح بتنزل <b>نسخة احتياطية مشفّرة</b> على جهازك تلقائياً. احفظها، فهي الطريقة الوحيدة لترجيع البيانات بعدين (وDropbox كمان بيحتفظ بالنسخ القديمة 30 يوم).</div>
   <div style="margin:8px 0">${WIPE_K.map(k=>`<label style="display:flex;gap:8px;align-items:center;margin:6px 0;font-weight:400;cursor:pointer"><input type="checkbox" class="wk" value="${k[0]}" style="width:auto" ${['tx','people','old'].includes(k[0])?'checked':''}> ${k[1]} <span class="mut">(${k[2]()})</span></label>`).join('')}</div>
+  <label style="display:flex;gap:8px;align-items:center;margin:10px 0 4px;font-weight:600;cursor:pointer;border-top:1px dashed var(--line);padding-top:10px"><input type="checkbox" id="wk_bal" style="width:auto" checked> خلّي أرصدة الحسابات البنكية زي ما هي (بتصير رصيد افتتاحي)</label>
   <div class="mut" style="font-size:12.5px">الإعدادات والقوائم (الدول، العملات، التصنيفات…) وأسعار الصرف وملف الطوارئ بتضل زي ما هي.</div>
   <label for="wk_c">اكتب كلمة <b>امسح</b> للتأكيد</label><input id="wk_c" autocomplete="off"><div class="err" id="wk_e"></div>
   <div class="dft"><button class="btn red" type="button" onclick="A.wipeGo()">⬇ نزّل نسخة وامسح</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div>`)};
 A.wipeGo=()=>{const ks=[...document.querySelectorAll('.wk:checked')].map(x=>x.value);if(!ks.length)return $('#wk_e').textContent='اختار شو بدك تمسح';if($('#wk_c').value.trim()!=='امسح')return $('#wk_e').textContent='اكتب كلمة امسح بالضبط';
   download();const snap=JSON.stringify(S),has=k=>ks.includes(k);
-  if(has('tx')){S.tx=[];S.txArch=[];S.fresh=[];S.snaps=[];S.accounts.forEach(a=>{a.stmtBal=null})}
-  if(has('people')){const keep=new Set(S.people.filter(p=>p.fam).map(p=>p.id));S.people=S.people.filter(p=>keep.has(p.id));if(!has('tx'))S.tx=S.tx.filter(t=>!txHits(t,l=>l.kind==='party'&&!keep.has(l.id)))}
+  if(has('tx')){const keepP=!has('props'),kept=keepP?S.tx.filter(t=>t.lease||t.prop):[];
+    if($('#wk_bal').checked){const eff=(t,id)=>(t.to&&t.to.kind==='acct'&&t.to.id===id?+t.to.amt||0:0)-(t.frm&&t.frm.kind==='acct'&&t.frm.id===id?(+t.frm.amt||0)+(+t.fee||0):0);
+      S.accounts.forEach(a=>{a.open=Math.round((accBal(a)-sum(kept,t=>eff(t,a.id)))*1000)/1000})}
+    S.tx=kept;S.txArch=[];S.fresh=[];S.snaps=[];S.accounts.forEach(a=>{a.stmtBal=null});S.tx.forEach(t=>{delete t.rc})}
+  if(has('people')){const keep=new Set(S.people.filter(p=>p.fam).map(p=>p.id));if(!has('props'))S.leases.forEach(l=>keep.add(l.tenant));S.tx.forEach(t=>{if(t.lease||t.prop)[t.to,t.frm].forEach(l=>{if(l&&l.kind==='party')keep.add(l.id)})});S.people=S.people.filter(p=>keep.has(p.id));if(!has('tx'))S.tx=S.tx.filter(t=>!txHits(t,l=>l.kind==='party'&&!keep.has(l.id)))}
   if(has('fam')){S.people=S.people.filter(p=>!p.fam);S.tx.forEach(t=>{delete t.mem})}
   if(has('accounts')){S.accounts=[];S.tx=S.tx.filter(t=>!txHits(t,l=>l.kind==='acct'))}
   if(has('props')){S.props=[];S.leases=[];S.tx.forEach(t=>{delete t.prop;delete t.lease})}
@@ -2127,7 +2131,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L13';
+const APP_VER='L14';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
