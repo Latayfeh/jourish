@@ -641,7 +641,7 @@ function ask(msg,{title='تأكيد',ok='متابعة',danger=false,cancel='إل
 const info=(msg,title='تنبيه')=>ask(msg,{title,ok:'تمام',cancel:''});
 /* ＋ إضافة سريعة لأي قائمة بنفس المكان (بدون ما تطلع من الشاشة) */
 function addWrap(inp,id,key){return `<div class="addw" data-for="${id}" style="display:flex;gap:6px">${inp.replace('<select ','<select style="flex:1" ')}<button type="button" class="btn sec sm" title="مش موجود؟ أضفه" onclick="inlAdd('${id}','${key}')">＋</button></div>`}
-function listAdd(key,v){const c=cfgS();if(key==='countries'){c.countries=c.countries||{};if(!Object.keys(c.countries).some(k=>k===v||c.countries[k]===v))c.countries[v]=v;return Object.keys(c.countries).find(k=>k===v||c.countries[k]===v)}
+function listAdd(key,v){if(key==='_')return v;const c=cfgS();if(key==='countries'){c.countries=c.countries||{};if(!Object.keys(c.countries).some(k=>k===v||c.countries[k]===v))c.countries[v]=v;return Object.keys(c.countries).find(k=>k===v||c.countries[k]===v)}
   c[key]=c[key]||[];const ex=c[key].find(x=>String(x).trim()===v);if(!ex)c[key].push(v);return ex||v}
 function inlAdd(id,key){const sel=document.getElementById(id);if(!sel)return;const w=sel.closest('.addw')||sel.parentNode;if(w.querySelector('.inla'))return;
   const box=document.createElement('div');box.className='inla';box.style.cssText='display:flex;gap:6px;margin-top:6px';
@@ -750,7 +750,7 @@ function openForm(title,fields,row,onSave){
       <div class="mut" style="font-size:12px">المبلغ · العملة · سعر الصرف (شيقل لكل وحدة – عدّله يدوياً إذا لزم)</div><div class="ils" id="f_ils"></div></div>`;
     }
     let inp='';
-    if(f.t==='select')inp=`<select id="${id}" ${f.fill?`onchange="document.getElementById('f_${f.fill}').value=S.settings.rates[this.value]||1"`:''}>${(f.o()).map(o=>{const ov=o.v??o,ol=o.l??o;return `<option value="${esc(ov)}" ${String(v[f.k]??f.d??'')===String(ov)?'selected':''}>${esc(ol)}</option>`}).join('')}</select>`;
+    if(f.t==='select')inp=`<select id="${id}" ${f.fill?`onchange="document.getElementById('f_${f.fill}').value=S.settings.rates[this.value]||1"`:''}>${(f.o(v)).map(o=>{const ov=o.v??o,ol=o.l??o;return `<option value="${esc(ov)}" ${String(v[f.k]??f.d??'')===String(ov)?'selected':''}>${esc(ol)}</option>`}).join('')}</select>`;
     else if(f.t==='list')inp=`<input id="${id}" list="dl_${f.k}" value="${esc(v[f.k]??'')}" ${f.dep?`data-dep="${f.dep}"`:''}><datalist id="dl_${f.k}">${(f.o(v)).map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`;
     else if(f.t==='textarea')inp=`<textarea id="${id}" rows="2">${esc(v[f.k]??'')}</textarea>`;
     else inp=`<input id="${id}" type="${f.t||'text'}" ${f.t==='number'?'step="any"':''} value="${esc(v[f.k]??f.d??'')}">`;
@@ -770,7 +770,9 @@ function openForm(title,fields,row,onSave){
   if(!row||!row.id)$('#fagain').onclick=()=>{UI.again=1;$('#fsave').click()};else $('#fagain').remove();
   setTimeout(()=>{const f=$('#modal input:not([type=hidden]),#modal select');f&&f.focus()},30);
   // تبعيات (بنك حسب الدولة)
-  fields.filter(f=>f.dep).forEach(f=>{const d=$('#f_'+f.dep);d&&d.addEventListener('change',()=>{const o=f.o({[f.dep]:d.value});$('#dl_'+f.k).innerHTML=o.map(x=>`<option value="${esc(x)}">`).join('')})});
+  fields.filter(f=>f.dep).forEach(f=>{const d=$('#f_'+f.dep);d&&d.addEventListener('change',()=>{const o=f.o({[f.dep]:d.value});
+    if(f.t==='select'){const sel=$('#f_'+f.k),cur=sel.value;sel.innerHTML=o.map(x=>{const ov=x.v??x,ol=x.l??x;return `<option value="${esc(ov)}">${esc(ol)}</option>`}).join('');if(o.some(x=>(x.v??x)===cur))sel.value=cur}
+    else $('#dl_'+f.k).innerHTML=o.map(x=>`<option value="${esc(x)}">`).join('')})});
   if(fields.some(f=>f.t==='money'))moneyCalc();
   $('#fsave').onclick=()=>{
     const out={...v};
@@ -2137,7 +2139,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v28';
+const APP_VER='v29';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
