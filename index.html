@@ -281,6 +281,14 @@ svg text{font-family:inherit}
  .top{padding-top:calc(8px + env(safe-area-inset-top,0px))}
  #page{padding-bottom:96px}
 }
+.tw{max-height:none;overflow:visible}
+th{top:var(--topH,58px);z-index:5}
+th.sc,td.sc{width:34px;text-align:center;padding-left:4px;padding-right:4px}
+th.sc input,td.sc input{width:18px;height:18px;cursor:pointer;accent-color:var(--pri)}
+tr.picked td{background:color-mix(in srgb,var(--pri) 10%,var(--card))!important}
+#bulk{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translate(-50%,160%);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:14px;padding:10px 14px;z-index:55;transition:transform .2s;max-width:calc(100vw - 24px)}
+#bulk.on{transform:translate(-50%,0)}#bulk b{font-family:var(--fh)}
+@media(max-width:820px){.tw td.sc{justify-content:flex-start;gap:8px}.tw td.sc::before{content:'تحديد'}#bulk{bottom:calc(86px + env(safe-area-inset-bottom,0px))}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -739,10 +747,11 @@ function sortVal(c,r){if(c.s)return c.s(r);if(c.k)return r[c.k]??'';const t=stri
 function table(cols,rows,{tab,foot,actions=true,extra}={}){
   const key=(tab||'x')+'|'+cols.map(c=>strip(c.l)).join(','),so=ST.sort[key];
   if(so&&cols[so.i]){const c=cols[so.i];rows=[...rows].sort((a,b)=>{const x=sortVal(c,a),y=sortVal(c,b);return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'ar'))*so.d})}
-  const head=cols.map((c,i)=>`<th class="${c.n?'n':''} srt" data-a="sort" data-k="${esc(key)}" data-i="${i}" title="ترتيب">${c.l}${so&&so.i===i?(so.d>0?' ▲':' ▼'):''}</th>`).join('')+(actions?'<th></th>':'');
+  const sel=actions&&tab&&rows.length&&rows.every(r=>r.id);UI.sel=UI.sel||new Set();
+  const head=(sel?'<th class="sc"><input type="checkbox" aria-label="تحديد الكل" title="تحديد الكل" onclick="A.selAll(this)"></th>':'')+cols.map((c,i)=>`<th class="${c.n?'n':''} srt" data-a="sort" data-k="${esc(key)}" data-i="${i}" title="ترتيب">${c.l}${so&&so.i===i?(so.d>0?' ▲':' ▼'):''}</th>`).join('')+(actions?'<th></th>':'');
   if(actions&&tab){UI.tbl=UI.tbl||{};UI.tbl[tab]={cols,extra,rows:Object.fromEntries(rows.map(r=>[r.id,r]))}}
-  const body=rows.map(r=>`<tr ${actions&&tab?`data-row="${tab}" data-id="${r.id}" tabindex="0"`:''}>${cols.map(c=>`<td class="${c.n?'n':''}" data-l="${esc(strip(c.l))}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')}${actions?`<td style="white-space:nowrap" data-l="">${r.link?'<span class="pill" title="دفعة مربوطة: مصروف + حساب معلم + مصدر الدفع">🔗</span> ':''}${(()=>{const n=tab&&S.atts?attsOf(tab,r.id).length:0;return n?`<span class="pill" title="مرفقات">📎${n}</span> `:''})()}${extra?extra(r):''}</td>`:''}</tr>`).join('');
-  return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+1}" class="mut">لا يوجد بيانات</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
+  const body=rows.map(r=>{const pk=sel&&UI.sel.has(tab+'|'+r.id);return `<tr ${actions&&tab?`data-row="${tab}" data-id="${r.id}" tabindex="0"`:''} ${pk?'class="picked"':''}>${sel?`<td class="sc" data-l=""><input type="checkbox" class="sel" data-t="${tab}" data-id="${r.id}" ${pk?'checked':''} onclick="A.selOne(this)" aria-label="تحديد"></td>`:''}${cols.map(c=>`<td class="${c.n?'n':''}" data-l="${esc(strip(c.l))}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')}${actions?`<td style="white-space:nowrap" data-l="">${r.link?'<span class="pill" title="دفعة مربوطة: مصروف + حساب معلم + مصدر الدفع">🔗</span> ':''}${(()=>{const n=tab&&S.atts?attsOf(tab,r.id).length:0;return n?`<span class="pill" title="مرفقات">📎${n}</span> `:''})()}${extra?extra(r):''}</td>`:''}</tr>`}).join('');
+  return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="mut">لا يوجد بيانات</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
 }
 /* ========= 📎 المرفقات: كل ملف يتشفّر بمفتاح الحسابات وينحفظ في Dropbox (مجلد att) ========= */
 const ATT_MAX=15*1024*1024,ATT_OK=['expenses','vledger','custody','bank','transfers','rent','rentPays','land','budget'];
@@ -824,6 +833,13 @@ document.addEventListener('click',e=>{
   if(a==='print')printReceipt(id);
   if(a==='go')go(b.dataset.v);
 });
+function bulkRemove(items){let ok=0,skip=0;
+  items.forEach(({t,id})=>{const L=C[t]&&C[t].arr();if(!L)return;const row=L.find(x=>x.id===id);if(!row)return;
+    if(t==='vendors'&&S.vledger.some(l=>l.vendor===id)){skip++;return}
+    if(t==='rent'&&S.rentPays.some(p=>p.tenant===id)){skip++;return}
+    if(row.link){LINKED().forEach(([,a])=>{for(let i=a.length-1;i>=0;i--)if(a[i].link===row.link)a.splice(i,1)})}
+    else{L.splice(L.indexOf(row),1);if(t==='bank')S.custody=S.custody.filter(x=>x.bkLink!==id)}ok++});
+  return{ok,skip}}
 const ST={cust:null,vend:null,tf:'all',q:'',fcat:'',fsrc:'',ph:'',acc:null,sort:{}};
 
 /* ========= تعريف كل قسم ========= */
@@ -925,7 +941,7 @@ const PSUB=()=>{
   if(page==='vault'&&V&&ST.vp)return vPage(ST.vp).name;
   return ''};
 function go(p){if(!PAGES.find(x=>x[0]===p))p='dash';$('#nav').classList.remove('open');if(location.hash.slice(1)!==p)location.hash=p;else showPage(p)}
-function showPage(p){if(page==='vault'&&p!=='vault'&&V)vaultLock(true);page=p;closeM(true);window.scrollTo(0,0);render()}
+function showPage(p){if(page==='vault'&&p!=='vault'&&V)vaultLock(true);if(UI.sel){UI.sel.clear();selBar()}page=p;closeM(true);window.scrollTo(0,0);render()}
 window.addEventListener('hashchange',()=>{if(!S)return;const p=location.hash.slice(1);showPage(PAGES.find(x=>x[0]===p)?p:'dash')});
 function render(){
   if(!S)return;
@@ -2005,6 +2021,20 @@ A.sRun=()=>{
   UI.sItems=G.flatMap(g=>g[1]);UI.sSel=0;let k=0;
   $('#sres').innerHTML=G.map(([g,it,tot])=>`<div class="pg">${g}${tot>it.length?` · ${tot} نتيجة (أول ${it.length})`:''}</div>`+it.map(x=>`<div class="pr ${k===0?'on':''}" data-si="${k++}" onclick="A.sGo(${k-1})"><span>${x.ic}</span><span>${esc(x.t)}${x.sub?`<span class="sub">${esc(x.sub)}</span>`:''}</span><small>${esc(x.amt||'')}</small></div>`).join('')).join('')||`<div class="pg" style="padding:18px">ما لقينا شي عن «${esc(raw)}». جرّب كلمة ثانية أو مبلغ.</div>`;
 };
+/* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
+function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
+  const n=(UI.sel||new Set()).size;b.className=n?'on':'';
+  b.innerHTML=n?`<b>☑ ${n} محدد</b><button type="button" class="btn sec sm" onclick="A.selPage()">تحديد كل الظاهر</button><button type="button" class="btn sec sm" onclick="A.selClear()">إلغاء التحديد</button><button type="button" class="btn red sm" onclick="A.bulkDel()">🗑 حذف المحدد (${n})</button>`:''}
+A.selOne=el=>{UI.sel=UI.sel||new Set();const k=el.dataset.t+'|'+el.dataset.id;if(el.checked)UI.sel.add(k);else UI.sel.delete(k);const tr=el.closest('tr');if(tr)tr.classList.toggle('picked',el.checked);selBar()};
+A.selAll=el=>{el.closest('table').querySelectorAll('input.sel').forEach(c=>{c.checked=el.checked;A.selOne(c)})};
+A.selPage=()=>{document.querySelectorAll('#page input.sel').forEach(c=>{c.checked=true;A.selOne(c)})};
+A.selClear=()=>{(UI.sel||new Set()).clear();document.querySelectorAll('#page input.sel').forEach(c=>{c.checked=false;const tr=c.closest('tr');if(tr)tr.classList.remove('picked')});document.querySelectorAll('#page th.sc input').forEach(c=>c.checked=false);selBar()};
+A.bulkDel=async()=>{const items=[...(UI.sel||[])].map(k=>{const i=k.indexOf('|');return{t:k.slice(0,i),id:k.slice(i+1)}});if(!items.length)return;
+  if(!(await ask(`حذف ${items.length} سجل؟ بتقدر تتراجع مباشرة بعد الحذف من زر "تراجع".`,{title:'🗑 حذف جماعي',ok:'حذف',danger:true})))return;
+  const snap=JSON.stringify(S),r=bulkRemove(items);UI.sel.clear();selBar();save();render();
+  toast(`انحذف ${r.ok}${r.skip?` · ما انحذف ${r.skip} لأنه مربوط بحركات`:''}`,()=>{S=JSON.parse(snap);save();render()})};
+/* رؤوس الجداول تثبت تحت الشريط العلوي مهما تغيّر ارتفاعه */
+try{new ResizeObserver(()=>{const t=$('.top');if(t)document.documentElement.style.setProperty('--topH',t.offsetHeight+'px')}).observe($('.top'))}catch(e){}
 A.sKey=ev=>{const n=(UI.sItems||[]).length;if(!n)return;
   if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();UI.sSel=(UI.sSel+(ev.key==='ArrowDown'?1:-1)+n)%n;document.querySelectorAll('.pr').forEach(el=>el.classList.toggle('on',+el.dataset.si===UI.sSel));const o=document.querySelector('.pr.on');o&&o.scrollIntoView({block:'nearest'})}
   if(ev.key==='Enter'){ev.preventDefault();A.sGo(UI.sSel)}};
@@ -2035,7 +2065,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v16';
+const APP_VER='v17';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
