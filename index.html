@@ -990,6 +990,7 @@ const card=(l,v,c='')=>`<div class="c ${c}"><small>${l}</small><b>${v}</b></div>
 /* التنبيهات: مصدر واحد للجرس واللوحة في الرئيسية */
 function getAlerts(){
   const al=[],c=cfgS(),A_=(lvl,msg,act)=>al.push({lvl,msg,act});
+  S.custody.length&&c.custodians.forEach(n=>{const b=custBal(n),l=byDate(S.custody.filter(x=>x.custodian===n))[0],dd=l&&l.date?Math.floor((Date.now()-new Date(l.date))/864e5):0;if(dd>45&&Math.abs(b)>0.5)A_('',`عُهدة ${n} فيها ${fmt(b)} ₪ وما تحركت من ${dd} يوم – راجعها`,"ST.cust='"+n+"';go('custody')")});
   S.custody.length&&c.custodians.forEach(n=>{const b=custBal(n);if(b<0)A_('bad',`رصيد عُهدة ${n} بالسالب (${fmt(b)} ₪)`,"ST.cust='"+n+"';go('custody')")});
   ACC().forEach(a=>{const b=accBal(a.id);if(b<0)A_('bad',`رصيد ${a.name} بالسالب (${fmt(b)} ${a.cur})`,"ST.acc='"+a.id+"';go('bank')")});
   budgetRows().filter(b=>b.est&&b.act>b.est).forEach(b=>A_('bad',`بند «${b.cat}» تجاوز التقدير بـ ${fmt(b.act-b.est)} ₪`,"go('budget')"));
@@ -1079,14 +1080,17 @@ R.custody=()=>{
   const cs=cfgS().custodians;if(!ST.cust||!cs.includes(ST.cust))ST.cust=cs[0];
   const rows=byDate(S.custody.filter(x=>x.custodian===ST.cust)),inn=sum(rows.filter(r=>r.type==='in'),r=>r.amt),out=sum(rows.filter(r=>r.type==='out'),r=>r.amt);
   const flows=groupSum(S.custody.filter(x=>x.from||x.to),x=>(x.type==='in'?(x.from||'؟')+' ← '+x.custodian:x.custodian+' ← '+(x.to||'؟')).split(' ← ').reverse().join(' ➜ '));
-  return `<div class="tabs">${cs.map(n=>`<span class="tab ${n===ST.cust?'on':''}" data-a="tab" data-t="cust" data-v="${esc(n)}">${esc(n)}</span>`).join('')}<span class="tab" onclick="A.addCust()">+ أمين عهدة جديد</span></div>
+  const card=n=>{const R_=S.custody.filter(x=>x.custodian===n),b=custBal(n),last=byDate(R_)[0],d=last&&last.date?Math.floor((Date.now()-new Date(last.date))/864e5):null;
+    return `<button type="button" class="kpi ${n===ST.cust?'on':''}" style="${n===ST.cust?'border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)':''}" data-a="tab" data-t="cust" data-v="${esc(n)}"><small>🤝 ${esc(n)}</small><b class="${b<-0.5?'neg':''}">${fmt(b)} ₪</b><span>${last?'آخر حركة '+esc(last.date)+(d>45&&Math.abs(b)>0.5?' · <span class="neg">متوقفة '+d+' يوم</span>':''):'ما فيه حركات'}</span></button>`};
+  return `<section class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:12px">${cs.map(card).join('')}<button type="button" class="kpi" onclick="A.addCust()"><small>＋</small><b style="font-size:15px">أمين عهدة جديد</b><span>إضافة اسم للقائمة</span></button></section>
   ${(()=>{const last=rows[0];return sumBox({l:'الرصيد لدى '+esc(ST.cust),v:fmt(inn-out)+' ₪',s:rows.length+' حركة',bad:inn-out<0},
      [{l:'المستلم',v:fmt(inn)+' ₪',c:'pos'},{l:'المسلَّم / المصروف',v:fmt(out)+' ₪',c:'neg'},{l:'آخر حركة',v:last?esc(last.date||'—'):'—',s:last?esc((last.type==='in'?'استلام ':'تسليم ')+fmt(last.amt)):''}],
      [chipsRow('استلم من',sortedPairs(groupSum(rows.filter(r=>r.type==='in'),r=>r.from||'غير محدد')),{tot:inn}),chipsRow('سلّم إلى',sortedPairs(groupSum(rows.filter(r=>r.type==='out'),r=>r.to||'غير محدد')),{tot:out})])})()}
-  <div class="tool"><button class="btn" onclick="A.mv(null,{t:'cust:'+ST.cust})">⬇ استلم ${esc(ST.cust)}</button><button class="btn sec" onclick="A.mv(null,{f:'cust:'+ST.cust,t:'exp'})">⬆ صرف / سلّم ${esc(ST.cust)}</button></div>`+
+  <div class="tool"><button class="btn" onclick="A.mv(null,{t:'cust:'+ST.cust})">⬇ استلم ${esc(ST.cust)}</button><button class="btn sec" onclick="A.mv(null,{f:'cust:'+ST.cust,t:'exp'})">⬆ صرف / سلّم ${esc(ST.cust)}</button><span style="flex:1"></span><button class="btn sec sm" onclick="A.custMonth(ST.cust)">🖨 كشف هالشهر</button><button class="btn sec sm" onclick="A.custMonth(ST.cust,1)">🖨 كشف كامل</button></div>`+
   table([{l:'التاريخ',f:dateF},{l:'الحركة',f:r=>r.type==='in'?'<span class="pos">استلام</span>':'<span class="neg">تسليم/صرف</span>'},{l:'التفاصيل',k:'desc'},{l:'من',k:'from'},{l:'إلى',k:'to'},{l:'المبلغ ₪',n:1,f:r=>money(r)}],rows,{tab:'custody',extra:r=>`<button class="btn sec sm" data-a="print" data-id="${r.id}">سند</button> `})+
   `<div class="panel" style="margin-top:14px"><h3>سلسلة التسليم (من ➜ إلى) – كل العُهَد</h3>${Object.keys(flows).length?hbars(Object.entries(flows).map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v)):'<span class="mut">عبّي حقلَي "من" و"إلى" بالحركات لتظهر السلسلة</span>'}</div>`;
 };
+A.custMonth=(n,all)=>{const d=new Date();ST.rp={type:'custody',cust:n,from:all?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01',to:all?'':today()};A.runReport()};
 A.addCust=async()=>{const r=await askForm('أمين عهدة جديد',[{k:'n',l:'الاسم',req:1}],{ok:'إضافة',check:v=>cfgS().custodians.includes(v.n)?'الاسم موجود':null});if(!r)return;cfgS().custodians.push(r.n);ST.cust=r.n;save();render();toast('✓ انضاف '+r.n)};
 
 const curPh=()=>ST.ph||cfgS().activePhase||'p1';
@@ -2099,7 +2103,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v23';
+const APP_VER='v24';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
