@@ -668,6 +668,7 @@ function openForm(title,fields,row,onSave){
     else if(f.t==='list')inp=`<input id="${id}" list="dl_${f.k}" value="${esc(v[f.k]??'')}" ${f.dep?`data-dep="${f.dep}"`:''}><datalist id="dl_${f.k}">${(f.o(v)).map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`;
     else if(f.t==='textarea')inp=`<textarea id="${id}" rows="2">${esc(v[f.k]??'')}</textarea>`;
     else inp=`<input id="${id}" type="${f.t||'text'}" ${f.t==='number'?'step="any"':''} value="${esc(v[f.k]??f.d??'')}">`;
+    if(f.t==='select'&&f.addP)inp=`<div style="display:flex;gap:6px">${inp.replace('<select ','<select style="flex:1" ')}<button type="button" class="btn sec sm" title="مش موجود؟ أضفه" onclick="A.addPerson('${id}')">＋ جديد</button></div>`;
     return `<div data-wrap="${f.k}" data-more="${f.more?1:''}"><label>${f.l}${f.req?' <b class="neg">*</b>':''}</label>${inp}</div>`;
   }).join('');
   $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true"><div class="dhd"><h3>${title}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>${h}<div class="err" id="ferr"></div>
@@ -1036,7 +1037,7 @@ crud('deposits',()=>S.deposits,'وديعة',[{k:'desc',l:'التفاصيل',t:'t
  {k:'start',l:'تاريخ البداية',t:'date'},{k:'end',l:'تاريخ الانتهاء',t:'date'},{k:'rate',l:'نسبة الفائدة %',t:'number'},{k:'note',l:'ملاحظات',t:'textarea',more:1}]);
 crud('stocks',()=>S.stocks,'سهم',[{k:'date',l:'تاريخ الاكتتاب / الشراء',t:'date'},{k:'market',l:'السوق',t:'text'},{k:'company',l:'الشركة',t:'text',req:1},{k:'sym',l:'الرمز',t:'text'},{k:'shares',l:'عدد الأسهم',t:'number'},{k:'price',l:'سعر السهم (درهم)',t:'number'}]);
 crud('docs',()=>S.docs,'وثيقة',[
- {k:'person',l:'صاحب الوثيقة',t:'select',o:()=>[...S.people].filter(p=>p.kind!=='item').sort(byName).map(p=>({v:p.id,l:p.name})),req:1},
+ {k:'person',l:'صاحب الوثيقة',t:'select',o:()=>[...S.people].filter(p=>p.kind!=='item').sort(byName).map(p=>({v:p.id,l:p.name})),req:1,addP:1},
  {k:'type',l:'نوع الوثيقة',t:'list',o:()=>cfgS().docTypes,learn:'docTypes',req:1},
  {k:'country',l:'الدولة',t:'select',o:countryOpts},
  {k:'num',l:'الرقم',t:'text'},{k:'issue',l:'تاريخ الإصدار',t:'date'},{k:'exp',l:'تاريخ الانتهاء',t:'date'},
@@ -1089,7 +1090,8 @@ function acctSel(id,sel){const g={};S.accounts.forEach(a=>(g[a.country]=g[a.coun
   return `<select id="${id}" onchange="entLeg('${id}')">${Object.keys(g).map(c=>`<optgroup label="${esc(ctry(c))}">${g[c].map(a=>`<option value="${a.id}" ${a.id===sel?'selected':''}>${esc(accLabel(a))} (${a.cur})</option>`).join('')}</optgroup>`).join('')}</select>`}
 function partySel(id,sel){const g={};[...S.people].sort(byName).forEach(p=>{const k=p.kind==='item'?'بنود ومشاريع':ctry(p.country)||'بدون بلد';(g[k]=g[k]||[]).push(p)});
   return `<div style="display:flex;gap:6px"><select id="${id}" onchange="entLeg('${id}')" style="flex:1">${Object.keys(g).map(c=>`<optgroup label="${esc(c)}">${g[c].map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)}</option>`).join('')}</optgroup>`).join('')}</select><button type="button" class="btn sec sm" title="شخص جديد" onclick="A.quickPerson('${id}')">＋</button></div>`}
-A.quickPerson=async id=>{const r=await askForm('شخص / جهة جديدة',[{k:'name',l:'الاسم',req:1},{k:'country',l:'البلد',t:'select',o:[{v:'',l:'—'},...countryOpts()],v:ST.ctry||''},{k:'tag',l:'التصنيف',t:'select',o:cfgS().tags,v:'متعامل'}],{ok:'إضافة'});if(!r)return;
+A.quickPerson=async id=>{const p=await A.addPerson('__none');if(!p)return;const box=$('#'+id);if(box){box.parentNode.outerHTML=partySel(id,p.id);entLeg(id)}};
+A.quickPersonOld=async id=>{const r=await askForm('شخص / جهة جديدة',[{k:'name',l:'الاسم',req:1},{k:'country',l:'البلد',t:'select',o:[{v:'',l:'—'},...countryOpts()],v:ST.ctry||''},{k:'tag',l:'التصنيف',t:'select',o:cfgS().tags,v:'متعامل'}],{ok:'إضافة'});if(!r)return;
   const p={id:uid(),name:r.name,tag:r.tag,rel:'',country:r.country,cur:'AED',phone:'',note:''};S.people.push(p);save();
   const box=$('#'+id);if(box){box.parentNode.outerHTML=partySel(id,p.id);entLeg(id)}toast('✓ انضاف '+p.name)};
 function openEntry(row,pre){
@@ -1562,7 +1564,7 @@ crud('props',()=>S.props,'عقار',[
 const LEASE_F=[
  {k:'prop',l:'العقار',t:'select',o:()=>S.props.map(p=>({v:p.id,l:p.name+' – '+ctry(p.country)})),req:1},
  {k:'unit',l:'الوحدة (مثلاً: شقة 2، محل 1)',t:'text'},
- {k:'tenant',l:'المستأجر',t:'select',o:()=>[...S.people].filter(p=>p.kind!=='item').sort(byName).map(p=>({v:p.id,l:p.name})),req:1},
+ {k:'tenant',l:'المستأجر',t:'select',o:()=>[...S.people].filter(p=>p.kind!=='item').sort(byName).map(p=>({v:p.id,l:p.name})),req:1,addP:1},
  {k:'yearly',l:'الإيجار السنوي',t:'number',req:1},{k:'cur',l:'العملة',t:'select',o:curOpts},
  {k:'every',l:'بيندفع كل',t:'select',o:()=>Object.keys(EVERY)},
  {k:'start',l:'بداية العقد (تاريخ أول دفعة)',t:'date',req:1},{k:'end',l:'نهاية العقد',t:'date'},
@@ -1796,7 +1798,7 @@ const recipTxt=r=>!r.given.length&&!r.got.length?'<span class="mut">ما فيه 
 A.occForm=(id,pre,state)=>{
   const o=state||(id?JSON.parse(JSON.stringify(occ(id))):Object.assign({mine:false,date:today(),type:'زواج',role:'حضرت',gift:{kind:'نقدي',amt:'',cur:'JOD',acct:'',desc:''},gifts:[],country:ST.ctry||''},pre||{}));
   UI.occ=o;UI.occId=id||null;const ppl=[...S.people].filter(p=>p.kind!=='item').sort(byName);
-  const pSel=(sel,on)=>`<select ${on}><option value="">— اختر</option>${ppl.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`;
+  const pSel=(sel,on)=>`<div style="display:flex;gap:6px"><select style="flex:1" ${on}><option value="">— اختر</option>${ppl.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)}</option>`).join('')}</select><button type="button" class="btn sec sm" onclick="A.addPerson('o_person')">＋ جديد</button></div>`;
   const g=o.gift||{};
   $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true" style="max-width:640px"><div class="dhd"><h3>${id?'تعديل مناسبة':'🎉 مناسبة جديدة'}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>
    <div class="tabs" style="margin-bottom:8px"><span class="tab ${!o.mine?'on':''}" onclick="UI.occ.mine=false;A.occRe()">🤝 مناسبة عند غيري</span><span class="tab ${o.mine?'on':''}" onclick="UI.occ.mine=true;A.occRe()">🏡 مناسبتي أنا أو عائلتي</span></div>
@@ -1905,7 +1907,7 @@ R.zakat=()=>{const z=ZK(),c=zakatCalc(),inp=(k,v,ph,t='number')=>`<input type="$
 /* ========= 🆘 ملف الطوارئ للعائلة (محمي بالباسورد) ========= */
 const EM_CATS=['🩺 معلومات طبية','📞 أرقام مهمة','🛡 التأمينات','🤝 أمانات وديون مو مسجّلة','📜 وصية وتعليمات','🗂 أماكن الوثائق والمفاتيح','💻 حسابات إلكترونية (بدون كلمات سر)'];
 const EM=()=>{S.emerg=Object.assign({items:[]},S.emerg||{});return S.emerg};
-crud('emerg',()=>EM().items,'بند طوارئ',[{k:'cat',l:'القسم',t:'select',o:()=>EM_CATS},{k:'title',l:'العنوان',t:'text',req:1},{k:'detail',l:'التفاصيل',t:'textarea'},{k:'person',l:'يخص مين (اختياري)',t:'select',o:()=>[{v:'',l:'—'},...[...S.people].filter(p=>p.kind!=='item').sort(byName).map(p=>({v:p.id,l:p.name}))]}]);
+crud('emerg',()=>EM().items,'بند طوارئ',[{k:'cat',l:'القسم',t:'select',o:()=>EM_CATS},{k:'title',l:'العنوان',t:'text',req:1},{k:'detail',l:'التفاصيل',t:'textarea'},{k:'person',l:'يخص مين (اختياري)',t:'select',o:()=>[{v:'',l:'—'},...[...S.people].filter(p=>p.kind!=='item').sort(byName).map(p=>({v:p.id,l:p.name}))],addP:1}]);
 C.emerg.pre=()=>({cat:ST.emCat||EM_CATS[0]});
 A.emUnlock=async()=>{const pw=$('#em_pw').value;if(!pw)return;$('#em_err').textContent='جاري التحقق…';
   try{await unwrap(pw,FILE.pw);ST.emOpen=DEK;render()}catch(e){await new Promise(r=>setTimeout(r,800));$('#em_err').textContent='الباسورد خطأ'}};
@@ -2051,6 +2053,13 @@ A.wipeGo=()=>{const ks=[...document.querySelectorAll('.wk:checked')].map(x=>x.va
   if(has('old')){S.archive=[];S.sheets=[];S.reviews=[];delete S.legacyHome}
   const ids=new Set(S.people.map(p=>p.id));S.docs=S.docs.filter(d=>ids.has(d.person));S.leases=S.leases.filter(l=>ids.has(l.tenant));S.tx=S.tx.filter(t=>!txHits(t,l=>l.kind==='party'&&!ids.has(l.id)));
   ST.person=null;ST.acct=null;ST.prop=null;ST.mem=null;dlgClose();save();render();toast('✓ انمسح. النسخة الاحتياطية نزلت على جهازك',()=>{S=JSON.parse(snap);save();render()})};
+A.addPerson=async selId=>{
+  const r=await askForm('➕ إضافة اسم جديد',[{k:'name',l:'الاسم',req:1},{k:'country',l:'البلد',t:'select',o:[{v:'',l:'—'},...countryOpts()],v:ST.ctry||''},{k:'tag',l:'التصنيف',t:'select',o:cfgS().tags,v:'متعامل'}],{ok:'إضافة',
+    check:v=>{const b=nz(v.name),sim=S.people.filter(p=>{const a=nz(p.name);return a===b||(a.length>=4&&b.length>=4&&lev(a,b)<=1)||(b.length>=3&&(a.includes(b)||b.includes(a)))});
+      if(sim.length&&UI.simWarn!==b){UI.simWarn=b;return `⚠️ فيه أسماء مشابهة: ${sim.slice(0,4).map(p=>p.name).join('، ')}. إذا هو نفسه، سكّر واختاره من القائمة. وإذا متأكد إنه شخص جديد، اضغط "إضافة" مرة ثانية.`}return null}});
+  UI.simWarn=null;if(!r)return;const p={id:uid(),name:norm(r.name),tag:r.tag,rel:'',country:r.country,cur:'AED',phone:'',note:''};S.people.push(p);save();
+  const sel=$('#'+selId);if(sel){const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o);sel.value=p.id;sel.dispatchEvent(new Event('change',{bubbles:true}))}
+  toast('✓ انضاف '+p.name);return p};
 function cleanTab(){
   const D=dupPeople(),U=unusedPeople();
   return `<section class="panel"><h3>👥 أسماء مكررة أو متشابهة (${D.length})</h3>${D.length?D.map((g,i)=>`<div class="fi" style="align-items:flex-start"><i>⚠️</i><div>${g.map(p=>{const u=pUsage(p);return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:3px 0"><b>${esc(p.name)}</b><span class="mut" style="font-size:12px">${u.tx} حركة · ${u.docs} وثيقة${p.country?' · '+esc(ctry(p.country)):''}</span><button class="btn sec sm" onclick="A.mergeGroup(${i},'${p.id}')">خلّي هذا وادمج الباقي فيه</button></div>`}).join('')}</div></div>`).join(''):'<div class="alert ok">ما فيه أسماء مكررة ✓</div>'}</section>
@@ -2105,7 +2114,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L11';
+const APP_VER='L12';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
