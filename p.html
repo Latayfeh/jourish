@@ -1048,7 +1048,7 @@ C.people.pre=()=>({tag:ST.ptag||'متعامل',country:ST.pc||ST.ctry||'',cur:'A
 C.rates.pre=()=>({date:today(),cur:'USD'});
 C.docs.pre=()=>({person:ST.dp||(S.people.find(p=>p.tag==='عائلة')||{}).id,country:ST.dc||ST.ctry||'UAE'});
 C.deposits.pre=()=>({cur:'AED',country:ST.ctry||''});
-C.tx={arr:()=>S.tx,title:'حركة',add:()=>openEntry(),edit:id=>{const t=S.tx.find(x=>x.id===id);if(t&&t.hb){closeM(true);return info('هذا تحويل مربوط بعهدة '+t.hb.cust+' بالحبايل. لتعديله احذفه من صفحة "مشاريعي" وسجّله من جديد، حتى يضل البرنامجين متطابقين.','تحويل مربوط')}if(t&&t.occ&&occ(t.occ))return A.occForm(t.occ);if(t&&t.zk){closeM(true);return go('zakat')}openEntry(t)}};
+C.tx={arr:()=>S.tx,title:'حركة',add:()=>openEntry(),edit:id=>{const t=S.tx.find(x=>x.id===id);if(t&&t.hb){closeM(true);return info('هذا تحويل مربوط بالحبايل ('+(t.hb.label||t.hb.cust||'')+'). لتعديله احذفه من صفحة "مشاريعي" وسجّله من جديد، حتى يضل البرنامجين متطابقين.','تحويل مربوط')}if(t&&t.occ&&occ(t.occ))return A.occForm(t.occ);if(t&&t.zk){closeM(true);return go('zakat')}openEntry(t)}};
 const ATT_OK_L=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg'];
 
 /* الحذف مع الحماية والتراجع */
@@ -1119,7 +1119,7 @@ function openEntry(row,pre){
    <div id="e_tob" class="panel" style="margin:10px 0;padding:10px 12px"><b>⬇ إلى</b><div class="e_pick_to"></div>
     <div class="row2"><div><label for="e_amt_to">المبلغ</label><input type="number" step="any" id="e_amt_to" value="${v.to?v.to.amt:''}" oninput="entCalc('to')"></div><div><label>العملة</label>${curSel('e_cur_to',v.to?v.to.cur:'AED')}</div></div></div>
    <div id="e_catb"><label for="e_cat">التصنيف</label><input id="e_cat" list="dl_cats" value="${esc(v.cat||'')}"><datalist id="dl_cats">${cfgS().cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
-   <div id="e_memb"></div><div id="e_propb"></div>
+   <div id="e_memb"></div><div id="e_propb"></div><div id="e_hbb"></div>
    <label for="e_note">ملاحظات</label><input id="e_note" value="${esc(v.note||'')}">
    ${row||v.recurId?(v.recurId?`<div class="note" style="margin-top:10px">🔁 هذي دفعة من حركة متكررة. بعد الحفظ بيتقدّم موعدها للمرة الجاية.</div>`:''):`<div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap"><label style="display:flex;gap:6px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="e_rec" style="width:auto"> 🔁 كرّرها (راتب، قسط، فاتورة…)</label><select id="e_every" style="width:auto" aria-label="التكرار">${EVERY_R.map(e=>`<option ${e==='شهري'?'selected':''}>${e}</option>`).join('')}</select></div>`}
    <div class="err" id="ferr"></div>
@@ -1145,11 +1145,14 @@ function entType(k,init){
   if(T.f)entLeg('e_from_id',init);if(T.t)entLeg('e_to_id',init);
   if(!init||!e.edit)entCalc('cur');
 }
+function entHb(){const b=$('#e_hbb');if(!b)return;const k=$('#e_type').value,to=$('#e_to_id'),m=k==='t_pay'&&to&&!UI.ent.edit&&TY[k].t==='party'?hbMatch(to.value):null;
+  b.innerHTML=m?`<label class="note" style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;margin-top:10px"><input type="checkbox" id="e_hb" value="${esc(m.v)}" checked style="width:auto;margin-top:4px"><span>🏗 <b>${esc(person(to.value).name)}</b> موجود بالحبايل (${esc(m.l)}). <b>دفعة للبناية؟</b> بتنسجّل هناك كمان، وهون على «مشروع الحبايل» بدل ما تصير دين عليه.</span></label>`:''}
 function entLeg(id,init){
   const el=$('#'+id);if(!el)return;const side=id.includes('from')?'from':'to',c=$('#e_cur_'+side),T=TY[$('#e_type').value],kind=side==='from'?T.f:T.t;
   if(kind==='acct'){const a=acct(el.value);if(a){c.value=a.cur;c.disabled=true}}
   else{c.disabled=false;const p=person(el.value),keep=init&&(UI.ent.edit||(side==='from'?UI.ent.fc:UI.ent.tc));if(p&&!keep)c.value=p.cur||c.value}
   if(!(init&&UI.ent.edit))entCalc('cur');
+  entHb();
 }
 function entCalc(src){
   const T=TY[$('#e_type').value];if(!(T.f&&T.t))return;
@@ -1175,6 +1178,9 @@ async function entSave(){
   if(T.f&&T.t&&t.frm.kind===t.to.kind&&t.frm.id===t.to.id)return E2('المصدر والوجهة نفس الشي');
   const base=t.frm||t.to;t.aed=Math.round(base.amt*rateAED(base.cur,date)*100)/100;
   if(!old){const dup=S.tx.find(x=>x.date===date&&x.type===k&&Math.abs((x.aed||0)-t.aed)<0.01);if(dup&&!(await ask(`فيه حركة بنفس التاريخ والنوع والمبلغ: "${dup.desc||tyL(dup.type)}". متأكد إنها حركة ثانية؟`,{title:'حركة مكررة؟',ok:'نعم، احفظها'})))return}
+  if(k==='t_pay'&&$('#e_hb')&&$('#e_hb').checked&&t.frm&&t.frm.kind==='acct'){const a=acct(t.frm.id),who=person(t.to.id);E2('جاري التسجيل بالحبايل…');
+    try{const res=await hbPush($('#e_hb').value,a,t.frm.amt,date,t.desc||('دفعة لـ'+(who?who.name:'')),'');t.hb={ref:res.ref,tk:$('#e_hb').value,label:res.label};t.to={kind:'party',id:hbParty().id,amt:t.frm.amt,cur:t.frm.cur};if(!t.desc)t.desc='دفعة لـ'+(who?who.name:'')+' (البناية)'}
+    catch(e){return E2(hbErr(e)+' ما انحفظ شي. شيل علامة الربط إذا بدك تحفظها هون بس.')}}
   UI.lastDate=date;const i=S.tx.findIndex(x=>x.id===t.id);const prev=i>=0?S.tx[i]:null;if(i>=0)S.tx[i]=t;else S.tx.push(t);
   const rc=UI.ent.recurId&&recur(UI.ent.recurId),rcOld=rc&&rc.next;if(rc)rc.next=nextDate(rc.next,rc.every);
   let newR=null;if($('#e_rec')&&$('#e_rec').checked){const ev=$('#e_every').value;newR={id:uid(),title:t.desc||t.cat||tyL(k),tpl:JSON.parse(JSON.stringify({type:k,desc:t.desc,frm:t.frm,to:t.to,rate:t.rate,fee:t.fee,cat:t.cat,prop:t.prop,lease:t.lease,mem:t.mem,note:t.note})),every:ev,next:nextDate(date,ev),remind:3,active:true};S.recur.push(newR)}
@@ -1986,7 +1992,7 @@ A.hbLink=async()=>{if(MODE!=='dbx')return info('ربط الحبايل بيشتغ
     check:async v=>{try{const f=await dbxGetJson('/Jourish_Home.data');if(!f)return 'ما لقينا ملف الحبايل على Dropbox';UI.hbRaw=await unwrap(v.pw,f.pw);return null}catch(e){return 'الباسورد خطأ أو ما في إنترنت'}}});
   if(!r||!UI.hbRaw)return;LK().hababil={key:b64(UI.hbRaw),sum:null};UI.hbRaw=null;save();A.hbRefresh()};
 A.hbRefresh=async()=>{const h=LK().hababil;if(!h||!h.key)return;toast('جاري تحميل ملخص الحبايل…');
-  try{const H=await hbLoad(ub64(h.key));h.sum=hbSum(H);save();render();toast('✓ تحدّث ملخص الحبايل')}catch(e){toast(e.message==='nofile'?'ما لقينا ملف الحبايل':'ما قدرنا نقرأ الحبايل (إنترنت أو تغيّر الباسورد؟)',null,1)}};
+  try{const H=await hbLoad(ub64(h.key));h.sum=hbSum(H);h.names=hbNamesOf(H);save();render();toast('✓ تحدّث ملخص الحبايل')}catch(e){toast(e.message==='nofile'?'ما لقينا ملف الحبايل':'ما قدرنا نقرأ الحبايل (إنترنت أو تغيّر الباسورد؟)',null,1)}};
 A.hbUnlink=async()=>{if(!(await ask('فك ربط الحبايل؟ بينمسح المفتاح والملخص من ملفك الشخصي.',{title:'فك الربط',ok:'فك',danger:true})))return;LK().hababil=null;save();render()};
 A.qlAdd=async i=>{const L=LK().quick,e=i==null?{name:'',url:'https://'}:L[i];const r=await askForm(i==null?'رابط جديد':'تعديل رابط',[{k:'name',l:'الاسم',v:e.name,req:1},{k:'url',l:'الرابط',v:e.url,req:1}],{ok:'حفظ',check:v=>/^https?:\/\//.test(v.url)?null:'الرابط لازم يبدأ بـ https://'});if(!r)return;if(i==null)L.push(r);else L[i]=r;save();render()};
 A.qlDel=i=>{const L=LK().quick,[x]=L.splice(i,1);save();render();toast('انحذف',()=>{L.splice(i,0,x);save();render()})};
@@ -1997,8 +2003,8 @@ R.projects=()=>{const L=LK(),h=L.hababil,s=h&&h.sum,k=rateAED('ILS',today());
     <div class="grid2" style="margin-top:10px"><div><b>العُهَد</b><div class="sumlist">${Object.keys(s.cust).map(c=>`<div><span>${esc(c)}</span><b>${fmt(s.cust[c],0)} ₪</b></div>`).join('')||'<span class="mut">—</span>'}</div></div><div><b>أكبر الباقي للمعلمين</b><div class="sumlist">${s.ven.slice(0,6).map(v=>`<div><span>${esc(v.n)}</span><b>${fmt(v.r,0)} ₪</b></div>`).join('')||'<span class="mut">—</span>'}</div></div></div>
     <div class="dft" style="padding:0;margin-top:10px"><a class="btn" href="https://latayfeh.github.io/jourish/" target="_blank" rel="noopener">🏗 افتح الحبايل</a><button class="btn sec" onclick="A.hbRefresh()">↻ تحديث</button><span class="sp"></span><button class="btn red sm" onclick="A.hbUnlink()">فك الربط</button></div>`;
   const T=byDate(hbIn()),tot=groupSum(T,t=>t.frm.cur,t=>t.frm.amt),totA=sum(T,t=>t.aed||0);
-  const sent=`<section class="panel" style="margin-top:12px"><h3>💸 اللي حطّيته بالبناية من حساباتي <button class="btn sm" onclick="A.hbSend()">+ تحويل للحبايل</button></h3>
-   ${T.length?`<div class="sumlist"><div><span>المجموع</span><b>${Object.keys(tot).map(c=>fmt(tot[c])+' '+c).join(' + ')} ≈ ${fmt(totA,0)} د</b></div></div><div class="feed" style="margin-top:6px">${T.map(t=>`<div class="fi"><i class="o">↓</i><div>${esc(t.desc||'')}<small>${esc(t.date)} · من ${esc(accLabel(acct(t.frm.id)))}${t.hb?' · 🔗 مربوطة بعهدة '+esc(t.hb.cust):''}</small></div><b>${fmt(t.frm.amt)} ${esc(t.frm.cur)}</b>${t.hb?`<button class="btn red sm" onclick="A.hbUndoTx('${t.id}')" aria-label="حذف">✕</button>`:''}</div>`).join('')}</div>`:'<div class="mut" style="line-height:1.9">لما تحوّل من حساب شخصي لأمين عهدة بالبناية، اضغط "+ تحويل للحبايل": بينخصم من حسابك هون، وبينسجّل استلام بعهدته بالحبايل تلقائياً.</div>'}</section>`;
+  const sent=`<section class="panel" style="margin-top:12px"><h3>💸 اللي حطّيته بالبناية من حساباتي <button class="btn sm" onclick="A.hbSend()">+ دفعة / تحويل للحبايل</button></h3>
+   ${T.length?`<div class="sumlist"><div><span>المجموع</span><b>${Object.keys(tot).map(c=>fmt(tot[c])+' '+c).join(' + ')} ≈ ${fmt(totA,0)} د</b></div></div><div class="feed" style="margin-top:6px">${T.map(t=>`<div class="fi"><i class="o">↓</i><div>${esc(t.desc||'')}<small>${esc(t.date)} · من ${esc(accLabel(acct(t.frm.id)))}${t.hb?' · 🔗 '+esc(t.hb.label||('عهدة '+(t.hb.cust||''))):''}</small></div><b>${fmt(t.frm.amt)} ${esc(t.frm.cur)}</b>${t.hb?`<button class="btn red sm" onclick="A.hbUndoTx('${t.id}')" aria-label="حذف">✕</button>`:''}</div>`).join('')}</div>`:'<div class="mut" style="line-height:1.9">لما تحوّل من حساب شخصي لأمين عهدة بالبناية، اضغط "+ تحويل للحبايل": بينخصم من حسابك هون، وبينسجّل استلام بعهدته بالحبايل تلقائياً.</div>'}</section>`;
   return `<section class="panel"><h3>🏗 مشروع الحبايل</h3>${hb}</section>${h?sent:''}
   <section class="panel" style="margin-top:12px"><h3>🔗 روابط سريعة <button class="btn sec sm" onclick="A.qlAdd()">+ رابط</button></h3><div class="mut" style="font-size:12.5px">أنظمتك الثانية (المروة، حسابات المحل، المواهب…) كأزرار، بدون خلط أرقام.</div>
    <div class="qlinks">${L.quick.map((q,i)=>`<div class="ql"><a href="${esc(q.url)}" target="_blank" rel="noopener"><b>🔗 ${esc(q.name)}</b><small dir="ltr">${esc(q.url.replace(/^https?:\/\//,''))}</small></a><div class="qla"><button type="button" class="btn sec sm" onclick="A.qlAdd(${i})">✎ تعديل</button><button type="button" class="btn red sm" onclick="A.qlDel(${i})" aria-label="حذف">✕</button></div></div>`).join('')}</div></section>`};
@@ -2112,37 +2118,52 @@ function cleanTab(){
    <div class="dft" style="padding:0;margin-top:10px"><button class="btn" onclick="A.freshStart()">🌱 ابدأ من تاريخ…</button>${(S.fresh||[]).length?`<button class="btn sec" onclick="A.freshUndo()">↶ استرجع آخر أرشفة (${S.fresh.slice(-1)[0].n} حركة من ${S.fresh.slice(-1)[0].date})</button>`:''}</div></section>
   <section class="panel" style="margin-top:12px;border-color:var(--bad-line)"><h3>🧨 مسح شامل والبدء من الصفر</h3><div class="mut" style="font-size:13px;line-height:1.9">لو بدك تدخل كل شي بإيدك من جديد: بتختار شو ينمسح (الحركات، وجهات التعامل، والحسابات…)، وقبل المسح بتنزل نسخة احتياطية مشفّرة على جهازك.</div><div class="dft" style="padding:0;margin-top:10px"><button class="btn red" onclick="A.wipe()">🧨 مسح شامل…</button></div></section>`}
 
-/* ========= 🔗 الربط مع الحبايل: تحويل من حسابي الشخصي لعهدة بالبناية (بينسجّل بالبرنامجين) ========= */
+/* ========= 🔗 الربط مع الحبايل: أي دفعة من حساباتي لطرف بالبناية (عهدة / معلم / حساب) بتنسجّل بالبرنامجين ========= */
 const HB_NAME='🏗 مشروع الحبايل';
 const hbParty=()=>{let p=S.people.find(x=>x.kind==='item'&&x.name===HB_NAME);if(!p){p={id:uid(),name:HB_NAME,tag:'بند / مشروع',kind:'item',country:'Palestine',cur:'ILS',created:today(),note:'الفلوس اللي حطّيتها بالبناية من حساباتي'};S.people.push(p)}return p};
 const hbIn=()=>{const p=S.people.find(x=>x.kind==='item'&&x.name===HB_NAME);return p?S.tx.filter(t=>t.to&&t.to.kind==='party'&&t.to.id===p.id):[]};
-/* قراءة وكتابة ملف الحبايل على Dropbox بنفس مفتاحه (المحفوظ مشفّر داخل ملفك) */
+/* أسماء الحبايل (عهد، معلمين، حسابات) بتنحفظ مع الملخص عشان نعرف الأشخاص المشتركين */
+const hbNames=()=>((LK().hababil||{}).names)||{cust:[],ven:[],acc:[]};
+function hbNamesOf(H){return{cust:((H.settings||{}).custodians)||[],ven:(H.vendors||[]).map(v=>({id:v.id,name:v.name})),acc:(((H.settings||{}).accounts)||[]).map(a=>({id:a.id,name:a.name,cur:a.cur}))}}
+const hbTargets=()=>{const n=hbNames();return[...n.cust.map(c=>({v:'cust:'+c,l:'🤝 عهدة: '+c,name:c})),...n.ven.map(v=>({v:'ven:'+v.id,l:'👷 معلم / مورّد: '+v.name,name:v.name})),...n.acc.map(a=>({v:'acc:'+a.id,l:'🏛 حساب الحبايل: '+a.name+' ('+a.cur+')',name:a.name}))]};
+/* شخص من جهات التعامل موجود بالحبايل بنفس الاسم؟ */
+const hbMatch=pid=>{const p=person(pid);if(!p||!(LK().hababil&&LK().hababil.key))return null;const k=nz(p.name);return hbTargets().find(t=>nz(t.name)===k)||null};
 async function hbOpen(){const h=LK().hababil;if(!h||!h.key)throw new Error('nolink');
   const r=await fetch('https://content.dropboxapi.com/2/files/download',{method:'POST',headers:{Authorization:'Bearer '+await dbxToken(),'Dropbox-API-Arg':apiArg({path:'/Jourish_Home.data'})}});
   if(!r.ok)throw new Error('download');const meta=JSON.parse(r.headers.get('dropbox-api-result')||'{}'),F=JSON.parse(await r.text()),key=await importDek(ub64(h.key));
-  return{F,rev:meta.rev,key,H:JSON.parse(td.decode(await aesDec(key,F.d)))}}
+  const H=JSON.parse(td.decode(await aesDec(key,F.d)));if(!Array.isArray(H.expenses))throw new Error('badfile');return{F,rev:meta.rev,key,H}}
 async function hbSave(o){o.F.d=await aesEnc(o.key,te.encode(JSON.stringify(o.H)));
   const r=await fetch('https://content.dropboxapi.com/2/files/upload',{method:'POST',headers:{Authorization:'Bearer '+await dbxToken(),'Content-Type':'application/octet-stream','Dropbox-API-Arg':apiArg({path:'/Jourish_Home.data',mode:{'.tag':'update',update:o.rev},autorename:false,mute:true})},body:JSON.stringify(o.F)});
   if(r.status===409){const e=new Error('conflict');e.conflict=1;throw e}if(!r.ok)throw new Error('upload '+r.status)}
-A.hbSend=async()=>{
+/* إضافة الطرف المقابل بملف الحبايل. a = حسابي الشخصي، amt بعملته */
+function hbApply(H,tk,a,amt,date,desc,ref,cat){
+  const hr=(H.settings&&H.settings.rates)||{},rate=a.cur==='ILS'?1:(+hr[a.cur]||rateAED(a.cur,date)/rateAED('ILS',date)),ils=Math.round(amt*rate*100)/100,ph=(H.settings&&H.settings.activePhase)||'p1';
+  const src='حسابي الشخصي',from=src+' – '+accLabel(a),i=tk.indexOf(':'),kind=tk.slice(0,i),id=tk.slice(i+1);
+  if(kind==='cust'){(H.custody=H.custody||[]).push({id:uid(),lifeRef:ref,custodian:id,type:'in',date,desc,amt:ils,cur:a.cur,rate,orig:amt,from,to:'',src:'',cat:'',phase:ph});return{ils,label:'عهدة '+id}}
+  if(kind==='ven'){const v=(H.vendors||[]).find(x=>x.id===id),L='pay'+uid();
+    (H.expenses=H.expenses||[]).push({id:uid(),lifeRef:ref,link:L,srcKey:'src:'+src,date,desc,amt:ils,cur:a.cur,rate,orig:amt,src,cat:cat||(v&&v.cat)||'',phase:ph,note:from});
+    (H.vledger=H.vledger||[]).push({id:uid(),lifeRef:ref,link:L,vendor:id,date,desc,owed:0,paid:ils,src,phase:ph});return{ils,label:'المعلم '+(v?v.name:'')}}
+  if(kind==='acc'){const ac=(((H.settings||{}).accounts)||[]).find(x=>x.id===id)||{},inA=ac.cur===a.cur?amt:Math.round(ils/(ac.cur==='ILS'?1:(+hr[ac.cur]||1))*100)/100;
+    (H.bank=H.bank||[]).push({id:uid(),lifeRef:ref,acc:id,type:'in',date,amt:inA,party:from,desc,ref:'',note:''});return{ils,label:'حساب '+(ac.name||'')}}
+  throw new Error('target')}
+const hbRemove=(H,ref)=>{['custody','expenses','vledger','bank'].forEach(k=>{if(Array.isArray(H[k]))H[k]=H[k].filter(x=>x.lifeRef!==ref)})};
+/* سجّل بالحبايل: يرجّع ref أو يرمي خطأ */
+async function hbPush(tk,a,amt,date,desc,cat){const o=await hbOpen(),ref='lf'+uid(),r=hbApply(o.H,tk,a,amt,date,desc,ref,cat);await hbSave(o);LK().hababil.sum=hbSum(o.H);LK().hababil.names=hbNamesOf(o.H);return{ref,...r}}
+const hbErr=e=>e.message==='nolink'?'الحبايل مش مربوط. اربطه من صفحة "مشاريعي".':e.conflict?'الحبايل انعدّل من جهاز ثاني هاللحظة. جرّب كمان مرة.':e.message==='badfile'?'ملف الحبايل مش سليم، افتحه وتأكد منه.':'ما قدرنا نوصل للحبايل (إنترنت أو تغيّر الباسورد؟)';
+A.hbSend=async pre=>{
   if(MODE!=='dbx')return info('التحويل للحبايل بيشتغل من الرابط على الإنترنت (مع Dropbox).');
   if(!(LK().hababil&&LK().hababil.key))return A.hbLink();
-  let o;toast('جاري قراءة الحبايل…');try{o=await hbOpen()}catch(e){return toast('ما قدرنا نقرأ ملف الحبايل (إنترنت أو تغيّر باسوردها؟)',null,1)}
-  const cs=(o.H.settings&&o.H.settings.custodians)||[];if(!cs.length)return info('ما فيه أمناء عهدة بالحبايل.');
-  const r=await askForm('🏗 تحويل للحبايل',[{k:'acct',l:'من حسابي',t:'select',o:accSorted().map(a=>({v:a.id,l:accFull(a)})),req:1},{k:'cust',l:'لعهدة',t:'select',o:cs,req:1},{k:'amt',l:'المبلغ (بعملة الحساب)',t:'number',req:1},{k:'date',l:'التاريخ',t:'date',v:today(),req:1},{k:'desc',l:'البيان',v:''}],
-    {ok:'حوّل وسجّل بالبرنامجين',note:'بينخصم من حسابك هون، وبيطلع "استلام" بعهدة الشخص بالحبايل، مربوطين ببعض.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});
-  if(!r)return;const a=acct(r.acct),amt=num(r.amt),hr=(o.H.settings.rates||{}),rate=a.cur==='ILS'?1:(+hr[a.cur]||rateAED(a.cur,r.date)/rateAED('ILS',r.date)),ils=Math.round(amt*rate*100)/100,ref='lf'+uid();
-  const desc=r.desc||('تحويل من '+accFull(a));
-  o.H.custody=o.H.custody||[];o.H.custody.push({id:uid(),lifeRef:ref,custodian:r.cust,type:'in',date:r.date,desc,amt:ils,cur:a.cur,rate,orig:amt,from:'حسابي الشخصي – '+accLabel(a),to:'',src:'',cat:'',phase:(o.H.settings&&o.H.settings.activePhase)||'p1'});
-  try{await hbSave(o)}catch(e){return toast(e.conflict?'الحبايل انعدّل من جهاز ثاني هاللحظة. جرّب كمان مرة.':'ما قدرنا نحفظ بالحبايل، ما انسجّل شي',null,1)}
-  const p=hbParty(),t={id:uid(),hb:{ref,cust:r.cust},date:r.date,type:'t_pay',desc:desc+' ← عهدة '+r.cust,frm:{kind:'acct',id:a.id,amt,cur:a.cur},to:{kind:'party',id:p.id,amt,cur:a.cur},rate:1,fee:0,cat:'',note:''};
-  t.aed=Math.round(toAED(amt,a.cur,r.date)*100)/100;S.tx.push(t);LK().hababil.sum=hbSum(o.H);save();render();
-  toast(`✓ ${fmt(amt)} ${a.cur} من ${accLabel(a)} ← عهدة ${r.cust} بالحبايل (${fmt(ils)} ₪)`)};
-/* حذف تحويل مربوط: بيشيله من الحبايل كمان */
+  if(!hbTargets().length){try{const o=await hbOpen();LK().hababil.names=hbNamesOf(o.H);LK().hababil.sum=hbSum(o.H);save()}catch(e){return toast(hbErr(e),null,1)}}
+  const r=await askForm('🏗 دفعة / تحويل للحبايل',[{k:'acct',l:'من حسابي (أي بنك بأي بلد)',t:'select',o:accSorted().map(a=>({v:a.id,l:accFull(a)})),req:1,v:(pre&&pre.acct)||''},{k:'tk',l:'لمين بالبناية',t:'select',o:hbTargets(),req:1,v:(pre&&pre.tk)||''},{k:'amt',l:'المبلغ (بعملة الحساب)',t:'number',req:1},{k:'date',l:'التاريخ',t:'date',v:today(),req:1},{k:'cat',l:'نوع الصرف (للمعلمين، اختياري)',v:''},{k:'desc',l:'البيان',v:''}],
+    {ok:'سجّل بالبرنامجين',note:'بينخصم من حسابك هون (على "مشروع الحبايل")، وبينسجّل بالحبايل عند الطرف اللي اخترته: استلام بالعهدة، أو دفعة بحساب المعلم، أو إيداع بحساب البناية.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});
+  if(!r)return;const a=acct(r.acct),amt=num(r.amt),tgt=hbTargets().find(x=>x.v===r.tk),desc=r.desc||('دفعة من '+accFull(a)+' ← '+(tgt?tgt.name:''));
+  let res;toast('جاري التسجيل بالحبايل…');try{res=await hbPush(r.tk,a,amt,r.date,desc,norm(r.cat))}catch(e){return toast(hbErr(e)+' ما انسجّل شي.',null,1)}
+  const p=hbParty(),t={id:uid(),hb:{ref:res.ref,tk:r.tk,label:res.label},date:r.date,type:'t_pay',desc:desc,frm:{kind:'acct',id:a.id,amt,cur:a.cur},to:{kind:'party',id:p.id,amt,cur:a.cur},rate:1,fee:0,cat:'',note:''};
+  t.aed=Math.round(toAED(amt,a.cur,r.date)*100)/100;S.tx.push(t);save();render();toast(`✓ ${fmt(amt)} ${a.cur} من ${accLabel(a)} ← ${res.label} بالحبايل (${fmt(res.ils)} ₪)`)};
 A.hbUndoTx=async tid=>{const t=S.tx.find(x=>x.id===tid);if(!t||!t.hb)return;
-  if(!(await ask('حذف هالتحويل من هون ومن عهدة '+t.hb.cust+' بالحبايل؟',{title:'حذف تحويل مربوط',ok:'حذف من الاثنين',danger:true})))return;
-  try{const o=await hbOpen();o.H.custody=(o.H.custody||[]).filter(x=>x.lifeRef!==t.hb.ref);await hbSave(o);LK().hababil.sum=hbSum(o.H)}catch(e){return toast('ما قدرنا نعدّل الحبايل، ما انحذف شي',null,1)}
-  S.tx=S.tx.filter(x=>x.id!==tid);save();render();toast('انحذف من البرنامجين')};
+  if(!(await ask('حذف هالدفعة من هون ومن الحبايل ('+(t.hb.label||t.hb.cust||'')+')؟',{title:'حذف دفعة مربوطة',ok:'حذف من الاثنين',danger:true})))return;
+  try{const o=await hbOpen();hbRemove(o.H,t.hb.ref);await hbSave(o);LK().hababil.sum=hbSum(o.H)}catch(e){return toast(hbErr(e)+' ما انحذف شي.',null,1)}
+  S.tx=S.tx.filter(x=>x.id!==tid);save();render();toast('انحذفت من البرنامجين')};
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -2190,7 +2211,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L20';
+const APP_VER='L21';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
