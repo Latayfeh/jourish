@@ -283,6 +283,7 @@ svg text{font-family:inherit}
 }
 .tw{max-height:none;overflow:visible}
 th{top:var(--topH,58px);z-index:5}
+.mod .tw{overflow:auto}.mod th,.xt th{top:0}
 th.sc,td.sc{width:34px;text-align:center;padding-left:4px;padding-right:4px}
 th.sc input,td.sc input{width:18px;height:18px;cursor:pointer;accent-color:var(--pri)}
 tr.picked td{background:color-mix(in srgb,var(--pri) 10%,var(--card))!important}
@@ -2065,7 +2066,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v17';
+const APP_VER='v18';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
