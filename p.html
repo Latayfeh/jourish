@@ -1608,6 +1608,13 @@ A.renItem=async(k,i)=>{if(k==='currencies')return info('رمز العملة ما
   if(k==='countries'){const key=Object.keys(cfgS().countries).find(x=>cfgS().countries[x]===old);cfgS().countries[key]=nv}
   else{cfgS()[k][i]=nv;if(k==='docTypes')S.docs.forEach(d=>{if(d.type===old)d.type=nv});if(k==='cats')S.tx.forEach(t=>{if(t.cat===old)t.cat=nv});if(k==='tags')S.people.forEach(p=>{if(p.tag===old)p.tag=nv});if(k==='rels')S.people.forEach(p=>{if(p.rel===old)p.rel=nv});if(k==='occTypes')S.occ.forEach(o=>{if(o.type===old)o.type=nv});if(k==='occRoles')S.occ.forEach(o=>{if(o.role===old)o.role=nv})}
   save();render();toast('✓ تعدّل')};
+/* 🏦 البنوك والصناديق حسب الدولة (مأخوذة من الحسابات) */
+function banksPanel(){const cs=[...new Set(S.accounts.map(a=>a.country))].sort((a,b)=>ctry(a).localeCompare(ctry(b),'ar'));
+  return `<section class="panel"><h3>🏦 البنوك والصناديق النقدية <button class="btn sm" onclick="A.setAddBank('')">＋ بنك / نقداً</button></h3><div class="mut" style="font-size:12.5px;margin-bottom:8px">كل بنك بيظهر بالدولة اللي إله فيها حسابات. اضغط على اسم البنك لتغيير اسمه بكل حساباته، أو ＋ جنب الدولة لإضافة بنك أو صندوق نقدي فيها.</div>
+   ${cs.map(c=>`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)"><b style="min-width:90px">🌍 ${esc(ctry(c))}</b>${banksOf(c).map(b=>{const n=S.accounts.filter(a=>a.country===c&&a.bank===b).length;return `<span class="tab" style="cursor:pointer" title="تعديل الاسم" onclick="A.renBank('${esc(c)}','${esc(b)}')">${/نقد|كاش/.test(b)?'💵':'🏦'} ${esc(b)} <small class="mut">${n}</small></span>`}).join('')}<button class="btn sec sm" onclick="A.setAddBank('${esc(c)}')">＋</button></div>`).join('')||'<span class="mut">ما فيه حسابات بعد.</span>'}</section>`}
+A.setAddBank=async c=>{const a=await A.addAcct({country:c||ST.ctry||'',newBank:1});if(a)render()};
+A.renBank=async(c,b)=>{const r=await askForm('تعديل اسم البنك',[{k:'name',l:'الاسم الجديد ('+ctry(c)+')',v:b,req:1}],{ok:'حفظ',note:'بيتغيّر بكل الحسابات اللي بهالبنك بهالدولة.'});if(!r||norm(r.name)===b)return;
+  const nm=norm(r.name);S.accounts.forEach(a=>{if(a.country===c&&a.bank===b)a.bank=nm});save();render();toast('✓ صار اسمه '+nm)};
 R.settings=()=>{const c=cfgS(),T=ST.stab;
   const tabs=`<div class="tabs">${[['lists','📋 القوائم'],['clean','🧹 التنظيف'],['security','🔒 الأمان والنسخ'],['data','🗂 البيانات']].map(x=>`<span class="tab ${x[0]===T?'on':''}" data-a="tab" data-t="stab" data-v="${x[0]}">${x[1]}</span>`).join('')}</div>`;
   if(T==='clean')return tabs+cleanTab();
@@ -1617,7 +1624,7 @@ R.settings=()=>{const c=cfgS(),T=ST.stab;
     <div class="dft" style="padding:0;margin-top:10px"><button class="btn sec sm" onclick="download()">⬇ نسخة احتياطية مشفّرة</button><button class="btn sec sm" onclick="persist()">حفظ الآن</button>${MODE==='dbx'?'<button class="btn sec sm" onclick="dbxReload(true)">↻ حمّل آخر نسخة</button><button class="btn red sm" onclick="dbxUnlink()">قطع ربط Dropbox</button>':'<button class="btn sm" onclick="A.toDbx()">☁️ انقل البيانات لـ Dropbox</button>'}</div></section></div>`;
   if(T==='data')return tabs+`<section class="panel"><h3>تصدير (غير مشفّر)</h3><div class="dft" style="padding:0"><button class="btn sec sm" onclick="A.csvTx()">السجل CSV</button><button class="btn sec sm" onclick="csv('people')">جهات التعامل CSV</button><button class="btn sec sm" onclick="csv('accounts')">الحسابات CSV</button></div><div class="note">ملفات CSV مش مشفّرة. احذفها بعد الاستخدام.</div></section>
    ${S.legacyHome?`<section class="panel" style="margin-top:12px"><h3>نسخة الحبايل القديمة</h3><div class="mut" style="font-size:13px;line-height:1.8">كان فيه نسخة منسوخة من بيانات الحبايل داخل هذا الملف (${(S.legacyHome.data.expenses||[]).length} مصروف). صارت محفوظة جانباً وما بتنعرض، لأن الحبايل إله تطبيقه وبياناته على Dropbox. بالمرحلة الجاية بينربط ملخصه مباشرة.</div><div class="dft" style="padding:0;margin-top:8px"><button class="btn red sm" onclick="A.dropLegacy()">حذف النسخة القديمة</button></div></section>`:''}`;
-  return tabs+`<section class="panel"><div class="mut" style="font-size:12.5px;margin-bottom:6px">اكتب الاسم واضغط إضافة (أو Enter). اضغط على الاسم لتعديله (بيتعدّل بكل السجلات)، و✕ للحذف. الرقم الصغير = عدد مرات الاستخدام.</div><div class="grid2"><div>${chips('tags')}${chips('rels')}${chips('countries')}</div><div>${chips('currencies')}${chips('cats')}${chips('docTypes')}${chips('occTypes')}${chips('occRoles')}${chips('memCats')}</div></div></section>`};
+  return tabs+banksPanel()+`<section class="panel"><div class="mut" style="font-size:12.5px;margin-bottom:6px">اكتب الاسم واضغط إضافة (أو Enter). اضغط على الاسم لتعديله (بيتعدّل بكل السجلات)، و✕ للحذف. الرقم الصغير = عدد مرات الاستخدام.</div><div class="grid2"><div>${chips('tags')}${chips('rels')}${chips('countries')}</div><div>${chips('currencies')}${chips('cats')}${chips('docTypes')}${chips('occTypes')}${chips('occRoles')}${chips('memCats')}</div></div></section>`};
 A.saveSet=()=>{const c=cfgS();c.email=$('#s_em').value.trim();c.lockMin=num($('#s_lk').value)||10;save();toast('✓ انحفظ')};
 A.dropLegacy=async()=>{if(!(await ask('حذف نسخة الحبايل القديمة من هذا الملف؟ بيانات الحبايل الأصلية على Dropbox ما بتتأثر.',{title:'حذف',ok:'حذف',danger:true})))return;delete S.legacyHome;save();render();toast('انحذفت')};
 A.toDbx=async()=>{if(!dbxLinked())return info('افتح التطبيق من الرابط latayfeh.github.io/jourish/p.html واربط Dropbox من شاشة الدخول أول.');
@@ -1735,7 +1742,7 @@ function propPage(p){
 A.addPropSel=async selId=>{const r=await askForm('🏘 عقار جديد',[{k:'name',l:'اسم العقار',req:1},{k:'kind',l:'النوع',t:'select',o:PKINDS,v:'شقة'},{k:'country',l:'البلد',t:'select',addL:'countries',o:countryOpts(),v:ST.ctry||'Jordan'},{k:'location',l:'الموقع'},{k:'value',l:'القيمة التقديرية',t:'number'},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:cfgS().currencies,v:'JOD'}],{ok:'إضافة'});if(!r)return;
   const p={id:uid(),name:r.name,kind:r.kind,country:r.country,location:r.location,value:num(r.value),cur:r.cur};S.props.push(p);save();
   const sel=$('#'+selId);if(sel){const o=document.createElement('option');o.value=p.id;o.textContent=p.name+' – '+ctry(p.country);sel.appendChild(o);sel.value=p.id;sel.dispatchEvent(new Event('change',{bubbles:true}))}toast('✓ انضاف '+p.name)};
-A.addAcct=async pre=>{pre=pre||{};const c0=pre.country||ST.ctry||'UAE',cur0=pre.cur||(S.accounts.find(a=>a.country===c0)||{}).cur||'AED';
+A.addAcct=async pre=>{pre=pre||{};const c0=pre.country||ST.ctry||(S.accounts[0]||{}).country||'UAE',cur0=pre.cur||(S.accounts.find(a=>a.country===c0)||{}).cur||'AED';
   const pr=askForm(pre.bank?'🏦 حساب جديد بـ '+pre.bank:'🏦 بنك / صندوق نقدي جديد',[{k:'country',l:'الدولة',t:'select',addL:'countries',o:countryOpts(),v:c0},{k:'bank',l:'البنك أو نقداً',t:'select',addL:'_',req:1,v:pre.bank||'',o:bankOpts(c0)},{k:'name',l:'اسم الحساب (جاري، توفير، بطاقة، صندوق البيت…)',req:1,v:pre.name||''},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:cfgS().currencies,v:cur0},{k:'open',l:'الرصيد الحالي',t:'number',v:0}],{ok:'إضافة'});
   {const cs=$('#dq_country'),bs=$('#dq_bank');if(cs&&bs){cs.addEventListener('change',()=>{bs.innerHTML=bankOpts(cs.value).map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join('');const a0=S.accounts.find(a=>a.country===cs.value);if(a0&&$('#dq_cur'))$('#dq_cur').value=a0.cur});
     if(pre.newBank)setTimeout(()=>inlAdd('dq_bank','_'),30)}}
@@ -2292,7 +2299,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L27';
+const APP_VER='L28';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
