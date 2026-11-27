@@ -1034,6 +1034,14 @@ const pNet=p=>{const b=partyBals(p);let n=0;for(const c in b)n+=toAED(b[c],c);re
 const balTxt=(b,cur)=>`<span class="${b>0.005?'pos':b<-0.005?'neg':'mut'}">${fmt(Math.abs(b))} ${cur} ${b>0.005?'عليه':b<-0.005?'إله':''}</span>`;
 const pName=id=>(person(id)||{}).name||'؟';
 const legName=l=>!l?'':l.kind==='acct'?accLabel(acct(l.id)):l.via?pName(l.via)+' (على حساب '+pName(l.id)+')':pName(l.id);
+/* كشف الشخص: سلّمته / استلمت منه / بالنيابة (للعلم) + مجاميع */
+const stmtTot=rows=>{const T={};rows.forEach(r=>{const x=T[r.cur]=T[r.cur]||{out:0,inn:0,via:0};if(r.via)x.via+=r.amt;else if(r.v>0)x.out+=r.v;else x.inn+=-r.v});return T};
+const pCols=(rows,rep)=>{const hasVia=rows.some(r=>r.via),A=v=>fmt(v);return[
+  rep?{l:'التاريخ',k:'date'}:{l:'التاريخ',f:dateF},{l:'التفاصيل',f:r=>esc(rDesc(r))},{l:'الطرف الآخر',f:r=>esc(r.other)},
+  {l:'📤 سلّمته / عليه',n:1,f:r=>!r.via&&r.v>0?A(r.v)+' '+r.cur:''},{l:'📥 استلمت منه / إله',n:1,f:r=>!r.via&&r.v<0?A(-r.v)+' '+r.cur:''},
+  ...(hasVia?[{l:'🔁 بالنيابة (للعلم)',n:1,f:r=>r.via?A(r.amt)+' '+r.cur:''}]:[]),
+  {l:'الرصيد',n:1,f:r=>rep?fmt(Math.abs(r.bal))+' '+r.cur+(r.bal>0.005?' عليه':r.bal<-0.005?' إله':''):balTxt(r.bal,r.cur)}]};
+const totKp=rows=>{const T=stmtTot(rows),o=[];Object.keys(T).forEach(c=>{const x=T[c];if(x.inn)o.push(['📥 مجموع اللي استلمته منه ('+c+')',fmt(x.inn)]);if(x.out)o.push(['📤 مجموع اللي سلّمته / عليه ('+c+')',fmt(x.out)]);if(x.via)o.push(['🔁 استلم/سلّم بالنيابة عن غيره ('+c+')',fmt(x.via)])});return o};
 const rDesc=r=>(r.t.desc||tyL(r.t.type))+(r.vn?' · '+r.vn:'');
 const legAmt=l=>l?`${fmt(l.amt)} ${l.cur}`:'';
 const txHits=(t,f)=>(t.frm&&(f(t.frm)||(t.frm.via&&f({...t.frm,id:t.frm.via}))))||(t.to&&(f(t.to)||(t.to.via&&f({...t.to,id:t.to.via}))));
@@ -1397,14 +1405,14 @@ function personPage(p){
   `<section class="panel" style="margin-top:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">${pAvatar(p).replace('width:34px;height:34px;font-size:15px','width:54px;height:54px;font-size:22px')}<div style="flex:1;min-width:200px"><h3 style="margin:0">${esc(p.name)}</h3><div class="mut" style="font-size:13px;margin-top:3px">${esc([p.tag,p.rel,ctry(p.country)].filter(Boolean).join(' · '))}</div></div><div class="sumlist" style="min-width:240px"><div><span>📅 تاريخ التسجيل</span><b>${esc(pCreated(p)||'—')}</b></div><div><span>🕒 آخر حركة</span><b>${esc(pLast(p)||'—')}</b></div>${p.phone?`<div><span>📞 التواصل</span><b dir="ltr">${esc(p.phone)}</b></div>`:''}${p.cur?`<div><span>💱 عملة التعامل</span><b>${esc(p.cur)}</b></div>`:''}</div></section>${famNote}${p.note?`<div class="note">${esc(p.note)}</div>`:''}
   <div class="tool"><button class="btn" onclick="A.pEntry('t_pay')">💸 دفعت له</button><button class="btn" onclick="A.pEntry('t_recv')">📥 استلمت منه</button><button class="btn sec" onclick="A.pEntry('party_dr')">📝 قيد عليه</button><button class="btn sec" onclick="A.pEntry('party_cr')">📝 قيد إله</button>
    <span style="flex:1"></span><button class="btn sec sm" onclick="A.pText('${p.id}')">💬 كشف كنص</button><button class="btn sec sm" onclick="A.repPerson('${p.id}')">🖨 كشف حساب</button><button class="btn sec sm" data-a="edit" data-t="people" data-id="${p.id}">تعديل</button><button class="btn sec sm" onclick="A.merge('${p.id}')">دمج مع آخر</button><button class="btn red sm" data-a="del" data-t="people" data-id="${p.id}">حذف</button></div>
-  <section class="panel"><h3>💰 كشف الحساب</h3>${table([{l:'التاريخ',f:dateF},{l:'التفاصيل',f:r=>esc(rDesc(r))},{l:'الطرف الآخر',f:r=>esc(r.other)},{l:'عليه',n:1,f:r=>r.v>0?fmt(r.v)+' '+r.cur:''},{l:'إله',n:1,f:r=>r.v<0?fmt(-r.v)+' '+r.cur:''},{l:'الرصيد',n:1,f:r=>balTxt(r.bal,r.cur)}],rows,{tab:'tx'})}</section>
+  <section class="panel"><h3>💰 كشف الحساب</h3>${(()=>{const k=totKp(rows);return k.length?`<div class="sumlist" style="margin-bottom:10px">${k.map(x=>`<div><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div>`:''})()}${table(pCols(rows),rows,{tab:'tx'})}</section>
   <section class="panel" style="margin-top:12px"><h3>🪪 الوثائق <button class="btn sec sm" onclick="ST.dp='${p.id}';C.docs.add()">+ وثيقة</button></h3>${docs.length?table(docCols(),docs,{tab:'docs'}):'<span class="mut">ما فيه وثائق</span>'}</section>
   ${occSection(p)}${attBoxHTML('people',p.id)}`;
 }
 A.pEntry=type=>{const p=person(ST.person);if(!p)return;const leg={kind:'party',id:p.id,amt:'',cur:p.cur||'AED'};
   openEntry(null,{type,frm:['t_recv','party_cr','t_pp'].includes(type)?leg:null,to:['t_pay','party_dr'].includes(type)?leg:null})};
 A.pText=id=>{const p=person(id),b=partyBals(p),rows=partyStmt(p).slice(-15);
-  const txt=`كشف حساب: ${p.name}\nبتاريخ ${today()}\n\n`+rows.map(r=>r.via?`${r.date} | ${r.vn}`:`${r.date} | ${r.t.desc||tyL(r.t.type)}${r.t.to&&r.t.to.via&&r.t.to.id===id?' (سلّمتها لـ '+pName(r.t.to.via)+')':''}${r.t.frm&&r.t.frm.via&&r.t.frm.id===id?' (استلمتها من '+pName(r.t.frm.via)+')':''} | ${r.v>0?'عليك':'لك'} ${fmt(Math.abs(r.v))} ${r.cur}`).join('\n')+`\n\nالرصيد: `+(Object.keys(b).map(c=>`${fmt(Math.abs(b[c]))} ${c} ${b[c]>0?'عليك':'لك'}`).join(' · ')||'صفر');
+  const txt=`كشف حساب: ${p.name}\nبتاريخ ${today()}\n\n`+rows.map(r=>r.via?`${r.date} | ${r.vn}`:`${r.date} | ${r.t.desc||tyL(r.t.type)}${r.t.to&&r.t.to.via&&r.t.to.id===id?' (سلّمتها لـ '+pName(r.t.to.via)+')':''}${r.t.frm&&r.t.frm.via&&r.t.frm.id===id?' (استلمتها من '+pName(r.t.frm.via)+')':''} | ${r.v>0?'عليك':'لك'} ${fmt(Math.abs(r.v))} ${r.cur}`).join('\n')+(()=>{const k=totKp(rows);return k.length?'\n\n'+k.map(x=>x[0]+': '+x[1]).join('\n'):''})()+`\n\nالرصيد: `+(Object.keys(b).map(c=>`${fmt(Math.abs(b[c]))} ${c} ${b[c]>0?'عليك':'لك'}`).join(' · ')||'صفر');
   UI.res=null;dlg(`<div class="dhd"><h3>💬 كشف حساب كنص</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div><div class="mut" style="font-size:12.5px">انسخه وابعته بنفسك (واتساب أو غيره). ما بينبعت شي تلقائياً.</div><textarea id="ptx" rows="12" style="width:100%;margin-top:8px">${esc(txt)}</textarea><div class="dft"><button class="btn" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText($('#ptx').value).then(()=>toast('✓ انتسخ'))">📋 نسخ</button><button class="btn sec" type="button" onclick="dlgCancel()">إغلاق</button></div>`)};
 A.merge=async id=>{const p=person(id);const r=await askForm('دمج «'+p.name+'» مع شخص ثاني',[{k:'target',l:'انقل كل حركاته ووثائقه إلى',t:'select',o:S.people.filter(x=>x.id!==id).sort(byName).map(x=>({v:x.id,l:x.name+(x.country?' – '+ctry(x.country):'')})),req:1}],{ok:'دمج',note:'بعد الدمج بينحذف «'+esc(p.name)+'».'});if(!r)return;
   S.tx.forEach(t=>{[t.to,t.frm].forEach(l=>{if(l&&l.kind==='party'){if(l.id===id)l.id=r.target;if(l.via===id)l.via=r.target;if(l.via&&l.via===l.id)delete l.via}})});S.docs.forEach(d=>{if(d.person===id)d.person=r.target});
@@ -1533,8 +1541,8 @@ A.rvDone=id=>{const r=S.reviews.find(x=>x.id===id);if(!r)return;if(!cfgS().rvTot
 
 /* --- 🖨 التقارير --- */
 A.repPerson=(id,f,t)=>{const p=person(id),all=partyStmt(p),rows=all.filter(r=>inR(r.date,f,t)),b=partyBals(p);
-  repWin('كشف حساب – '+p.name,[ctry(p.country),perStr(f,t)].filter(Boolean).join(' | '),kp(Object.keys(b).map(c=>['الرصيد بـ '+c,fmt(Math.abs(b[c]))+(b[c]>0?' عليه':' إله')]).concat([['عدد الحركات',rows.length]]))+
-   rt([{l:'التاريخ',k:'date'},{l:'التفاصيل',f:r=>esc(rDesc(r))},{l:'الطرف الآخر',f:r=>esc(r.other)},{l:'عليه',n:1,f:r=>r.v>0?fmt(r.v)+' '+r.cur:''},{l:'إله',n:1,f:r=>r.v<0?fmt(-r.v)+' '+r.cur:''},{l:'الرصيد',n:1,f:r=>fmt(Math.abs(r.bal))+' '+r.cur+(r.bal>0.005?' عليه':r.bal<-0.005?' إله':'')}],rows)+'<div class="sig"><div>توقيع الطرف الثاني: ............</div><div>التوقيع: ............</div></div>')};
+  repWin('كشف حساب – '+p.name,[ctry(p.country),perStr(f,t)].filter(Boolean).join(' | '),kp(Object.keys(b).map(c=>['الرصيد بـ '+c,fmt(Math.abs(b[c]))+(b[c]>0?' عليه':' إله')]).concat(totKp(rows),[['عدد الحركات',rows.length]]))+
+   rt(pCols(rows,1),rows)+'<div class="sig"><div>توقيع الطرف الثاني: ............</div><div>التوقيع: ............</div></div>')};
 A.repAcct=(id,f,t)=>{const a=acct(id),st=accStmt(a),rows=st.rows.filter(r=>inR(r.date,f,t));
   repWin('كشف حساب بنكي – '+accFull(a),ctry(a.country)+' | '+perStr(f,t),kp([['الرصيد الافتتاحي',fmt(a.open)],['الرصيد الحالي',fmt(st.end)+' '+a.cur]])+
    rt([{l:'التاريخ',k:'date'},{l:'التفاصيل',f:r=>esc(rDesc(r))},{l:'الطرف الآخر',f:r=>esc(r.other)},{l:'وارد',n:1,f:r=>r.v>0?fmt(r.v):''},{l:'صادر',n:1,f:r=>r.v<0?fmt(-r.v):''},{l:'الرصيد',n:1,f:r=>fmt(r.bal)}],rows))};
@@ -2262,7 +2270,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L24';
+const APP_VER='L25';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
