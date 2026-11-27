@@ -957,7 +957,7 @@ function navBadge(p){try{
 function buildNav(){
   const a=k=>{const pg=PAGES.find(x=>x[0]===k);if(!pg)return '';const m=pg[1].match(/^(\S+)\s(.+)$/);const b=navBadge(k);
     return `<a data-a="go" data-v="${k}" id="n_${k}" class="${page===k?'on':''}"><span class="navi">${m[1]}</span><span>${m[2]}</span>${b?`<em>${b}</em>`:''}</a>`};
-  $('#nav').innerHTML=`<div class="brand"><i>ج</i><div><b>Jourish Home</b><small>مشروع الحبايل</small></div></div>`+
+  $('#nav').innerHTML=`<div class="brand"><i>ج</i><div><b>Jourish Home</b><small>مشروع الحبايل</small></div></div><a href="p.html" id="n_life" style="background:color-mix(in srgb,var(--pri) 25%,transparent);margin-bottom:6px"><span class="navi">↩</span><span>حياتي (الشخصي)</span></a>`+
     NAVG.map(([g,ks])=>(g==='sep'?'<div class="sep"></div>':g?`<div class="grp">${g}</div>`:'')+ks.map(a).join('')).join('');
 }
 const PSUB=()=>{
@@ -2103,7 +2103,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v25';
+const APP_VER='v26';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);

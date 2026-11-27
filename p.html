@@ -1187,7 +1187,7 @@ async function entSave(){
 
 /* ========= الصفحات ========= */
 const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['assets','🏧 الودائع والأسهم'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
-const NAVG=[[null,['dash','entry','people']],['الفلوس',['accounts','journal','recur','transfers','rates']],['العائلة والعلاقات',['family','occ','docs','emerg']],['الأملاك',['props','assets','projects']],['التحليل',['pl','bs','zakat','reports']],['sep',['archive','settings']]];
+const NAVG=[[null,['dash','entry','people']],['الفلوس',['accounts','journal','recur','transfers','rates']],['العائلة والعلاقات',['family','occ','docs','emerg']],['الأملاك',['hb','props','assets','projects']],['التحليل',['pl','bs','zakat','reports']],['sep',['archive','settings']]];
 function navBadge(p){try{
   if(p==='accounts'){const t=sum(S.accounts.filter(a=>inC(a.country)),a=>toAED(accBal(a),a.cur));return fmt(t,0)+' د'}
   if(p==='people')return S.people.length;
@@ -1195,7 +1195,7 @@ function navBadge(p){try{
   if(p==='archive'){return S.reviews.length?'✓ '+S.reviews.length:''}
 }catch(e){}return ''}
 function buildNav(){
-  const a=k=>{const pg=PAGES.find(x=>x[0]===k);if(!pg)return '';const m=pg[1].match(/^(\S+)\s(.+)$/);const b=navBadge(k);
+  const a=k=>{if(k==='hb')return `<a href="./#dash" id="n_hb" title="بيفتح بالرقم السري تبع الحبايل"><span class="navi">🏗</span><span>الحبايل (البناية)</span><em>🔒</em></a>`;const pg=PAGES.find(x=>x[0]===k);if(!pg)return '';const m=pg[1].match(/^(\S+)\s(.+)$/);const b=navBadge(k);
     return `<a data-a="go" data-v="${k}" id="n_${k}" class="${page===k?'on':''}"><span class="navi">${m[1]}</span><span>${m[2]}</span>${b?`<em>${b}</em>`:''}</a>`};
   let cl={};try{cl=JSON.parse(localStorage.getItem('jl_navc')||'{}')}catch(e){}
   $('#nav').innerHTML=`<div class="brand"><i>ج</i><div><b>Jourish Life</b><small>حياتي وحساباتي</small></div></div>`+
@@ -2190,7 +2190,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L19';
+const APP_VER='L20';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
