@@ -172,15 +172,32 @@ tbody tr[data-row]{cursor:pointer}
 .mod.repov>div{max-width:900px;background:var(--sunk);padding:0 16px 20px;max-height:none;overflow:visible}
 .reptool{display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:sticky;top:0;background:var(--sunk);padding:12px 0;z-index:2}
 .reptool b{flex:1;font-family:var(--fh)}
-.paper{background:#fff;color:#1a1a1a;border-radius:6px;box-shadow:0 2px 14px rgba(0,0,0,.12);padding:32px 36px;font-family:Tahoma,Arial,sans-serif;font-size:12.5px;color-scheme:light}
-.paper .hd{border-bottom:2px solid #7a1f33;padding-bottom:8px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
-.paper h1{margin:0;font-size:20px;color:#7a1f33}.paper h2{font-size:15px;margin:18px 0 6px;color:#1a1a1a}
-.paper table{width:100%;border-collapse:collapse;margin:6px 0}.paper th,.paper td{border:1px solid #999;padding:4px 6px;text-align:right;vertical-align:top;background:#fff;color:#1a1a1a;position:static}
-.paper th{background:#f3e6e9;color:#333;font-weight:600}.paper td.n,.paper th.n{text-align:left;direction:ltr;white-space:nowrap}
-.paper tr:hover td{background:#fff}.paper tfoot td{font-weight:700;background:#f2f2f2}
-.paper .k{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.paper .k div{border:1px solid #999;padding:6px 10px;min-width:120px}.paper .k small{display:block;color:#555}
-.paper .sig{display:flex;justify-content:space-between;margin-top:60px}
-.paper .bar{height:7px;background:#ddd}.paper .bar i{display:block;height:100%;background:#7a1f33}.paper .bar i.over{background:#c0392b}
+.paper{background:#fff;color:#1d1c22;border-radius:14px;box-shadow:0 2px 6px rgba(0,0,0,.06),0 18px 40px rgba(35,34,42,.14);padding:0 0 26px;font-family:var(--f);font-size:12.5px;line-height:1.6;color-scheme:light;overflow:hidden;font-variant-numeric:tabular-nums}
+.paper>*:not(.hd){margin-left:34px;margin-right:34px}
+.paper .hd{position:relative;background:linear-gradient(135deg,#23222a 0%,#3a2630 55%,#7a1f33 100%);color:#fff;padding:26px 34px 22px;margin:0 0 18px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.paper .hd::after{content:"";position:absolute;inset:auto 0 0 0;height:4px;background:linear-gradient(90deg,#c98c8c,#7a1f33)}
+.paper .hd h1{margin:0 0 6px;font-family:var(--fh);font-size:13px;font-weight:500;letter-spacing:.3px;color:#e9c9cf;display:flex;align-items:center;gap:8px}
+.paper .hd h1::before{content:"ج";display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:#7a1f33;color:#fff;font-size:15px;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+.paper .hd>div:first-child>div:first-of-type b{font-family:var(--fh);font-size:22px;font-weight:600;color:#fff;display:block;line-height:1.35}
+.paper .hd>div:first-child>div{color:#d8d2d6;font-size:12px}
+.paper .hd>div:last-child{text-align:left;font-size:11.5px;color:#d8d2d6;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:6px 10px}
+.paper h2{font-family:var(--fh);font-size:14.5px;font-weight:600;margin:22px 0 8px;color:#7a1f33;display:flex;align-items:center;gap:8px}
+.paper h2::before{content:"";width:5px;height:18px;border-radius:3px;background:#7a1f33}
+.paper table{width:calc(100% - 68px);border-collapse:separate;border-spacing:0;margin-top:6px;margin-bottom:6px;border:1px solid #e7e2e4;border-radius:10px;overflow:hidden}
+.paper th,.paper td{padding:7px 10px;text-align:right;vertical-align:top;background:#fff;color:#1d1c22;position:static;border-bottom:1px solid #f0ecee}
+.paper th{background:#f7eef0;color:#5b1626;font-weight:600;font-size:11.5px;border-bottom:1px solid #e9d6db}
+.paper tbody tr:nth-child(even) td{background:#fbf9fa}.paper tbody tr:last-child td{border-bottom:0}
+.paper td.n,.paper th.n{text-align:left;direction:ltr;white-space:nowrap}
+.paper tr:hover td{background:inherit}.paper tfoot td{font-weight:700;background:#f4eff1;border-top:2px solid #7a1f33;border-bottom:0}
+.paper .k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px;margin-bottom:14px}
+.paper .k div{border:1px solid #ece6e8;border-radius:12px;padding:10px 12px;background:#fff;position:relative;overflow:hidden}
+.paper .k div::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:#7a1f33}
+.paper .k div:first-child{background:#7a1f33;border-color:#7a1f33}.paper .k div:first-child small,.paper .k div:first-child b{color:#fff}.paper .k div:first-child::before{background:#c98c8c}
+.paper .k small{display:block;color:#7b7479;font-size:11px}.paper .k b{font-family:var(--fh);font-size:17px;font-weight:600;direction:ltr;display:block;text-align:right}
+.paper .sig{display:flex;justify-content:space-between;gap:30px;margin-top:56px}.paper .sig div{flex:1;border-top:1px solid #9a8f94;padding-top:6px;text-align:center;color:#6e6a70}
+.paper .bar{height:7px;background:#eee7ea;border-radius:4px;overflow:hidden}.paper .bar i{display:block;height:100%;background:#7a1f33}.paper .bar i.over{background:#c0392b}
+.paper .pos{color:#1f7a4d}.paper .neg{color:#b42318}
+.paper::after{content:"سرّي · تم إنشاؤه من التطبيق المشفّر";display:block;margin:26px 34px 0;padding-top:10px;border-top:1px solid #eee;color:#9a9399;font-size:10.5px;text-align:center}
 .paper svg text{fill:#333}
 @media print{
  @page{size:A4;margin:12mm}
@@ -188,7 +205,7 @@ tbody tr[data-row]{cursor:pointer}
  body.printing #modal .mod{position:static;background:none;padding:0;display:block}
  body.printing #modal .mod>div{background:none;box-shadow:none;padding:0;max-width:none}
  body.printing .reptool{display:none}
- body.printing .paper{box-shadow:none;padding:0;border-radius:0}
+ body.printing .paper{box-shadow:none;border-radius:0}body.printing .paper .hd{-webkit-print-color-adjust:exact;print-color-adjust:exact}body.printing .paper *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
  body.printing .paper tr{page-break-inside:avoid}body.printing .paper thead{display:table-header-group}
 }
 details.more{border:1px dashed var(--line);border-radius:10px;padding:4px 12px 10px;margin-top:12px}
@@ -908,7 +925,7 @@ function hbars(items,color='var(--pri)'){
 }
 function donut(items){
   const tot=sum(items,i=>i.v)||1;let a=-Math.PI/2;const R=70,r=42;
-  const arcs=items.map((it,i)=>{const ang=it.v/tot*2*Math.PI,x1=Math.cos(a)*R,y1=Math.sin(a)*R;a+=ang;const x2=Math.cos(a)*R,y2=Math.sin(a)*R,x3=Math.cos(a)*r,y3=Math.sin(a)*r,x4=Math.cos(a-ang)*r,y4=Math.sin(a-ang)*r,lg=ang>Math.PI?1:0;
+  const arcs=items.filter(x=>x.v>0).length===1?`<circle r="56" fill="none" stroke="${PAL[items.findIndex(x=>x.v>0)%PAL.length]}" stroke-width="28"/>`:items.map((it,i)=>{const ang=it.v/tot*2*Math.PI,x1=Math.cos(a)*R,y1=Math.sin(a)*R;a+=ang;const x2=Math.cos(a)*R,y2=Math.sin(a)*R,x3=Math.cos(a)*r,y3=Math.sin(a)*r,x4=Math.cos(a-ang)*r,y4=Math.sin(a-ang)*r,lg=ang>Math.PI?1:0;
     return `<path d="M${x1},${y1} A${R},${R} 0 ${lg} 1 ${x2},${y2} L${x3},${y3} A${r},${r} 0 ${lg} 0 ${x4},${y4}Z" fill="${PAL[i%PAL.length]}"/>`}).join('');
   return `<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><svg viewBox="-80 -80 160 160" width="170">${arcs}</svg><div>${items.map((it,i)=>`<div style="font-size:12.5px;margin:3px 0"><i style="display:inline-block;width:10px;height:10px;background:${PAL[i%PAL.length]};border-radius:2px;margin-left:6px"></i>${esc(it.l)} – ${fmt(it.v/tot*100,1)}%</div>`).join('')}</div></div>`;
 }
@@ -2066,7 +2083,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v18';
+const APP_VER='v20';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
