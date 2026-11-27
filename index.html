@@ -307,6 +307,13 @@ tr.picked td{background:color-mix(in srgb,var(--pri) 10%,var(--card))!important}
 #bulk{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translate(-50%,160%);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:14px;padding:10px 14px;z-index:55;transition:transform .2s;max-width:calc(100vw - 24px)}
 #bulk.on{transform:translate(-50%,0)}#bulk b{font-family:var(--fh)}
 @media(max-width:820px){.tw td.sc{justify-content:flex-start;gap:8px}.tw td.sc::before{content:'تحديد'}#bulk{bottom:calc(86px + env(safe-area-inset-bottom,0px))}}
+ /* صفحات القوائم: كل اللي فوق النتائج ثابت، والنتائج بس بتتحرك */
+body.fit #app{height:100vh;min-height:0}
+body.fit main{height:100vh;overflow:hidden}
+body.fit #page{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding-bottom:10px}
+body.fit #page>*{flex:none}
+body.fit #page>.tw.fitw{flex:1 1 auto;min-height:120px;overflow:auto}
+body.fit #page>.tw.fitw th{top:0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -973,6 +980,7 @@ function render(){
   const nA=getAlerts().length,bd=$('#belldot');bd.textContent=nA;bd.classList.toggle('hide',!nA);
   $('#page').innerHTML=R[page]();
   if(R[page+'_after'])R[page+'_after']();
+  fitPage();
 }
 const R={};
 const card=(l,v,c='')=>`<div class="c ${c}"><small>${l}</small><b>${v}</b></div>`;
@@ -2051,6 +2059,13 @@ A.bulkDel=async()=>{const items=[...(UI.sel||[])].map(k=>{const i=k.indexOf('|')
   if(!(await ask(`حذف ${items.length} سجل؟ بتقدر تتراجع مباشرة بعد الحذف من زر "تراجع".`,{title:'🗑 حذف جماعي',ok:'حذف',danger:true})))return;
   const snap=JSON.stringify(S),r=bulkRemove(items);UI.sel.clear();selBar();save();render();
   toast(`انحذف ${r.ok}${r.skip?` · ما انحذف ${r.skip} لأنه مربوط بحركات`:''}`,()=>{S=JSON.parse(snap);save();render()})};
+/* صفحات القوائم: الرأس كامل (الشريط، والملخص، والفلاتر) ثابت، والنتائج بتتمرر لحالها */
+function fitPage(){const pg=$('#page');document.body.classList.remove('fit');if(!pg)return;pg.querySelectorAll('.fitw').forEach(e=>e.classList.remove('fitw'));
+  const tws=[...pg.children].filter(e=>e.classList.contains('tw'));if(tws.length!==1||innerWidth<821||$('#app').classList.contains('hide'))return;
+  const tw=tws[0];tw.classList.add('fitw');document.body.classList.add('fit');
+  /* إذا اللي فوق النتائج طويل كثير، نرجع للتمرير العادي */
+  if(tw.getBoundingClientRect().top>innerHeight*0.62){document.body.classList.remove('fit');tw.classList.remove('fitw')}}
+addEventListener('resize',()=>{clearTimeout(UI.fitT);UI.fitT=setTimeout(fitPage,120)});
 /* رؤوس الجداول تثبت تحت الشريط العلوي مهما تغيّر ارتفاعه */
 try{new ResizeObserver(()=>{const t=$('.top');if(t)document.documentElement.style.setProperty('--topH',t.offsetHeight+'px')}).observe($('.top'))}catch(e){}
 A.sKey=ev=>{const n=(UI.sItems||[]).length;if(!n)return;
@@ -2083,7 +2098,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v20';
+const APP_VER='v21';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
