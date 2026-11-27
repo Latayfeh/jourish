@@ -759,7 +759,7 @@ function table(cols,rows,{tab,foot,actions=true,extra}={}){
   return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="mut">لا يوجد بيانات</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
 }
 /* ========= 📎 المرفقات: كل ملف يتشفّر بمفتاح الحسابات وينحفظ في Dropbox (مجلد att) ========= */
-const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg'];
+const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss'];
 const attsOf=(t,id)=>(S.atts||[]).filter(a=>a.t===t&&a.rid===id);
 const attIcon=a=>/^image\//.test(a.type)?'🖼':/pdf/.test(a.type)?'📄':'📎';
 const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
@@ -1278,8 +1278,8 @@ async function entSave(){
 }
 
 /* ========= الصفحات ========= */
-const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['assets','🏧 الودائع والأسهم'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
-const NAVG=[[null,['dash','entry','people','amana']],['الفلوس',['accounts','journal','recur','transfers','rates']],['العائلة والعلاقات',['family','occ','docs','emerg']],['الأملاك',['hb','props','assets','projects']],['التحليل',['pl','bs','zakat','reports']],['sep',['archive','settings']]];
+const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['assets','🏧 الودائع والأسهم'],['ss','🏛 الضمان والتقاعد'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
+const NAVG=[[null,['dash','entry','people','amana']],['الفلوس',['accounts','journal','recur','transfers','rates']],['العائلة والعلاقات',['family','occ','docs','emerg']],['الأملاك',['hb','props','assets','ss','projects']],['التحليل',['pl','bs','zakat','reports']],['sep',['archive','settings']]];
 function navBadge(p){try{
   if(p==='accounts'){const t=sum(S.accounts.filter(a=>inC(a.country)),a=>toAED(accBal(a),a.cur));return fmt(t,0)+' د'}
   if(p==='people')return S.people.length;
@@ -2322,6 +2322,56 @@ A.repAmana=(id,f,t)=>{const p=person(id),s=amSum(p),rows=s.rows.filter(r=>!r.via
    (Object.keys(s.dst).length?'<h3>📤 حسب المستلم</h3>'+rt([{l:'لمين',k:'k'},{l:'المبلغ',n:1,f:x=>fmt(x.v)}],Object.keys(s.dst).map(k=>({k,v:s.dst[k]}))):'')+
    '<div class="sig"><div>توقيع: ............</div><div>التاريخ: ............</div></div>')};
 
+/* ========= 🏛 الضمان والتقاعد =========
+   ملف لكل اشتراك (ضمان اجتماعي، صندوق تقاعد، تأمين…): بيانات الاشتراك، الأجر الخاضع لكل سنة،
+   الدفعات (جهة نوعها «بند» فما بتدخل بالسيولة ولا بـ «إلك عند الناس»)، المرفقات، وتقرير. */
+const SS_TAG='ضمان / تقاعد';
+const SSL=()=>(S.ss=S.ss||[]);
+const ssGet=id=>SSL().find(r=>r.id===id);
+function ssParty(r){let p=r.pid&&person(r.pid);if(!p){p={id:uid(),name:'🏛 '+r.name,tag:SS_TAG,kind:'item',country:r.country||'',cur:r.cur||'JOD',created:today(),note:'دفعات '+r.name};S.people.push(p);r.pid=p.id}return p}
+const ssPays=r=>r.pid?S.tx.filter(t=>t.to&&t.to.kind==='party'&&t.to.id===r.pid).sort((a,b)=>a.date.localeCompare(b.date)):[];
+const ssYears=r=>Object.keys(r.wages||{}).map(Number).sort((a,b)=>a-b);
+const ssWageOf=(r,y)=>{const ys=ssYears(r).filter(x=>x<=y);return ys.length?+r.wages[ys[ys.length-1]]:+r.wage0||0};
+const monthsBetween=(a,b)=>{if(!a||!b)return 0;const x=new Date(a+'T00:00:00'),y=new Date(b+'T00:00:00');return Math.max(0,(y.getFullYear()-x.getFullYear())*12+y.getMonth()-x.getMonth())};
+function ssStats(r){const P=ssPays(r),paid=sum(P,t=>+t.to.amt||0),y=+today().slice(0,4),w=ssWageOf(r,y),rate=+r.rate||0,mo=w*rate/100;
+  const months=(+r.months||0)+(r.monthsAt?monthsBetween(r.monthsAt,today()):0);
+  const byY={};P.forEach(t=>{const k=+t.date.slice(0,4);byY[k]=(byY[k]||0)+(+t.to.amt||0)});
+  const thisY=byY[y]||0,dueY=mo*(+today().slice(5,7));
+  return{P,paid,w,mo,months,byY,thisY,dueY,last:P.length?P[P.length-1]:null,yrs:r.start?(monthsBetween(r.start,today())/12):0}}
+R.ss=()=>{const L=SSL();
+  const card=r=>{const s=ssStats(r),cur=r.cur||'JOD',ys=ssYears(r);
+    const rows=ys.map((y,i)=>{const w=+r.wages[y],pw=i?+r.wages[ys[i-1]]:0,exp=w*(+r.rate||0)/100*12;return{y,w,g:pw?(w/pw-1)*100:null,exp,paid:s.byY[y]||0}}).reverse();
+    return `<section class="panel"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:220px"><h3 style="margin:0 0 4px">🏛 ${esc(r.name)}</h3><div class="mut" style="font-size:13px">${esc([r.kind,ctry(r.country),r.start?'من '+r.start:'',r.no?'رقم: '+r.no:''].filter(Boolean).join(' · '))}</div></div>
+      <div class="tool" style="margin:0"><button class="btn sm" onclick="A.ssPay('${r.id}')">💸 دفعة جديدة</button><button class="btn sec sm" onclick="A.ssWage('${r.id}')">📈 أجر سنة</button><button class="btn sec sm" onclick="A.ssEdit('${r.id}')">✏️ البيانات</button><button class="btn sec sm" onclick="A.repSS('${r.id}')">🖨 تقرير</button></div></div>
+     <div class="kpis" style="margin-top:12px">
+      <div class="kpi"><small>مجموع المدفوع</small><b>${fmt(s.paid)} ${cur}</b><span>${s.P.length} دفعة</span></div>
+      <div class="kpi"><small>الاشتراكات (أشهر)</small><b>${fmt(s.months,0)}</b><span>${r.monthsAt?'حسب كشف '+esc(r.monthsAt)+' + اللي بعده':'من الكشف'}</span></div>
+      <div class="kpi"><small>الأجر الخاضع ${today().slice(0,4)}</small><b>${fmt(s.w)} ${cur}</b><span>الاشتراك الشهري ≈ ${fmt(s.mo)} (${+r.rate||0}%)</span></div>
+      <div class="kpi"><small>مدفوع هالسنة</small><b>${fmt(s.thisY)} ${cur}</b><span>${s.dueY?(s.thisY+0.5>=s.dueY?'<span class="pos">ماشي ✓</span>':'<span class="neg">ناقص ≈ '+fmt(s.dueY-s.thisY)+'</span>')+' لغاية هالشهر':''}</span></div>
+     </div>
+     <div class="sumlist" style="margin-top:10px"><div><span>📅 مدة الاشتراك</span><b>${s.yrs?fmt(s.yrs,1)+' سنة':'—'}</b></div><div><span>🧾 آخر دفعة</span><b>${s.last?esc(s.last.date)+' · '+fmt(s.last.to.amt):'—'}</b></div><div><span>🎯 التقاعد المتوقع</span><b>${esc(r.retire||'—')}</b></div><div><span>💰 الراتب التقاعدي المتوقع</span><b>${r.pension?fmt(r.pension)+' '+cur:'—'}</b></div></div>
+     ${r.note?`<div class="note">${esc(r.note)}</div>`:''}
+     ${rows.length?`<details class="more" style="margin-top:10px" open><summary>📈 الأجر الخاضع والمدفوع لكل سنة</summary>${table([{l:'السنة',f:x=>x.y},{l:'الأجر الخاضع',n:1,f:x=>fmt(x.w)},{l:'الزيادة',n:1,f:x=>x.g==null?'':fmt(x.g,1)+'%'},{l:'المطلوب بالسنة ≈',n:1,f:x=>fmt(x.exp)},{l:'المدفوع فعلاً',n:1,f:x=>x.paid?fmt(x.paid):'<span class="mut">—</span>'}],rows)}</details>`:''}
+     <details class="more" style="margin-top:10px"><summary>🧾 الدفعات (${s.P.length})</summary>${table(txCols(),s.P.slice().reverse(),{tab:'tx'})}</details>
+     ${attBoxHTML('ss',r.id)}</section>`};
+  return sumBox({l:'الضمان والتقاعد',v:L.length,s:'اشتراكاتك بالضمان وصناديق التقاعد والتأمين'},L.map(r=>({l:r.name,v:fmt(ssStats(r).paid,0)+' '+(r.cur||'JOD')})))+
+   `<div class="note">💡 الدفعات القديمة بتنسجّل «قيد» بدون ما تنخصم من البنوك (أرصدتك اليوم مضبوطة). الجديدة بتسجّلها «💸 دفعة جديدة» من البنك. المبالغ هون <b>مدّخرات مش سيولة</b>، فما بتدخل بالسيولة ولا بـ «إلك عند الناس».</div>
+   <div class="tool"><button class="btn" onclick="A.ssNew()">＋ اشتراك جديد</button></div>`+(L.map(card).join('')||'<section class="panel mut">ما فيه اشتراكات بعد.</section>')};
+const SS_FIELDS=[{k:'name',l:'الاسم',t:'text',req:1},{k:'country',l:'الدولة',t:'select',addL:'countries',o:countryOpts},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:curOpts},{k:'kind',l:'نوع الاشتراك',t:'select',o:()=>['اختياري','إلزامي (عن طريق شغل)','صندوق تقاعد','تأمين']},
+  {k:'no',l:'رقم الاشتراك / التأمين',t:'text'},{k:'start',l:'تاريخ بداية الاشتراك',t:'date'},{k:'rate',l:'نسبة الاشتراك من الأجر %',t:'number',d:17.5},{k:'wage0',l:'الأجر بالبداية',t:'number'},
+  {k:'months',l:'عدد الاشتراكات (أشهر) حسب آخر كشف',t:'number'},{k:'monthsAt',l:'تاريخ هالكشف',t:'date'},{k:'retire',l:'تاريخ التقاعد المتوقع',t:'date',more:1},{k:'pension',l:'الراتب التقاعدي المتوقع',t:'number',more:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}];
+A.ssNew=()=>openForm('🏛 اشتراك جديد',SS_FIELDS,{name:'الضمان الاجتماعي – الأردن',country:'Jordan',cur:'JOD',kind:'اختياري',rate:17.5},o=>{const r={id:uid(),wages:{},...o};['rate','wage0','months','pension'].forEach(k=>r[k]=num(r[k]));SSL().push(r);ssParty(r)});
+A.ssEdit=id=>{const r=ssGet(id);openForm('✏️ '+r.name,SS_FIELDS,r,o=>{Object.assign(r,o);['rate','wage0','months','pension'].forEach(k=>r[k]=num(r[k]));const p=ssParty(r);p.name='🏛 '+r.name;p.cur=r.cur;p.country=r.country})};
+A.ssWage=async id=>{const r=ssGet(id),y=+today().slice(0,4);const v=await askForm('📈 الأجر الخاضع لسنة',[{k:'y',l:'السنة',t:'number',v:y,req:1},{k:'w',l:'الأجر الشهري الخاضع',t:'number',v:(r.wages||{})[y]||'',req:1}],{ok:'حفظ',note:'من كشف الضمان (جدول «الرواتب المالية»). لحذف سنة اكتب الأجر 0.'});if(!v)return;
+  r.wages=r.wages||{};if(num(v.w)>0)r.wages[+v.y]=num(v.w);else delete r.wages[+v.y];save();render();toast('✓ انحفظ أجر '+v.y)};
+A.ssPay=id=>{const r=ssGet(id),p=ssParty(r);openEntry(null,{type:'t_pay',to:{kind:'party',id:p.id,amt:'',cur:r.cur||'JOD'},desc:'دفعة '+r.name})};
+A.repSS=id=>{const r=ssGet(id),s=ssStats(r),cur=r.cur||'JOD',ys=ssYears(r);
+  repWin('كشف اشتراك – '+r.name,[r.kind,ctry(r.country),r.start?'من '+r.start:''].filter(Boolean).join(' | '),
+   kp([['مجموع المدفوع',fmt(s.paid)+' '+cur],['عدد الدفعات',s.P.length],['الاشتراكات (أشهر)',fmt(s.months,0)],['الأجر الخاضع الحالي',fmt(s.w)],['الاشتراك الشهري ≈',fmt(s.mo)]])+
+   (ys.length?'<h3>📈 الأجر الخاضع لكل سنة</h3>'+rt([{l:'السنة',k:'y'},{l:'الأجر',n:1,f:x=>fmt(x.w)},{l:'المطلوب ≈',n:1,f:x=>fmt(x.w*(+r.rate||0)/100*12)},{l:'المدفوع',n:1,f:x=>fmt(s.byY[x.y]||0)}],ys.map(y=>({y,w:+r.wages[y]}))):'')+
+   '<h3>🧾 الدفعات</h3>'+rt([{l:'التاريخ',k:'date'},{l:'البيان',f:t=>esc(t.desc||'')},{l:'من',f:t=>esc(t.frm?legName(t.frm):'قيد تاريخي')},{l:'ملاحظة',f:t=>esc(t.note||'')},{l:'المبلغ',n:1,f:t=>fmt(t.to.amt)}],s.P))};
+A.attRefreshSS=A.attRefresh;A.attRefresh=(t,rid)=>{A.attRefreshSS(t,rid);if(t==='ss')render()};
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -2368,7 +2418,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L31';
+const APP_VER='L32';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
