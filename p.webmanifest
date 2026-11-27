@@ -1,0 +1,18 @@
+{
+  "id": "p.html",
+  "name": "Jourish Life",
+  "short_name": "Jourish Life",
+  "description": "حياتي وحساباتي – بيانات مشفّرة",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "p.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#23222a",
+  "theme_color": "#7a1f33",
+  "icons": [
+    { "src": "life-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "life-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "life-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

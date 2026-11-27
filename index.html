@@ -412,6 +412,8 @@ async function dbxConnect(){
 }
 async function dbxFinish(){
   const q=new URLSearchParams(location.search);if(!q.get('code')&&!q.get('error'))return false;
+  /* ربط Dropbox من التطبيق الشخصي (Jourish Life): نفس عنوان الرجوع، فنحوّله لصفحته */
+  if((q.get('state')||'').startsWith('P')){location.replace('p.html'+location.search+location.hash);return new Promise(()=>{})}
   history.replaceState(null,'',location.pathname+location.hash);
   if(q.get('error')){toast('ما تم الربط مع Dropbox',null,1);return false}
   let pk={};try{pk=JSON.parse(sessionStorage.getItem('jh_pkce')||'{}');sessionStorage.removeItem('jh_pkce')}catch(e){}
@@ -2033,7 +2035,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v15';
+const APP_VER='v16';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
