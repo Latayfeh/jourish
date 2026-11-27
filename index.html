@@ -723,7 +723,7 @@ function openForm(title,fields,row,onSave){
     else if(f.t==='list')inp=`<input id="${id}" list="dl_${f.k}" value="${esc(v[f.k]??'')}" ${f.dep?`data-dep="${f.dep}"`:''}><datalist id="dl_${f.k}">${(f.o(v)).map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`;
     else if(f.t==='textarea')inp=`<textarea id="${id}" rows="2">${esc(v[f.k]??'')}</textarea>`;
     else inp=`<input id="${id}" type="${f.t||'text'}" ${f.t==='number'?'step="any"':''} value="${esc(v[f.k]??f.d??'')}">`;
-    if(f.t==='select'&&f.addP)inp=`<div style="display:flex;gap:6px">${inp.replace('<select ','<select style="flex:1" ')}<button type="button" class="btn sec sm" title="مش موجود؟ أضفه" onclick="A.addPerson('${id}')">＋ جديد</button></div>`;
+    if(f.t==='select'&&(f.addP||f.addFn))inp=`<div style="display:flex;gap:6px">${inp.replace('<select ','<select style="flex:1" ')}<button type="button" class="btn sec sm" title="مش موجود؟ أضفه" onclick="${f.addFn||'A.addPerson'}('${id}')">＋ جديد</button></div>`;
     return `<div data-wrap="${f.k}" data-more="${f.more?1:''}"><label>${f.l}${f.req?' <b class="neg">*</b>':''}</label>${inp}</div>`;
   }).join('');
   $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true"><div class="dhd"><h3>${title}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>${h}<div class="err" id="ferr"></div>
@@ -2099,7 +2099,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v22';
+const APP_VER='v23';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);

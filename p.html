@@ -668,7 +668,7 @@ function openForm(title,fields,row,onSave){
     else if(f.t==='list')inp=`<input id="${id}" list="dl_${f.k}" value="${esc(v[f.k]??'')}" ${f.dep?`data-dep="${f.dep}"`:''}><datalist id="dl_${f.k}">${(f.o(v)).map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`;
     else if(f.t==='textarea')inp=`<textarea id="${id}" rows="2">${esc(v[f.k]??'')}</textarea>`;
     else inp=`<input id="${id}" type="${f.t||'text'}" ${f.t==='number'?'step="any"':''} value="${esc(v[f.k]??f.d??'')}">`;
-    if(f.t==='select'&&f.addP)inp=`<div style="display:flex;gap:6px">${inp.replace('<select ','<select style="flex:1" ')}<button type="button" class="btn sec sm" title="مش موجود؟ أضفه" onclick="A.addPerson('${id}')">＋ جديد</button></div>`;
+    if(f.t==='select'&&(f.addP||f.addFn))inp=`<div style="display:flex;gap:6px">${inp.replace('<select ','<select style="flex:1" ')}<button type="button" class="btn sec sm" title="مش موجود؟ أضفه" onclick="${f.addFn||'A.addPerson'}('${id}')">＋ جديد</button></div>`;
     return `<div data-wrap="${f.k}" data-more="${f.more?1:''}"><label>${f.l}${f.req?' <b class="neg">*</b>':''}</label>${inp}</div>`;
   }).join('');
   $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true"><div class="dhd"><h3>${title}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>${h}<div class="err" id="ferr"></div>
@@ -1090,7 +1090,8 @@ const ST={sort:{},mem:null,memY:'',unrc:false,prop:null,ply:'',ctry:'',q:'',type
 function acctSel(id,sel){const a0=acct(sel)||accSorted()[0]||{},cs=[...new Set(accSorted().map(a=>a.country))];
   return `<div class="acas" data-for="${id}"><select data-l="c" aria-label="الدولة" onchange="acasC('${id}')">${cs.map(c=>`<option value="${esc(c)}" ${c===a0.country?'selected':''}>🌍 ${esc(ctry(c))}</option>`).join('')}</select>
    <select data-l="b" aria-label="البنك" onchange="acasB('${id}')">${banksOf(a0.country).map(b=>`<option value="${esc(b)}" ${b===a0.bank?'selected':''}>🏦 ${esc(b)}</option>`).join('')}</select>
-   <select id="${id}" aria-label="الحساب" onchange="entLeg('${id}')">${S.accounts.filter(a=>a.country===a0.country&&a.bank===a0.bank).map(a=>`<option value="${a.id}" ${a.id===a0.id?'selected':''}>${esc(a.name)} (${a.cur})</option>`).join('')}</select></div>`}
+   <div style="display:flex;gap:6px"><select id="${id}" aria-label="الحساب" style="flex:1" onchange="entLeg('${id}')">${S.accounts.filter(a=>a.country===a0.country&&a.bank===a0.bank).map(a=>`<option value="${a.id}" ${a.id===a0.id?'selected':''}>${esc(a.name)} (${a.cur})</option>`).join('')}</select><button type="button" class="btn sec sm" title="حساب مش موجود؟ أضفه" onclick="A.addAcctEnt('${id}')">＋</button></div></div>`}
+A.addAcctEnt=async id=>{const a=await A.addAcct();if(!a)return;const w=acasW(id),c=w.querySelector('[data-l=c]');if(![...c.options].some(o=>o.value===a.country)){const o=document.createElement('option');o.value=a.country;o.textContent='🌍 '+ctry(a.country);c.appendChild(o)}acasSet(id,a.id)};
 const acasW=id=>document.querySelector(`.acas[data-for="${id}"]`);
 function acasC(id){const w=acasW(id),c=w.querySelector('[data-l=c]').value;w.querySelector('[data-l=b]').innerHTML=banksOf(c).map(b=>`<option value="${esc(b)}">🏦 ${esc(b)}</option>`).join('');acasB(id)}
 function acasB(id){const w=acasW(id),c=w.querySelector('[data-l=c]').value,b=w.querySelector('[data-l=b]').value;$('#'+id).innerHTML=S.accounts.filter(a=>a.country===c&&a.bank===b).map(a=>`<option value="${a.id}">${esc(a.name)} (${a.cur})</option>`).join('');entLeg(id)}
@@ -1572,14 +1573,14 @@ crud('props',()=>S.props,'عقار',[
  {k:'buyDate',l:'تاريخ الشراء',t:'date',more:1},{k:'buyAmt',l:'سعر الشراء (بنفس العملة)',t:'number',more:1},
  {k:'owner',l:'المالك / باسم مين',t:'text',more:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}]);
 const LEASE_F=[
- {k:'prop',l:'العقار',t:'select',o:()=>S.props.map(p=>({v:p.id,l:p.name+' – '+ctry(p.country)})),req:1},
+ {k:'prop',l:'العقار',t:'select',o:()=>S.props.map(p=>({v:p.id,l:p.name+' – '+ctry(p.country)})),req:1,addFn:'A.addPropSel'},
  {k:'unit',l:'الوحدة (مثلاً: شقة 2، محل 1)',t:'text'},
  {k:'tenant',l:'المستأجر',t:'select',o:()=>[...S.people].filter(p=>p.kind!=='item').sort(byName).map(p=>({v:p.id,l:p.name})),req:1,addP:1},
  {k:'yearly',l:'الإيجار السنوي',t:'number',req:1},{k:'cur',l:'العملة',t:'select',o:curOpts},
  {k:'every',l:'بيندفع كل',t:'select',o:()=>Object.keys(EVERY)},
  {k:'start',l:'بداية العقد (تاريخ أول دفعة)',t:'date',req:1},{k:'end',l:'نهاية العقد',t:'date'},
  {k:'paidUntil',l:'الدفعات القديمة مقبوضة لغاية تاريخ (اختياري)',t:'date'},
- {k:'collect',l:'مين بيقبض الإيجار عادة',t:'select',o:()=>[{v:'',l:'— بختار وقت القبض'},...accSorted().map(a=>({v:'acct:'+a.id,l:'🏦 '+accFull(a)})),...[...S.people].filter(p=>p.kind!=='item').sort(byName).map(p=>({v:'party:'+p.id,l:'👤 '+p.name+' (بيقبض عنك)'}))]},
+ {k:'collect',l:'مين بيقبض الإيجار عادة',t:'select',addFn:'A.addAcctSel',o:()=>[{v:'',l:'— بختار وقت القبض'},...accSorted().map(a=>({v:'acct:'+a.id,l:'🏦 '+accFull(a)})),...[...S.people].filter(p=>p.kind!=='item').sort(byName).map(p=>({v:'party:'+p.id,l:'👤 '+p.name+' (بيقبض عنك)'}))]},
  {k:'deposit',l:'التأمين المدفوع',t:'number',more:1},{k:'status',l:'الحالة',t:'select',o:()=>['ساري','منتهي'],more:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}];
 crud('leases',()=>S.leases,'عقد إيجار',LEASE_F);
 C.props.pre=()=>({country:ST.ctry||'Jordan',kind:'شقة',cur:'JOD',value:0});
@@ -1631,6 +1632,13 @@ function propPage(p){
   (L.map(lcard).join('')||'<div class="note">ما فيه عقود على هالعقار. اضغط "+ عقد إيجار".</div>')+
   `<section class="panel" style="margin-top:12px"><h3>💰 حركات العقار</h3>${table(txCols(),T,{tab:'tx'})}</section>${attBoxHTML('props',p.id)}`;
 }
+/* إضافة سريعة من داخل النموذج: عقار أو حساب بنكي */
+A.addPropSel=async selId=>{const r=await askForm('🏘 عقار جديد',[{k:'name',l:'اسم العقار',req:1},{k:'kind',l:'النوع',t:'select',o:PKINDS,v:'شقة'},{k:'country',l:'البلد',t:'select',o:countryOpts(),v:ST.ctry||'Jordan'},{k:'location',l:'الموقع'},{k:'value',l:'القيمة التقديرية',t:'number'},{k:'cur',l:'العملة',t:'select',o:cfgS().currencies,v:'JOD'}],{ok:'إضافة'});if(!r)return;
+  const p={id:uid(),name:r.name,kind:r.kind,country:r.country,location:r.location,value:num(r.value),cur:r.cur};S.props.push(p);save();
+  const sel=$('#'+selId);if(sel){const o=document.createElement('option');o.value=p.id;o.textContent=p.name+' – '+ctry(p.country);sel.appendChild(o);sel.value=p.id;sel.dispatchEvent(new Event('change',{bubbles:true}))}toast('✓ انضاف '+p.name)};
+A.addAcct=async()=>{const r=await askForm('🏦 حساب بنكي جديد',[{k:'country',l:'الدولة',t:'select',o:countryOpts(),v:ST.ctry||'UAE'},{k:'bank',l:'البنك',req:1},{k:'name',l:'اسم الحساب (جاري، توفير، بطاقة…)',req:1},{k:'cur',l:'العملة',t:'select',o:cfgS().currencies,v:'AED'},{k:'open',l:'الرصيد الحالي',t:'number',v:0}],{ok:'إضافة'});if(!r)return null;
+  const a={id:uid(),country:r.country,bank:norm(r.bank),name:norm(r.name),cur:r.cur,open:num(r.open)};S.accounts.push(a);save();toast('✓ انضاف '+accFull(a));return a};
+A.addAcctSel=async selId=>{const a=await A.addAcct();if(!a)return;const sel=$('#'+selId);if(sel){const o=document.createElement('option');o.value=sel.id==='f_collect'?'acct:'+a.id:a.id;o.textContent='🏦 '+accFull(a);sel.appendChild(o);sel.value=o.value}};
 A.leaseDoc=id=>{const L=attsOf('leases',id);if(!L.length)return A.attAdd('leases',id);if(L.length===1)return A.attView(L[0].id);
   UI.res=null;dlg(`<div class="dhd"><h3>📄 مرفقات العقد</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${L.map(a=>`<button type="button" class="attrow" onclick="dlgClose();A.attView('${a.id}')"><span>${attIcon(a)}</span><span class="an">${esc(a.name)}</span><small>${fmtSize(a.size)} · ${esc(a.date)}</small></button>`).join('')}<div class="dft"><button class="btn sec" type="button" onclick="dlgClose();A.attAdd('leases','${id}')">+ إرفاق ملف</button><button class="btn sec" type="button" onclick="dlgCancel()">إغلاق</button></div>`)};
 A.attRefreshOrig=A.attRefresh;A.attRefresh=(t,rid)=>{A.attRefreshOrig(t,rid);if(t==='leases')render()};
@@ -2131,7 +2139,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L14';
+const APP_VER='L15';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
