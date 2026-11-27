@@ -1020,7 +1020,7 @@ C.people.pre=()=>({tag:ST.ptag||'متعامل',country:ST.ctry||'',cur:'AED'});
 C.rates.pre=()=>({date:today(),cur:'USD'});
 C.docs.pre=()=>({person:ST.dp||(S.people.find(p=>p.tag==='عائلة')||{}).id,country:ST.dc||ST.ctry||'UAE'});
 C.deposits.pre=()=>({cur:'AED',country:ST.ctry||''});
-C.tx={arr:()=>S.tx,title:'حركة',add:()=>openEntry(),edit:id=>{const t=S.tx.find(x=>x.id===id);if(t&&t.occ&&occ(t.occ))return A.occForm(t.occ);openEntry(t)}};
+C.tx={arr:()=>S.tx,title:'حركة',add:()=>openEntry(),edit:id=>{const t=S.tx.find(x=>x.id===id);if(t&&t.occ&&occ(t.occ))return A.occForm(t.occ);if(t&&t.zk){closeM(true);return go('zakat')}openEntry(t)}};
 const ATT_OK_L=['docs','people','tx','accounts','deposits','stocks','props','leases'];
 
 /* الحذف مع الحماية والتراجع */
@@ -1146,8 +1146,8 @@ async function entSave(){
 }
 
 /* ========= الصفحات ========= */
-const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['assets','🏧 الودائع والأسهم'],['occ','🎉 المناسبات والواجب'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
-const NAVG=[[null,['dash','entry','people']],['الفلوس',['accounts','journal','recur','transfers','rates']],['العائلة والعلاقات',['occ','docs']],['الأملاك',['props','assets']],['التحليل',['pl','bs','reports']],['sep',['archive','settings']]];
+const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['assets','🏧 الودائع والأسهم'],['occ','🎉 المناسبات والواجب'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
+const NAVG=[[null,['dash','entry','people']],['الفلوس',['accounts','journal','recur','transfers','rates']],['العائلة والعلاقات',['occ','docs']],['الأملاك',['props','assets']],['التحليل',['pl','bs','zakat','reports']],['sep',['archive','settings']]];
 function navBadge(p){try{
   if(p==='accounts'){const t=sum(S.accounts.filter(a=>inC(a.country)),a=>toAED(accBal(a),a.cur));return fmt(t,0)+' د'}
   if(p==='people')return S.people.length;
@@ -1189,6 +1189,7 @@ function getAlerts(){
     if(leaseActive(l)&&l.end){const n=daysTo(l.end);if(n<=60)A_('',`عقد ${leaseLabel(l)} بينتهي بعد ${n} يوم`,"ST.prop='"+l.prop+"';go('props')")}});
   S.recur.forEach(r=>{const st=rState(r);if(st==='late')A_('bad',`حركة متكررة متأخرة: ${r.title} (${r.next})`,"A.recurRec('"+r.id+"')");else if(st==='today'||st==='soon')A_('',`مستحقة ${st==='today'?'اليوم':'بتاريخ '+r.next}: ${r.title} – ${rAmtTxt(r)}`,"A.recurRec('"+r.id+"')")});
   S.occ.filter(o=>o.date>=today()&&daysTo(o.date)<=14).forEach(o=>{const p=person(o.person),r=p?recip(p.id):null;A_('',`${occIc(o.type)} ${o.title||o.type+(p?' – '+p.name:'')} بعد ${daysTo(o.date)} يوم (${o.date})${r&&r.rv?' · قدّملك قبل '+fmt(r.rv,0)+' د':''}`,"A.occForm('"+o.id+"')")});
+  if(S.zakat&&S.zakat.hawl){const zc=zakatCalc(),dn=daysTo(zc.due);if(zc.zakat>0&&dn<=30&&!S.zakat.paid.some(p=>p.hawl===S.zakat.hawl))A_(dn<0?'bad':'',`🌙 الزكاة ${dn<0?'مستحقة من '+(-dn)+' يوم':'بتستحق بعد '+dn+' يوم'} (${zc.due}) · تقريباً ${fmt(zc.zakat,0)} د`,"go('zakat')")}
   const miss=c.currencies.filter(x=>!hasRate(x));if(miss.length)A_('',`ما فيه سعر صرف للعملات: ${miss.join('، ')}`,"go('rates')");
   if(!c.ratesConfirmed)A_('','أسعار الصرف مبدئية، حدّثها وأكّدها',"go('rates')");
   if(S.reviews.length)A_('',`${S.reviews.length} بند من مراجعة الإكسل لسا ما انراجع`,"ST.arT='review';go('archive')");
@@ -1246,7 +1247,7 @@ R.dash=()=>{
 /* --- ＋ إدخال --- */
 R.entry=()=>{
   const money=Object.keys(TY).map(k=>[TY[k].ic,TY[k].l,TY[k].d,k==='rent'||k==='rent_p'?`S.leases.length?openEntry(null,{type:'${k}'}):info('أضف عقار وعقد إيجار أول')`:`openEntry(null,{type:'${k}'})`,['t_pay','t_recv','t_acct','exp','rent'].includes(k)]);
-  const other=[['🎉','مناسبة','زواج، عزاء، مولود… وشو قدّمت',"A.occForm()"],['👤','جهة تعامل','عائلة، صديق، متعامل، بنك…',"C.people.add()"],['🏘','عقار','شقة، محل، أرض… بأي بلد',"C.props.add()"],['📄','عقد إيجار','مستأجر ودفعات تلقائية',"S.props.length?C.leases.add():info('أضف عقار أول')"],['🏦','حساب بنكي','بأي بلد وأي عملة',"C.accounts.add()"],['🪪','وثيقة','هوية، جواز، إقامة، رخصة…',"C.docs.add()"],['💱','سعر صرف','بتاريخ معيّن',"C.rates.add()"],['🏧','وديعة','بنكية بتاريخ انتهاء',"C.deposits.add()"],['📈','سهم','اكتتاب أو شراء',"C.stocks.add()"]];
+  const other=[['🌙','دفع زكاة','تسجيل وخصم من الحساب',"A.zPay()"],['🎉','مناسبة','زواج، عزاء، مولود… وشو قدّمت',"A.occForm()"],['👤','جهة تعامل','عائلة، صديق، متعامل، بنك…',"C.people.add()"],['🏘','عقار','شقة، محل، أرض… بأي بلد',"C.props.add()"],['📄','عقد إيجار','مستأجر ودفعات تلقائية',"S.props.length?C.leases.add():info('أضف عقار أول')"],['🏦','حساب بنكي','بأي بلد وأي عملة',"C.accounts.add()"],['🪪','وثيقة','هوية، جواز، إقامة، رخصة…',"C.docs.add()"],['💱','سعر صرف','بتاريخ معيّن',"C.rates.add()"],['🏧','وديعة','بنكية بتاريخ انتهاء',"C.deposits.add()"],['📈','سهم','اكتتاب أو شراء',"C.stocks.add()"]];
   const tile=x=>`<button type="button" class="${x[4]?'main':''}" onclick="${x[3]}"><span class="ti">${x[0]}</span><b>${x[1]}</b><small>${esc(x[2])}</small></button>`;
   const rc=byDate(S.tx).slice(0,0);const recent=[...S.tx].sort((a,b)=>String(b.id).localeCompare(String(a.id))).slice(0,10);
   return `<section class="panel"><h3>💰 حركة فلوس</h3><div class="tiles">${money.map(tile).join('')}</div></section>
@@ -1810,6 +1811,53 @@ function occSection(p){const r=recip(p.id),list=byDate(S.occ.filter(o=>o.person=
   return `<section class="panel" style="margin-top:12px"><h3>🎉 المناسبات والواجب <button class="btn sec sm" onclick="A.occForm(null,{person:'${p.id}',country:'${p.country||''}'})">+ مناسبة</button></h3>
   ${list.length?`<div class="sumlist"><div><span>قدّمتله</span><b>${fmt(r.gv,0)} د</b></div><div><span>قدّملك</span><b class="pos">${fmt(r.rv,0)} د</b></div></div><div class="feed" style="margin-top:6px">${list.map(o=>{const mine=o.mine,g=mine?(o.gifts||[]).find(x=>x.person===p.id):o.gift;return `<div class="fi" style="cursor:pointer" onclick="A.occForm('${o.id}')"><i>${occIc(o.type)}</i><div>${esc(o.title||o.type)}<small>${esc(o.date)} · ${mine?'مناسبتي – هو قدّم':'مناسبته – أنا قدّمت'}</small></div><b class="${mine?'pos':''}">${g&&+g.amt?fmt(g.amt)+' '+esc(g.cur||''):g&&g.desc?esc(g.desc):'—'}</b></div>`}).join('')}</div>`:'<span class="mut">ما فيه مناسبات مسجّلة معه</span>'}</section>`}
 
+/* ========= 🌙 حاسبة الزكاة ========= */
+const ZK=()=>{S.zakat=Object.assign({hawl:'',basis:'gold',goldPrice:0,silverPrice:0,cash:true,deps:true,stocks:true,stockPct:100,recv:true,excl:[],payables:true,extra:[],paid:[]},S.zakat||{});return S.zakat};
+const LUNAR=354;
+function zakatCalc(){const z=ZK(),L=[];
+  const add=(l,v,on,k)=>L.push({l,v,on,k});
+  S.accounts.forEach(a=>add('🏦 '+accFull(a)+' – '+ctry(a.country),toAED(accBal(a),a.cur),z.cash,'cash'));
+  S.deposits.forEach(d=>add('🏧 وديعة: '+d.desc,toAED(+d.amt||0,d.cur),z.deps,'deps'));
+  const st=sum(S.stocks,s=>(+s.shares||0)*(+s.price||0));if(st)add(`📈 الأسهم (${+z.stockPct||0}% من القيمة)`,st*(+z.stockPct||0)/100,z.stocks,'stocks');
+  const R_=[],P_=[];S.people.filter(p=>p.kind!=='item').forEach(p=>{const n=pNet(p);if(n>0.5)R_.push({p,n});else if(n<-0.5)P_.push({p,n:-n})});
+  R_.forEach(x=>add('👤 دين إلك عند '+x.p.name,x.n,z.recv&&!z.excl.includes(x.p.id),'recv:'+x.p.id));
+  (z.extra||[]).forEach((e,i)=>add('➕ '+(e.l||'بند'),toAED(+e.v||0,e.cur||'AED'),true,'extra:'+i));
+  const pos=L.filter(x=>x.on&&x.v>0),gross=sum(pos,x=>x.v),debts=z.payables?sum(P_,x=>x.n):0,base=Math.max(0,gross-debts);
+  const nisab=z.basis==='silver'?595*(+z.silverPrice||0):85*(+z.goldPrice||0);
+  const due=z.hawl?addDays(z.hawl,LUNAR):'',ok=nisab>0&&base>=nisab;
+  return{L,R_,P_,gross,debts,base,nisab,ok,zakat:ok?base*0.025:0,due}}
+A.zSet=(k,v)=>{const z=ZK();z[k]=v;save();render()};
+A.zExcl=(pid,on)=>{const z=ZK();z.excl=z.excl.filter(x=>x!==pid);if(!on)z.excl.push(pid);save();render()};
+A.zExtra=async i=>{const z=ZK(),e=i==null?{l:'',v:'',cur:'AED'}:z.extra[i];
+  const r=await askForm(i==null?'بند إضافي للزكاة':'تعديل بند',[{k:'l',l:'الوصف (نقد بالبيت، ذهب للادخار، بضاعة تجارة…)',v:e.l,req:1},{k:'v',l:'القيمة',t:'number',v:e.v,req:1},{k:'cur',l:'العملة',t:'select',o:cfgS().currencies,v:e.cur||'AED'}],{ok:'حفظ'});if(!r)return;
+  const o={l:r.l,v:num(r.v),cur:r.cur};if(i==null)z.extra.push(o);else z.extra[i]=o;save();render()};
+A.zExtraDel=i=>{const z=ZK();const [x]=z.extra.splice(i,1);save();render();toast('انحذف',()=>{z.extra.splice(i,0,x);save();render()})};
+A.zPay=async()=>{const z=ZK(),c=zakatCalc();
+  const r=await askForm('تسجيل دفع زكاة',[{k:'date',l:'التاريخ',t:'date',v:today(),req:1},{k:'amt',l:'المبلغ',t:'number',v:Math.round(c.zakat*100)/100||'',req:1},{k:'cur',l:'العملة',t:'select',o:cfgS().currencies,v:'AED'},{k:'acct',l:'انخصمت من حساب؟',t:'select',o:[{v:'',l:'— لا (نقداً)'},...S.accounts.map(a=>({v:a.id,l:accFull(a)}))],v:''},{k:'note',l:'لمين / ملاحظات',v:''}],{ok:'حفظ'});if(!r)return;
+  const snap=JSON.stringify(S),id=uid(),p={id,date:r.date,amt:num(r.amt),cur:r.cur,acct:r.acct,note:r.note,hawl:z.hawl};z.paid.push(p);
+  if(r.acct){const a=acct(r.acct),amt=Math.round(conv(p.amt,p.cur,a.cur,p.date)*100)/100;S.tx.push({id:uid(),zk:id,date:p.date,type:'exp',desc:'زكاة'+(p.note?' – '+p.note:''),frm:{kind:'acct',id:a.id,amt,cur:a.cur},cat:'زكاة',fee:0,note:'',aed:Math.round(toAED(amt,a.cur,p.date)*100)/100});learn('cats','زكاة')}
+  save();render();toast('✓ انسجّل دفع الزكاة',()=>{S=JSON.parse(snap);save();render()})};
+A.zPaidDel=async id=>{const z=ZK();if(!(await ask('حذف تسجيل الدفع (والمصروف المربوط فيه)؟',{title:'حذف',ok:'حذف',danger:true})))return;const snap=JSON.stringify(S);z.paid=z.paid.filter(p=>p.id!==id);S.tx=S.tx.filter(t=>t.zk!==id);save();render();toast('انحذف',()=>{S=JSON.parse(snap);save();render()})};
+A.zNewHawl=async()=>{const z=ZK(),nd=z.hawl?addDays(z.hawl,LUNAR):today();if(!(await ask(`تبدأ حول جديد من ${nd}؟`,{title:'حول جديد',ok:'ابدأ'})))return;z.hawl=nd;save();render()};
+R.zakat=()=>{const z=ZK(),c=zakatCalc(),inp=(k,v,ph,t='number')=>`<input type="${t}" step="any" value="${esc(v??'')}" placeholder="${ph}" onchange="A.zSet('${k}',${t==='number'?'num(this.value)':'this.value'})">`;
+  const chk=(k,l)=>`<label style="display:flex;gap:8px;align-items:center;margin:6px 0;font-weight:400;cursor:pointer"><input type="checkbox" style="width:auto" ${z[k]?'checked':''} onchange="A.zSet('${k}',this.checked)"> ${l}</label>`;
+  const dn=c.due?daysTo(c.due):null,yp=sum(z.paid.filter(p=>p.hawl===z.hawl),p=>toAED(p.amt,p.cur,p.date));
+  return sumBox({l:'الزكاة المستحقة (تقريباً)',v:fmt(c.zakat,0)+' د',s:c.nisab?(c.ok?'المال بلغ النصاب · 2.5%':'المال ما بلغ النصاب'):'حدّد سعر غرام الذهب أول',bad:false},
+    [{l:'الوعاء الزكوي',v:fmt(c.base,0)+' د'},{l:'النصاب',v:c.nisab?fmt(c.nisab,0)+' د':'—',s:z.basis==='silver'?'595 غرام فضة':'85 غرام ذهب'},{l:'موعد الحول',v:c.due||'—',s:dn==null?'حدّد بداية الحول':dn<0?'مستحقة من '+(-dn)+' يوم':'بعد '+dn+' يوم',c:dn!=null&&dn<=30?'neg':''},{l:'المدفوع لهالحول',v:fmt(yp,0)+' د',c:'pos'}])+
+  `${c.zakat?`<div class="note" style="margin-top:10px">بالعملات الثانية: ${['JOD','ILS','USD'].filter(x=>hasRate(x)).map(x=>`<b dir="ltr" style="display:inline-block">${fmt(conv(c.zakat,'AED',x),2)} ${x}</b>`).join(' · ')}</div>`:''}
+  <div class="grid2" style="margin-top:12px"><section class="panel"><h3>⚙️ الإعدادات</h3>
+   <div class="row2"><div><label>بداية الحول (تاريخ اكتمال النصاب)</label>${inp('hawl',z.hawl,'','date')}</div><div><label>النصاب على أساس</label><select onchange="A.zSet('basis',this.value)"><option value="gold" ${z.basis==='gold'?'selected':''}>الذهب (85 غرام)</option><option value="silver" ${z.basis==='silver'?'selected':''}>الفضة (595 غرام)</option></select></div></div>
+   <div class="row2"><div><label>سعر غرام الذهب عيار 24 (درهم)</label>${inp('goldPrice',z.goldPrice||'','مثلاً 480')}</div><div><label>سعر غرام الفضة (درهم)</label>${inp('silverPrice',z.silverPrice||'','مثلاً 5.5')}</div></div>
+   <div style="margin-top:8px">${chk('cash','النقد بكل الحسابات البنكية')}${chk('deps','الودائع')}${chk('stocks','الأسهم')}<div style="display:flex;gap:8px;align-items:center;margin:0 26px 6px"><span class="mut" style="font-size:12.5px">نسبة الأسهم الداخلة بالزكاة %</span><input type="number" style="width:90px" value="${+z.stockPct||0}" onchange="A.zSet('stockPct',num(this.value))"></div>${chk('recv','الديون المرجوّة اللي إلك عند الناس')}${chk('payables','اخصم الديون اللي عليك')}</div>
+   <div class="mut" style="font-size:12px;line-height:1.8;margin-top:6px">الحساب تقريبي على المذهب الشائع (2.5% من المال اللي بلغ النصاب وحال عليه الحول، 354 يوم). بالحالات الخاصة (أسهم استثمار طويل، ديون مشكوك فيها، عقارات للتجارة) ارجع لأهل العلم.</div></section>
+  <section class="panel"><h3>➕ بنود إضافية <button class="btn sec sm" onclick="A.zExtra()">+ بند</button></h3><div class="mut" style="font-size:12.5px">نقد بالبيت، ذهب أو فضة للادخار، بضاعة تجارة… (العقارات اللي للسكن أو للإيجار ما بتدخل، بس أجرتها اللي بالحساب بتدخل مع النقد).</div>
+   <div class="feed" style="margin-top:6px">${(z.extra||[]).map((e,i)=>`<div class="fi"><i>➕</i><div style="cursor:pointer" onclick="A.zExtra(${i})">${esc(e.l)}</div><b>${fmt(e.v)} ${esc(e.cur||'AED')}</b><button class="btn red sm" onclick="A.zExtraDel(${i})" aria-label="حذف">✕</button></div>`).join('')||'<span class="mut">ما فيه</span>'}</div></section></div>
+  <section class="panel" style="margin-top:12px"><h3>🧮 تفاصيل الحساب <span class="mut" style="font-weight:400;font-size:12.5px">بالدرهم بأسعار اليوم</span></h3><div class="sumlist">
+   ${c.L.filter(x=>Math.abs(x.v)>0.5).map(x=>`<div style="${x.on?'':'opacity:.45'}"><span>${x.k.startsWith('recv:')?`<input type="checkbox" style="width:auto;margin-left:6px" ${x.on?'checked':''} ${z.recv?'':'disabled'} onchange="A.zExcl('${x.k.slice(5)}',this.checked)" aria-label="ضمّن">`:''}${esc(x.l)}</span><b class="${x.v<0?'neg':''}">${fmt(x.v,0)}</b></div>`).join('')}
+   <div><span><b>المجموع</b> (الموجب الداخل بس)</span><b>${fmt(c.gross,0)}</b></div>${z.payables?`<div><span>ناقص ديون عليك (${c.P_.length})</span><b class="neg">− ${fmt(c.debts,0)}</b></div>`:''}
+   <div><span><b>الوعاء الزكوي</b></span><b>${fmt(c.base,0)}</b></div><div><span><b>الزكاة 2.5%</b></span><b class="pos">${fmt(c.zakat,2)}</b></div></div></section>
+  <section class="panel" style="margin-top:12px"><h3>✅ الزكاة المدفوعة <button class="btn sm" onclick="A.zPay()">+ سجّل دفع</button>${z.hawl?` <button class="btn sec sm" onclick="A.zNewHawl()">↻ ابدأ حول جديد</button>`:''}</h3><div class="feed">${byDate(z.paid).map(p=>`<div class="fi"><i>🌙</i><div>${esc(p.note||'زكاة')}<small>${esc(p.date)}${p.acct?' · من '+esc(accLabel(acct(p.acct))):' · نقداً'}${p.hawl?' · حول '+esc(p.hawl):''}</small></div><b>${fmt(p.amt)} ${esc(p.cur)}</b><button class="btn red sm" onclick="A.zPaidDel('${p.id}')" aria-label="حذف">✕</button></div>`).join('')||'<span class="mut">ما فيه دفعات مسجّلة</span>'}</div></section>`};
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -1849,7 +1897,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L6';
+const APP_VER='L7';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
