@@ -969,6 +969,7 @@ function migrate(){
   if(S.home){S.legacyHome={at:today(),data:S.home};delete S.home;ch++}
   if(S.gold){delete S.gold;UI.goldRemoved=1;ch++}
   if(S.v!==3){S.v=3;ch++}
+  (S.leases||[]).forEach(l=>{if(!+l.yearly&&+l.amount){l.yearly=Math.round(l.amount*12/(({'شهري':1,'كل شهرين':2,'ربع سنوي':3,'نصف سنوي':6,'سنوي':12})[l.every]||12)*100)/100;ch++}});
   try{if(snapNow())ch++}catch(e){}
   return ch;
 }
@@ -1558,28 +1559,34 @@ crud('props',()=>S.props,'عقار',[
  {k:'value',l:'القيمة التقديرية الحالية',t:'number',d:0},{k:'cur',l:'عملة القيمة',t:'select',o:curOpts},
  {k:'buyDate',l:'تاريخ الشراء',t:'date',more:1},{k:'buyAmt',l:'سعر الشراء (بنفس العملة)',t:'number',more:1},
  {k:'owner',l:'المالك / باسم مين',t:'text',more:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}]);
-crud('leases',()=>S.leases,'عقد إيجار',[
+const LEASE_F=[
  {k:'prop',l:'العقار',t:'select',o:()=>S.props.map(p=>({v:p.id,l:p.name+' – '+ctry(p.country)})),req:1},
  {k:'unit',l:'الوحدة (مثلاً: شقة 2، محل 1)',t:'text'},
  {k:'tenant',l:'المستأجر',t:'select',o:()=>[...S.people].filter(p=>p.kind!=='item').sort(byName).map(p=>({v:p.id,l:p.name})),req:1},
- {k:'amount',l:'قيمة الدفعة الواحدة',t:'number',req:1},{k:'cur',l:'العملة',t:'select',o:curOpts},
- {k:'every',l:'كل قديش بتندفع',t:'select',o:()=>Object.keys(EVERY)},
+ {k:'yearly',l:'الإيجار السنوي',t:'number',req:1},{k:'cur',l:'العملة',t:'select',o:curOpts},
+ {k:'every',l:'بيندفع كل',t:'select',o:()=>Object.keys(EVERY)},
  {k:'start',l:'بداية العقد (تاريخ أول دفعة)',t:'date',req:1},{k:'end',l:'نهاية العقد',t:'date'},
+ {k:'paidUntil',l:'الدفعات القديمة مقبوضة لغاية تاريخ (اختياري)',t:'date'},
  {k:'collect',l:'مين بيقبض الإيجار عادة',t:'select',o:()=>[{v:'',l:'— بختار وقت القبض'},...S.accounts.map(a=>({v:'acct:'+a.id,l:'🏦 '+accFull(a)})),...[...S.people].filter(p=>p.kind!=='item').sort(byName).map(p=>({v:'party:'+p.id,l:'👤 '+p.name+' (بيقبض عنك)'}))]},
- {k:'deposit',l:'التأمين المدفوع',t:'number',more:1},{k:'status',l:'الحالة',t:'select',o:()=>['ساري','منتهي'],more:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}]);
+ {k:'deposit',l:'التأمين المدفوع',t:'number',more:1},{k:'status',l:'الحالة',t:'select',o:()=>['ساري','منتهي'],more:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}];
+crud('leases',()=>S.leases,'عقد إيجار',LEASE_F);
 C.props.pre=()=>({country:ST.ctry||'Jordan',kind:'شقة',cur:'JOD',value:0});
 C.leases.pre=()=>{const p=prop(ST.prop)||S.props[0]||{};return{prop:p.id,cur:p.cur||'JOD',every:'شهري',start:today(),status:'ساري'}};
+/* الإيجار السنوي هو الأساس، وقيمة الدفعة بتنحسب لحالها حسب "بيندفع كل" */
+const leaseFix=l=>{if(+l.yearly)l.amount=Math.round(l.yearly*(EVERY[l.every]||12)/12*1000)/1000;return l};
+C.leases.add=()=>openForm('إضافة – عقد إيجار',LEASE_F,C.leases.pre(),r=>{r.id=uid();S.leases.push(leaseFix(r))});
+C.leases.edit=id=>{const l=lease(id);if(!l)return;if(!+l.yearly&&+l.amount)l.yearly=Math.round(l.amount*12/(EVERY[l.every]||12)*100)/100;openForm('تعديل – عقد إيجار',LEASE_F,l,r=>leaseFix(Object.assign(l,r)))};
 function leaseDues(l,upto){const out=[];if(!l.start||!(+l.amount))return out;const n=EVERY[l.every]||12,s=new Date(l.start+'T00:00:00'),end=l.end?l.end:null,lim=upto||addDays(today(),60);
   for(let i=0;i<600;i++){const d=new Date(s.getFullYear(),s.getMonth()+n*i,s.getDate()),ds=iso(d);if(ds>lim||(end&&ds>end))break;out.push({date:ds,amt:+l.amount})}return out}
 const leaseTx=l=>S.tx.filter(t=>t.lease===l.id);
 const leasePaid=l=>sum(leaseTx(l),t=>{const g=t.to||t.frm;return conv(+g.amt,g.cur,l.cur,t.date)});
 function leaseStatus(l){const dues=leaseDues(l,addDays(today(),400)),paid=leasePaid(l);let rem=paid;
-  const rows=dues.map(d=>{const cov=Math.min(rem,d.amt);rem-=cov;return{...d,paid:cov,st:cov>=d.amt-0.01?'paid':d.date<=today()?(cov>0.01?'partial':'late'):'due'}});
-  const due=sum(dues.filter(d=>d.date<=today()),d=>d.amt);return{rows,paid,due,over:Math.max(0,due-paid),next:rows.find(r=>r.st!=='paid'),credit:Math.max(0,rem)}}
+  const rows=dues.map(d=>{if(l.paidUntil&&d.date<=l.paidUntil)return{...d,paid:d.amt,st:'old'};const cov=Math.min(rem,d.amt);rem-=cov;return{...d,paid:cov,st:cov>=d.amt-0.01?'paid':d.date<=today()?(cov>0.01?'partial':'late'):'due'}});
+  const due=sum(dues.filter(d=>d.date<=today()&&!(l.paidUntil&&d.date<=l.paidUntil)),d=>d.amt);return{rows,paid,due,over:Math.max(0,due-paid),next:rows.find(r=>r.st!=='paid'),credit:Math.max(0,rem)}}
 const leaseActive=l=>l.status!=='منتهي'&&(!l.end||l.end>=today());
-const yearAmt=l=>(+l.amount||0)*(12/(EVERY[l.every]||12));
+const yearAmt=l=>+l.yearly||(+l.amount||0)*(12/(EVERY[l.every]||12));
 const propTx=p=>S.tx.filter(t=>t.prop===p.id);
-const stBadge=st=>({paid:'<span class="pos">✓ مدفوعة</span>',partial:'<span class="neg">◐ جزئي</span>',late:'<span class="neg">⛔ متأخرة</span>',due:'<span class="mut">قادمة</span>'})[st];
+const stBadge=st=>({old:'<span class="mut">✓ قبل البرنامج</span>',paid:'<span class="pos">✓ مدفوعة</span>',partial:'<span class="neg">◐ جزئي</span>',late:'<span class="neg">⛔ متأخرة</span>',due:'<span class="mut">قادمة</span>'})[st];
 A.rentIn=(lid)=>{const l=lease(lid);if(!l)return;const st=leaseStatus(l),amt=st.next?Math.round((st.next.amt-st.next.paid)*100)/100:+l.amount;
   const c=l.collect||'',k=c.startsWith('party:')?'rent_p':'rent',id=c.slice(c.indexOf(':')+1);
   const leg=k==='rent'?{kind:'acct',id:id||((S.accounts.find(a=>a.cur===l.cur&&a.country===(prop(l.prop)||{}).country)||S.accounts.find(a=>a.cur===l.cur)||{}).id),amt:'',cur:l.cur}:{kind:'party',id,amt,cur:l.cur};
@@ -1602,10 +1609,10 @@ R.props=()=>{
 function propPage(p){
   if(!p){ST.prop=null;return R.props()}
   const L=S.leases.filter(l=>l.prop===p.id),T=byDate(propTx(p)),inc=sum(T.filter(t=>t.type!=='exp'&&t.type!=='party_cr'),t=>t.aed||0),ex=sum(T.filter(t=>t.type==='exp'||t.type==='party_cr'),t=>t.aed||0);
-  const lcard=l=>{const s=leaseStatus(l),t=person(l.tenant),near=s.rows.filter(r=>r.date<=addDays(today(),120)).slice(-8);
+  const lcard=l=>{const s=leaseStatus(l),t=person(l.tenant),near=s.rows.filter(r=>r.date<=addDays(today(),120)&&r.st!=='old').slice(-8);
     return `<section class="panel" style="margin-top:12px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;flex:1">📄 ${esc(l.unit||'عقد')} · ${t?`<a class="lnk" data-a="person" data-id="${t.id}">${esc(t.name)}</a>`:'—'} <span class="pill">${leaseActive(l)?'ساري':'منتهي'}</span></h3>
      <button class="btn sm" onclick="A.rentIn('${l.id}')">🏘 قبض إيجار</button><button class="btn sec sm" data-a="edit" data-t="leases" data-id="${l.id}">تعديل</button></div>
-     <div class="sumlist" style="margin-top:8px"><div><span>الدفعة</span><b>${fmt(l.amount)} ${esc(l.cur)} · ${esc(l.every)}</b></div><div><span>المدة</span><b>${esc(l.start||'')} ← ${esc(l.end||'مفتوح')}</b></div><div><span>المستحق لليوم</span><b>${fmt(s.due)} ${l.cur}</b></div><div><span>المقبوض</span><b class="pos">${fmt(s.paid)} ${l.cur}</b></div><div><span>المتأخر</span><b class="${s.over>0.5?'neg':''}">${fmt(s.over)} ${l.cur}</b></div><div><span>الدفعة الجاية</span><b>${s.next?esc(s.next.date)+' · '+fmt(s.next.amt-s.next.paid)+' '+l.cur:'—'}</b></div></div>
+     <div class="sumlist" style="margin-top:8px"><div><span>الإيجار السنوي</span><b>${fmt(yearAmt(l))} ${esc(l.cur)}</b></div><div><span>الدفعة</span><b>${fmt(l.amount)} ${esc(l.cur)} · كل ${esc(l.every==='شهري'?'شهر':l.every==='سنوي'?'سنة':l.every.replace(/^كل /,''))}</b></div>${l.paidUntil?`<div><span>مقبوض قبل البرنامج لغاية</span><b>${esc(l.paidUntil)}</b></div>`:''}<div><span>المدة</span><b>${esc(l.start||'')} ← ${esc(l.end||'مفتوح')}</b></div><div><span>المستحق لليوم</span><b>${fmt(s.due)} ${l.cur}</b></div><div><span>المقبوض</span><b class="pos">${fmt(s.paid)} ${l.cur}</b></div><div><span>المتأخر</span><b class="${s.over>0.5?'neg':''}">${fmt(s.over)} ${l.cur}</b></div><div><span>الدفعة الجاية</span><b>${s.next?esc(s.next.date)+' · '+fmt(s.next.amt-s.next.paid)+' '+l.cur:'—'}</b></div></div>
      ${near.length?`<div class="xt" style="overflow-x:auto;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--card)"><table style="min-width:100%"><thead><tr><th>الاستحقاق</th><th class="n">المبلغ</th><th class="n">المقبوض</th><th>الحالة</th></tr></thead><tbody>${near.map(r=>`<tr><td>${esc(r.date)}</td><td class="n">${fmt(r.amt)}</td><td class="n">${fmt(r.paid)}</td><td>${stBadge(r.st)}</td></tr>`).join('')}</tbody></table></div>`:''}</section>`};
   return sumBox({l:'صافي دخل العقار',v:fmt(inc-ex,0)+' د',s:esc(p.kind||'')+' · '+esc(ctry(p.country))+(p.location?' · '+esc(p.location):'')},[{l:'القيمة التقديرية',v:fmt(p.value||0,0)+' '+esc(p.cur||'')},{l:'الإيرادات',v:fmt(inc,0)+' د',c:'pos'},{l:'المصاريف',v:fmt(ex,0)+' د',c:'neg'}])+
   `<div class="tool"><button class="btn" onclick="ST.prop='${p.id}';C.leases.add()">+ عقد إيجار</button><button class="btn sec" onclick="openEntry(null,{type:'exp',prop:'${p.id}',desc:'مصروف ${esc(p.name)}'})">🧾 مصروف على العقار</button><button class="btn sec" onclick="openEntry(null,{type:'party_cr',prop:'${p.id}',desc:'دفع عني لـ ${esc(p.name)}'})">📝 حدا دفع عنك</button><span style="flex:1"></span><button class="btn sec sm" data-a="edit" data-t="props" data-id="${p.id}">تعديل العقار</button><button class="btn red sm" onclick="A.delProp('${p.id}')">حذف</button></div>`+
@@ -2022,12 +2029,35 @@ A.freshStart=async()=>{
 A.freshUndo=async()=>{const f=(S.fresh||[]).slice(-1)[0];if(!f)return;if(!(await ask(`ترجّع ${f.n} حركة مؤرشفة من بداية ${f.date}، وتشيل أرصدتها الافتتاحية؟`,{title:'استرجاع',ok:'استرجع'})))return;
   Object.keys(f.deltas).forEach(id=>{const a=acct(id);if(a)a.open=Math.round(((+a.open||0)-f.deltas[id])*1000)/1000});
   const ops=new Set(f.ops);S.tx=S.tx.filter(t=>!ops.has(t.id));const back=(S.txArch||[]).filter(t=>t.date<f.date);S.txArch=(S.txArch||[]).filter(t=>t.date>=f.date);S.tx=S.tx.concat(back);S.fresh.pop();save();render();toast('✓ رجعت '+back.length+' حركة')};
+
+/* 🧨 مسح شامل والبدء من الصفر: نسخة احتياطية إجبارية أول، واختيار شو ينمسح، وكتابة كلمة "امسح" */
+const WIPE_K=[['tx','💰 كل حركات الفلوس (والمؤرشفة)',()=>S.tx.length+(S.txArch||[]).length],['people','👥 جهات التعامل (إلا أفراد العائلة)',()=>S.people.filter(p=>!p.fam).length],['fam','👨‍👩‍👧 أفراد العائلة',()=>S.people.filter(p=>p.fam).length],
+ ['accounts','🏦 الحسابات البنكية',()=>S.accounts.length],['props','🏘 العقارات والعقود',()=>S.props.length+S.leases.length],['recur','🔁 الحركات المتكررة',()=>S.recur.length],
+ ['occ','🎉 المناسبات',()=>S.occ.length],['docs','🪪 الوثائق',()=>S.docs.length],['assets','🏧 الودائع والأسهم',()=>S.deposits.length+S.stocks.length],['old','🗄 الأرشيف القديم (Daily، أوراق الإكسل، المراجعة)',()=>S.archive.length+S.sheets.length+S.reviews.length]];
+A.wipe=()=>{UI.res=null;dlg(`<div class="dhd"><h3>🧨 مسح شامل والبدء من الصفر</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+  <div class="note" style="background:var(--bad-bg);border-color:var(--bad-line)">قبل المسح بتنزل <b>نسخة احتياطية مشفّرة</b> على جهازك تلقائياً. احفظها، فهي الطريقة الوحيدة لترجيع البيانات بعدين (وDropbox كمان بيحتفظ بالنسخ القديمة 30 يوم).</div>
+  <div style="margin:8px 0">${WIPE_K.map(k=>`<label style="display:flex;gap:8px;align-items:center;margin:6px 0;font-weight:400;cursor:pointer"><input type="checkbox" class="wk" value="${k[0]}" style="width:auto" ${['tx','people','old'].includes(k[0])?'checked':''}> ${k[1]} <span class="mut">(${k[2]()})</span></label>`).join('')}</div>
+  <div class="mut" style="font-size:12.5px">الإعدادات والقوائم (الدول، العملات، التصنيفات…) وأسعار الصرف وملف الطوارئ بتضل زي ما هي.</div>
+  <label for="wk_c">اكتب كلمة <b>امسح</b> للتأكيد</label><input id="wk_c" autocomplete="off"><div class="err" id="wk_e"></div>
+  <div class="dft"><button class="btn red" type="button" onclick="A.wipeGo()">⬇ نزّل نسخة وامسح</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div>`)};
+A.wipeGo=()=>{const ks=[...document.querySelectorAll('.wk:checked')].map(x=>x.value);if(!ks.length)return $('#wk_e').textContent='اختار شو بدك تمسح';if($('#wk_c').value.trim()!=='امسح')return $('#wk_e').textContent='اكتب كلمة امسح بالضبط';
+  download();const snap=JSON.stringify(S),has=k=>ks.includes(k);
+  if(has('tx')){S.tx=[];S.txArch=[];S.fresh=[];S.snaps=[];S.accounts.forEach(a=>{a.stmtBal=null})}
+  if(has('people')){const keep=new Set(S.people.filter(p=>p.fam).map(p=>p.id));S.people=S.people.filter(p=>keep.has(p.id));if(!has('tx'))S.tx=S.tx.filter(t=>!txHits(t,l=>l.kind==='party'&&!keep.has(l.id)))}
+  if(has('fam')){S.people=S.people.filter(p=>!p.fam);S.tx.forEach(t=>{delete t.mem})}
+  if(has('accounts')){S.accounts=[];S.tx=S.tx.filter(t=>!txHits(t,l=>l.kind==='acct'))}
+  if(has('props')){S.props=[];S.leases=[];S.tx.forEach(t=>{delete t.prop;delete t.lease})}
+  if(has('recur'))S.recur=[];if(has('occ')){S.occ=[];S.tx=S.tx.filter(t=>!t.occ)}if(has('docs'))S.docs=[];if(has('assets')){S.deposits=[];S.stocks=[]}
+  if(has('old')){S.archive=[];S.sheets=[];S.reviews=[];delete S.legacyHome}
+  const ids=new Set(S.people.map(p=>p.id));S.docs=S.docs.filter(d=>ids.has(d.person));S.leases=S.leases.filter(l=>ids.has(l.tenant));S.tx=S.tx.filter(t=>!txHits(t,l=>l.kind==='party'&&!ids.has(l.id)));
+  ST.person=null;ST.acct=null;ST.prop=null;ST.mem=null;dlgClose();save();render();toast('✓ انمسح. النسخة الاحتياطية نزلت على جهازك',()=>{S=JSON.parse(snap);save();render()})};
 function cleanTab(){
   const D=dupPeople(),U=unusedPeople();
   return `<section class="panel"><h3>👥 أسماء مكررة أو متشابهة (${D.length})</h3>${D.length?D.map((g,i)=>`<div class="fi" style="align-items:flex-start"><i>⚠️</i><div>${g.map(p=>{const u=pUsage(p);return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:3px 0"><b>${esc(p.name)}</b><span class="mut" style="font-size:12px">${u.tx} حركة · ${u.docs} وثيقة${p.country?' · '+esc(ctry(p.country)):''}</span><button class="btn sec sm" onclick="A.mergeGroup(${i},'${p.id}')">خلّي هذا وادمج الباقي فيه</button></div>`}).join('')}</div></div>`).join(''):'<div class="alert ok">ما فيه أسماء مكررة ✓</div>'}</section>
   <section class="panel" style="margin-top:12px"><h3>🗑 أسماء ما إلها أي استخدام (${U.length})</h3><div class="mut" style="font-size:12.5px">ما عليها حركات ولا وثائق ولا عقود ولا مناسبات. حددها واحذفها مرة وحدة.</div>${U.length?table([{l:'الاسم',k:'name'},{l:'التصنيف',k:'tag'},{l:'البلد',f:p=>esc(ctry(p.country))}],U,{tab:'people'}):'<div class="alert ok" style="margin-top:6px">ما فيه ✓</div>'}</section>
   <section class="panel" style="margin-top:12px"><h3>🌱 بداية جديدة نظيفة (بدون ما تفقد شي)</h3><div class="mut" style="font-size:13px;line-height:1.9">بدل ما تحذف كل شي وتدخله من جديد: اختار تاريخ، والحركات القديمة قبله بتنتقل <b>للأرشيف</b>، وأرصدة حساباتك وجهات التعامل بتضل نفسها كـ"رصيد افتتاحي". هيك بتشتغل من صفحة نظيفة، والتاريخ القديم محفوظ وبيرجع بضغطة.</div>
-   <div class="dft" style="padding:0;margin-top:10px"><button class="btn" onclick="A.freshStart()">🌱 ابدأ من تاريخ…</button>${(S.fresh||[]).length?`<button class="btn sec" onclick="A.freshUndo()">↶ استرجع آخر أرشفة (${S.fresh.slice(-1)[0].n} حركة من ${S.fresh.slice(-1)[0].date})</button>`:''}</div></section>`}
+   <div class="dft" style="padding:0;margin-top:10px"><button class="btn" onclick="A.freshStart()">🌱 ابدأ من تاريخ…</button>${(S.fresh||[]).length?`<button class="btn sec" onclick="A.freshUndo()">↶ استرجع آخر أرشفة (${S.fresh.slice(-1)[0].n} حركة من ${S.fresh.slice(-1)[0].date})</button>`:''}</div></section>
+  <section class="panel" style="margin-top:12px;border-color:var(--bad-line)"><h3>🧨 مسح شامل والبدء من الصفر</h3><div class="mut" style="font-size:13px;line-height:1.9">لو بدك تدخل كل شي بإيدك من جديد: بتختار شو ينمسح (الحركات، وجهات التعامل، والحسابات…)، وقبل المسح بتنزل نسخة احتياطية مشفّرة على جهازك.</div><div class="dft" style="padding:0;margin-top:10px"><button class="btn red" onclick="A.wipe()">🧨 مسح شامل…</button></div></section>`}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -2075,7 +2105,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L10';
+const APP_VER='L11';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
