@@ -596,11 +596,22 @@ function ask(msg,{title='تأكيد',ok='متابعة',danger=false,cancel='إل
   $('#dok').onclick=()=>{const r=UI.res;dlgClose();r&&r(true)};
 })}
 const info=(msg,title='تنبيه')=>ask(msg,{title,ok:'تمام',cancel:''});
+/* ＋ إضافة سريعة لأي قائمة بنفس المكان (بدون ما تطلع من الشاشة) */
+function addWrap(inp,id,key){return `<div class="addw" data-for="${id}" style="display:flex;gap:6px">${inp.replace('<select ','<select style="flex:1" ')}<button type="button" class="btn sec sm" title="مش موجود؟ أضفه" onclick="inlAdd('${id}','${key}')">＋</button></div>`}
+function listAdd(key,v){const c=cfgS();if(key==='countries'){c.countries=c.countries||{};if(!Object.keys(c.countries).some(k=>k===v||c.countries[k]===v))c.countries[v]=v;return Object.keys(c.countries).find(k=>k===v||c.countries[k]===v)}
+  c[key]=c[key]||[];const ex=c[key].find(x=>String(x).trim()===v);if(!ex)c[key].push(v);return ex||v}
+function inlAdd(id,key){const sel=document.getElementById(id);if(!sel)return;const w=sel.closest('.addw')||sel.parentNode;if(w.querySelector('.inla'))return;
+  const box=document.createElement('div');box.className='inla';box.style.cssText='display:flex;gap:6px;margin-top:6px';
+  box.innerHTML='<input type="text" placeholder="اكتب الاسم الجديد" style="flex:1"><button type="button" class="btn sm">إضافة</button><button type="button" class="btn sec sm">إلغاء</button>';w.after(box);
+  const inp=box.querySelector('input'),done=()=>{const v=norm(inp.value);if(!v)return inp.focus();const k=listAdd(key,v);
+    if(![...sel.options].some(o=>o.value===k)){const o=document.createElement('option');o.value=k;o.textContent=v;sel.appendChild(o)}sel.value=k;sel.dispatchEvent(new Event('change',{bubbles:true}));box.remove();toast('✓ انضاف: '+v)};
+  box.children[1].onclick=done;box.children[2].onclick=()=>box.remove();inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();done()}if(e.key==='Escape'){e.stopPropagation();box.remove()}};inp.focus()}
 function askForm(title,fields,{ok='حفظ',check,note}={}){return new Promise(res=>{
   UI.res=res;
   const h=fields.map(f=>{const id='dq_'+f.k;
-    const inp=f.t==='select'?`<select id="${id}">${f.o.map(o=>{const ov=o.v??o,ol=o.l??o;return `<option value="${esc(ov)}" ${String(ov)===String(f.v??'')?'selected':''}>${esc(ol)}</option>`}).join('')}</select>`
-     :`<input id="${id}" type="${f.t||'text'}" ${f.t==='number'?'step="any"':''} value="${esc(f.v??'')}" ${f.ph?`placeholder="${esc(f.ph)}"`:''} autocomplete="off">`;
+    let inp=f.t==='select'?`<select id="${id}">${f.o.map(o=>{const ov=o.v??o,ol=o.l??o;return `<option value="${esc(ov)}" ${String(ov)===String(f.v??'')?'selected':''}>${esc(ol)}</option>`}).join('')}</select>`
+     :`<input id="${id}" type="${f.t||'text'}" ${f.t==='number'?'step="any"':''} value="${esc(f.v??'')}" ${f.ph?`placeholder="${esc(f.ph)}"`:''} autocomplete="off" ${f.dl?`list="dl_${id}"`:''}>${f.dl?`<datalist id="dl_${id}">${f.dl.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`:''}`;
+    if(f.t==='select'&&f.addL)inp=addWrap(inp,id,f.addL);
     return `<div class="${fields.length<3||f.wide?'fw':''}"><label for="${id}">${esc(f.l)}${f.req?' <b class="neg">*</b>':''}</label>${inp}</div>`}).join('');
   dlg(`<form id="dqf" novalidate><div class="dhd"><h3>${esc(title)}</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${note?`<div class="note">${note}</div>`:''}<div class="fgrid">${h}</div><div class="err" id="dqerr"></div><div class="dft"><button class="btn" type="submit">${esc(ok)}</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div></form>`);
   $('#dqf').onsubmit=async ev=>{ev.preventDefault();const v={};
@@ -688,6 +699,7 @@ function openForm(title,fields,row,onSave){
     else if(f.t==='list')inp=`<input id="${id}" list="dl_${f.k}" value="${esc(v[f.k]??'')}" ${f.dep?`data-dep="${f.dep}"`:''}><datalist id="dl_${f.k}">${(f.o(v)).map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`;
     else if(f.t==='textarea')inp=`<textarea id="${id}" rows="2">${esc(v[f.k]??'')}</textarea>`;
     else inp=`<input id="${id}" type="${f.t||'text'}" ${f.t==='number'?'step="any"':''} value="${esc(v[f.k]??f.d??'')}">`;
+    if(f.t==='select'&&f.addL&&!f.addP&&!f.addFn)inp=addWrap(inp,id,f.addL);
     if(f.t==='select'&&(f.addP||f.addFn))inp=`<div style="display:flex;gap:6px">${inp.replace('<select ','<select style="flex:1" ')}<button type="button" class="btn sec sm" title="مش موجود؟ أضفه" onclick="${f.addFn||'A.addPerson'}('${id}')">＋ جديد</button></div>`;
     return `<div data-wrap="${f.k}" data-more="${f.more?1:''}" class="${f.t==='textarea'||f.wide?'fw':''}"><label for="${id}">${f.l}${f.req?' <b class="neg">*</b>':''}</label>${inp}</div>`;
   }).join('');
@@ -1051,26 +1063,26 @@ const txCountryOK=t=>!ST.ctry||txHits(t,l=>l.kind==='acct'?(acct(l.id)||{}).coun
 const C={};
 function crud(name,arr,title,fields){C[name]={arr,pre:null,title,add:()=>openForm('إضافة – '+title,fields,C[name].pre?C[name].pre():null,r=>{r.id=uid();arr().push(r)}),edit:id=>openForm('تعديل – '+title,fields,arr().find(x=>x.id===id),r=>Object.assign(arr().find(x=>x.id===id),r))}}
 crud('accounts',()=>S.accounts,'حساب بنكي',[
- {k:'country',l:'الدولة',t:'select',o:countryOpts,req:1},
+ {k:'country',l:'الدولة',t:'select',addL:'countries',o:countryOpts,req:1},
  {k:'bank',l:'البنك',t:'list',o:v=>banksOf(v.country||ST.bankC||'UAE'),dep:'country',req:1},
  {k:'name',l:'اسم الحساب (جاري، توفير، بطاقة…)',t:'text',req:1},
- {k:'cur',l:'العملة',t:'select',o:curOpts},
+ {k:'cur',l:'العملة',t:'select',addL:'currencies',o:curOpts},
  {k:'open',l:'الرصيد الافتتاحي',t:'number',d:0},{k:'note',l:'ملاحظات',t:'textarea',more:1}]);
 crud('people',()=>S.people,'جهة تعامل',[
  {k:'name',l:'الاسم',t:'text',req:1},
- {k:'tag',l:'التصنيف',t:'select',o:()=>cfgS().tags},
+ {k:'tag',l:'التصنيف',t:'select',addL:'tags',o:()=>cfgS().tags},
  {k:'rel',l:'صلة القرابة / العلاقة',t:'list',o:()=>cfgS().rels,learn:'rels'},
- {k:'country',l:'البلد',t:'select',o:()=>[{v:'',l:'—'},...countryOpts()]},
- {k:'cur',l:'عملة التعامل الغالبة',t:'select',o:curOpts},
+ {k:'country',l:'البلد',t:'select',addL:'countries',o:()=>[{v:'',l:'—'},...countryOpts()]},
+ {k:'cur',l:'عملة التعامل الغالبة',t:'select',addL:'currencies',o:curOpts},
  {k:'phone',l:'رقم التواصل',t:'text',more:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}]);
-crud('rates',()=>S.rates,'سعر صرف',[{k:'date',l:'التاريخ',t:'date',d:today()},{k:'cur',l:'العملة',t:'select',o:curOpts},{k:'aed',l:'كم درهم لكل وحدة',t:'number'}]);
-crud('deposits',()=>S.deposits,'وديعة',[{k:'desc',l:'التفاصيل',t:'text',req:1},{k:'country',l:'البلد',t:'select',o:()=>[{v:'',l:'—'},...countryOpts()]},{k:'amt',l:'المبلغ',t:'number'},{k:'cur',l:'العملة',t:'select',o:curOpts},
+crud('rates',()=>S.rates,'سعر صرف',[{k:'date',l:'التاريخ',t:'date',d:today()},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:curOpts},{k:'aed',l:'كم درهم لكل وحدة',t:'number'}]);
+crud('deposits',()=>S.deposits,'وديعة',[{k:'desc',l:'التفاصيل',t:'text',req:1},{k:'country',l:'البلد',t:'select',addL:'countries',o:()=>[{v:'',l:'—'},...countryOpts()]},{k:'amt',l:'المبلغ',t:'number'},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:curOpts},
  {k:'start',l:'تاريخ البداية',t:'date'},{k:'end',l:'تاريخ الانتهاء',t:'date'},{k:'rate',l:'نسبة الفائدة %',t:'number'},{k:'note',l:'ملاحظات',t:'textarea',more:1}]);
 crud('stocks',()=>S.stocks,'سهم',[{k:'date',l:'تاريخ الاكتتاب / الشراء',t:'date'},{k:'market',l:'السوق',t:'text'},{k:'company',l:'الشركة',t:'text',req:1},{k:'sym',l:'الرمز',t:'text'},{k:'shares',l:'عدد الأسهم',t:'number'},{k:'price',l:'سعر السهم (درهم)',t:'number'}]);
 crud('docs',()=>S.docs,'وثيقة',[
  {k:'person',l:'صاحب الوثيقة',t:'select',o:()=>[...S.people].filter(p=>p.kind!=='item').sort(byName).map(p=>({v:p.id,l:p.name})),req:1,addP:1},
  {k:'type',l:'نوع الوثيقة',t:'list',o:()=>cfgS().docTypes,learn:'docTypes',req:1},
- {k:'country',l:'الدولة',t:'select',o:countryOpts},
+ {k:'country',l:'الدولة',t:'select',addL:'countries',o:countryOpts},
  {k:'num',l:'الرقم',t:'text'},{k:'issue',l:'تاريخ الإصدار',t:'date'},{k:'exp',l:'تاريخ الانتهاء',t:'date'},
  {k:'issuer',l:'جهة الإصدار',t:'text',more:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}]);
 C.accounts.pre=()=>({country:ST.bankC||ST.ctry||'UAE',cur:'AED',open:0});
@@ -1120,10 +1132,12 @@ const ST={sort:{},prel:'',pc:'',pbal:'',mem:null,memY:'',unrc:false,prop:null,pl
 
 /* ========= ⚡ إدخال حركة فلوس ========= */
 function acctSel(id,sel){const a0=acct(sel)||accSorted()[0]||{},cs=[...new Set(accSorted().map(a=>a.country))];
-  return `<div class="acas" data-for="${id}"><select data-l="c" aria-label="الدولة" onchange="acasC('${id}')">${cs.map(c=>`<option value="${esc(c)}" ${c===a0.country?'selected':''}>🌍 ${esc(ctry(c))}</option>`).join('')}</select>
-   <select data-l="b" aria-label="البنك" onchange="acasB('${id}')">${banksOf(a0.country).map(b=>`<option value="${esc(b)}" ${b===a0.bank?'selected':''}>🏦 ${esc(b)}</option>`).join('')}</select>
-   <div style="display:flex;gap:6px"><select id="${id}" aria-label="الحساب" style="flex:1" onchange="entLeg('${id}')">${S.accounts.filter(a=>a.country===a0.country&&a.bank===a0.bank).map(a=>`<option value="${a.id}" ${a.id===a0.id?'selected':''}>${esc(a.name)} (${a.cur})</option>`).join('')}</select><button type="button" class="btn sec sm" title="حساب مش موجود؟ أضفه" onclick="A.addAcctEnt('${id}')">＋</button></div></div>`}
-A.addAcctEnt=async id=>{const a=await A.addAcct();if(!a)return;const w=acasW(id),c=w.querySelector('[data-l=c]');if(![...c.options].some(o=>o.value===a.country)){const o=document.createElement('option');o.value=a.country;o.textContent='🌍 '+ctry(a.country);c.appendChild(o)}acasSet(id,a.id)};
+  const pb=(lv,tt)=>`<button type="button" class="btn sec sm" title="${tt}" onclick="A.addAcctEnt('${id}','${lv}')">＋</button>`;
+  return `<div class="acas" data-for="${id}"><div style="display:flex;gap:6px"><select data-l="c" aria-label="الدولة" style="flex:1" onchange="acasC('${id}')">${cs.map(c=>`<option value="${esc(c)}" ${c===a0.country?'selected':''}>🌍 ${esc(ctry(c))}</option>`).join('')}</select>${pb('c','دولة جديدة')}</div>
+   <div style="display:flex;gap:6px"><select data-l="b" aria-label="البنك" style="flex:1" onchange="acasB('${id}')">${banksOf(a0.country).map(b=>`<option value="${esc(b)}" ${b===a0.bank?'selected':''}>${b==='نقداً'||/نقد|كاش/.test(b)?'💵':'🏦'} ${esc(b)}</option>`).join('')}</select>${pb('b','بنك جديد أو نقداً بهالدولة')}</div>
+   <div style="display:flex;gap:6px"><select id="${id}" aria-label="الحساب" style="flex:1" onchange="entLeg('${id}')">${S.accounts.filter(a=>a.country===a0.country&&a.bank===a0.bank).map(a=>`<option value="${a.id}" ${a.id===a0.id?'selected':''}>${esc(a.name)} (${a.cur})</option>`).join('')}</select>${pb('a','حساب جديد بهالبنك')}</div></div>`}
+A.addAcctEnt=async(id,lv)=>{const w0=acasW(id),c0=w0&&w0.querySelector('[data-l=c]').value,b0=w0&&w0.querySelector('[data-l=b]').value;
+  const a=await A.addAcct(lv==='a'?{country:c0,bank:b0}:lv==='b'?{country:c0}:{country:''});if(!a)return;const w=acasW(id),c=w.querySelector('[data-l=c]');if(![...c.options].some(o=>o.value===a.country)){const o=document.createElement('option');o.value=a.country;o.textContent='🌍 '+ctry(a.country);c.appendChild(o)}acasSet(id,a.id)};
 const acasW=id=>document.querySelector(`.acas[data-for="${id}"]`);
 function acasC(id){const w=acasW(id),c=w.querySelector('[data-l=c]').value;w.querySelector('[data-l=b]').innerHTML=banksOf(c).map(b=>`<option value="${esc(b)}">🏦 ${esc(b)}</option>`).join('');acasB(id)}
 function acasB(id){const w=acasW(id),c=w.querySelector('[data-l=c]').value,b=w.querySelector('[data-l=b]').value;$('#'+id).innerHTML=S.accounts.filter(a=>a.country===c&&a.bank===b).map(a=>`<option value="${a.id}">${esc(a.name)} (${a.cur})</option>`).join('');entLeg(id)}
@@ -1131,7 +1145,7 @@ function acasSet(id,aid){const a=acct(aid),w=acasW(id);if(!a||!w)return;w.queryS
 function partySel(id,sel){const g={};[...S.people].sort(byName).forEach(p=>{const k=p.kind==='item'?'بنود ومشاريع':ctry(p.country)||'بدون بلد';(g[k]=g[k]||[]).push(p)});
   return `<div style="display:flex;gap:6px"><select id="${id}" onchange="entLeg('${id}')" style="flex:1">${Object.keys(g).map(c=>`<optgroup label="${esc(c)}">${g[c].map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)}</option>`).join('')}</optgroup>`).join('')}</select><button type="button" class="btn sec sm" title="شخص جديد" onclick="A.quickPerson('${id}')">＋</button></div>`}
 A.quickPerson=async id=>{const p=await A.addPerson('__none');if(!p)return;const box=$('#'+id);if(box){box.parentNode.outerHTML=partySel(id,p.id);entLeg(id)}};
-A.quickPersonOld=async id=>{const r=await askForm('شخص / جهة جديدة',[{k:'name',l:'الاسم',req:1},{k:'country',l:'البلد',t:'select',o:[{v:'',l:'—'},...countryOpts()],v:ST.ctry||''},{k:'tag',l:'التصنيف',t:'select',o:cfgS().tags,v:'متعامل'}],{ok:'إضافة'});if(!r)return;
+A.quickPersonOld=async id=>{const r=await askForm('شخص / جهة جديدة',[{k:'name',l:'الاسم',req:1},{k:'country',l:'البلد',t:'select',addL:'countries',o:[{v:'',l:'—'},...countryOpts()],v:ST.ctry||''},{k:'tag',l:'التصنيف',t:'select',addL:'tags',o:cfgS().tags,v:'متعامل'}],{ok:'إضافة'});if(!r)return;
   const p={id:uid(),name:r.name,tag:r.tag,rel:'',country:r.country,cur:'AED',phone:'',note:''};S.people.push(p);save();
   const box=$('#'+id);if(box){box.parentNode.outerHTML=partySel(id,p.id);entLeg(id)}toast('✓ انضاف '+p.name)};
 function openEntry(row,pre){
@@ -1638,7 +1652,7 @@ document.addEventListener('click',()=>{const d=$('#newdrop');if(d)d.classList.ad
 
 A.navT=g=>{let cl={};try{cl=JSON.parse(localStorage.getItem('jl_navc')||'{}')}catch(e){}cl[g]=!cl[g];try{localStorage.setItem('jl_navc',JSON.stringify(cl))}catch(e){}buildNav()};
 /* أنماط إضافية */
-document.head.insertAdjacentHTML('beforeend','<style>.entd .etypes{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;margin-bottom:4px}.entd .etypes .tab{display:flex;align-items:center;gap:7px;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.25;transition:background .12s,border-color .12s}.entd .etypes .tab i{font-style:normal;font-size:16px}.entd .etypes .tab:not(.on):hover{border-color:var(--pri);background:var(--pri2)}.entd .etyd{font-size:12px;margin:2px 2px 10px;min-height:16px}.entd .erow{margin-bottom:4px}.eflow{display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);gap:6px;align-items:stretch;margin:12px 0 8px}.eflow>.panel{margin:0!important;padding:12px!important;border-top:3px solid var(--line)}.eflow .efrom{border-top-color:var(--neg)}.eflow .eto{border-top-color:var(--pos)}.eflow .eh{display:flex;align-items:center;gap:7px;font-family:var(--fh);font-weight:600;font-size:14px;margin-bottom:2px}.eflow .edot{width:8px;height:8px;border-radius:50%;background:currentColor}.efrom .edot{color:var(--neg)}.eto .edot{color:var(--pos)}.earw{display:grid;place-items:center;font-size:22px;color:var(--mut)}.eflow.one{grid-template-columns:minmax(0,1fr)}.eflow.one .earw{display:none}.erate{background:var(--sunk);border-radius:10px;padding:2px 12px 8px;margin-bottom:8px}.eimp{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0 10px;background:color-mix(in srgb,var(--pri) 4%,var(--card))}.eimp h4{margin:0 0 4px;font-size:13.5px;font-family:var(--fh);font-weight:600}.eir{display:grid;grid-template-columns:26px minmax(0,1.3fr) minmax(0,1fr) 16px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.eimp h4+.eir{border-top:0}.eir .eic{font-size:18px}.eir .ein b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.eir small{display:block;font-size:11px}.eir .eb4,.eir .eaf{font-variant-numeric:tabular-nums;font-size:13px}.eir .eb4 small,.eir .eaf small{display:block}.eir .eb4>span+small,.eir .eaf small+b small{display:inline}.eir .ear{color:var(--mut)}.eir .edl{font-weight:600;font-variant-numeric:tabular-nums;font-size:13px;min-width:70px;text-align:left}.ewo{color:var(--amb)}.ex2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.ex2>#e_hbb{grid-column:1/-1}.ex2>div:empty,.ex2>.hide{display:none}@media(max-width:640px){.eflow{grid-template-columns:minmax(0,1fr)}.earw{transform:rotate(-90deg);height:20px}.ex2{grid-template-columns:1fr}.eir{grid-template-columns:24px minmax(0,1fr) auto;row-gap:2px}.eir .eb4,.eir .ear{display:none}.eir .edl{grid-column:2/4;text-align:right;min-width:0;font-size:12px}}.avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--pri2);color:var(--pri);font-family:var(--fh);font-weight:600;font-size:18px;flex:none}.mcard{transition:transform .12s,box-shadow .12s}.mcard:hover{transform:translateY(-2px);box-shadow:var(--shadow)}.fi.picked{background:color-mix(in srgb,var(--pri) 9%,transparent);border-radius:10px}.qlinks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px}.ql{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px;display:flex;flex-direction:column;gap:8px}.ql a{display:flex;flex-direction:column;gap:3px;text-decoration:none;color:inherit}.ql a:hover b{color:var(--pri)}.ql small{color:var(--mut);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qla{display:flex;gap:6px;justify-content:flex-end}.acas{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}.grpb{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;cursor:pointer;font:inherit;text-align:right}.grpb i{font-style:normal;opacity:.6;font-size:11px}.grpb:hover{color:var(--side-ink)}.kpis .kpi:first-child{background:linear-gradient(135deg,var(--pri),#4a1220);color:#fff;border-color:transparent}.kpis .kpi:first-child small,.kpis .kpi:first-child span{color:#f1d9de}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>.entd .etypes{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;margin-bottom:4px}.entd .etypes .tab{display:flex;align-items:center;gap:7px;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.25;transition:background .12s,border-color .12s}.entd .etypes .tab i{font-style:normal;font-size:16px}.entd .etypes .tab:not(.on):hover{border-color:var(--pri);background:var(--pri2)}.entd .etyd{font-size:12px;margin:2px 2px 10px;min-height:16px}.entd .erow{margin-bottom:4px}.eflow{display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);gap:6px;align-items:stretch;margin:12px 0 8px}.eflow>.panel{margin:0!important;padding:12px!important;border-top:3px solid var(--line)}.eflow .efrom{border-top-color:var(--neg)}.eflow .eto{border-top-color:var(--pos)}.eflow .eh{display:flex;align-items:center;gap:7px;font-family:var(--fh);font-weight:600;font-size:14px;margin-bottom:2px}.eflow .edot{width:8px;height:8px;border-radius:50%;background:currentColor}.efrom .edot{color:var(--neg)}.eto .edot{color:var(--pos)}.earw{display:grid;place-items:center;font-size:22px;color:var(--mut)}.eflow.one{grid-template-columns:minmax(0,1fr)}.eflow.one .earw{display:none}.erate{background:var(--sunk);border-radius:10px;padding:2px 12px 8px;margin-bottom:8px}.eimp{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0 10px;background:color-mix(in srgb,var(--pri) 4%,var(--card))}.eimp h4{margin:0 0 4px;font-size:13.5px;font-family:var(--fh);font-weight:600}.eir{display:grid;grid-template-columns:26px minmax(0,1.3fr) minmax(0,1fr) 16px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.eimp h4+.eir{border-top:0}.eir .eic{font-size:18px}.eir .ein b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.eir small{display:block;font-size:11px}.eir .eb4,.eir .eaf{font-variant-numeric:tabular-nums;font-size:13px}.eir .eb4 small,.eir .eaf small{display:block}.eir .eb4>span+small,.eir .eaf small+b small{display:inline}.eir .ear{color:var(--mut)}.eir .edl{font-weight:600;font-variant-numeric:tabular-nums;font-size:13px;min-width:70px;text-align:left}.ewo{color:var(--amb)}.ex2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.ex2>#e_hbb{grid-column:1/-1}.ex2>div:empty,.ex2>.hide{display:none}@media(max-width:640px){.eflow{grid-template-columns:minmax(0,1fr)}.earw{transform:rotate(-90deg);height:20px}.ex2{grid-template-columns:1fr}.eir{grid-template-columns:24px minmax(0,1fr) auto;row-gap:2px}.eir .eb4,.eir .ear{display:none}.eir .edl{grid-column:2/4;text-align:right;min-width:0;font-size:12px}}.avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--pri2);color:var(--pri);font-family:var(--fh);font-weight:600;font-size:18px;flex:none}.mcard{transition:transform .12s,box-shadow .12s}.mcard:hover{transform:translateY(-2px);box-shadow:var(--shadow)}.fi.picked{background:color-mix(in srgb,var(--pri) 9%,transparent);border-radius:10px}.qlinks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px}.ql{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px;display:flex;flex-direction:column;gap:8px}.ql a{display:flex;flex-direction:column;gap:3px;text-decoration:none;color:inherit}.ql a:hover b{color:var(--pri)}.ql small{color:var(--mut);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qla{display:flex;gap:6px;justify-content:flex-end}.acas{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px}.grpb{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;cursor:pointer;font:inherit;text-align:right}.grpb i{font-style:normal;opacity:.6;font-size:11px}.grpb:hover{color:var(--side-ink)}.kpis .kpi:first-child{background:linear-gradient(135deg,var(--pri),#4a1220);color:#fff;border-color:transparent}.kpis .kpi:first-child small,.kpis .kpi:first-child span{color:#f1d9de}</style>');
 
 /* ========= 🏘 الأملاك والإيجارات ========= */
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -1649,15 +1663,15 @@ const prop=id=>S.props.find(p=>p.id===id),lease=id=>S.leases.find(l=>l.id===id);
 const leaseLabel=l=>{if(!l)return '—';const p=prop(l.prop),t=person(l.tenant);return [p&&p.name,l.unit,t&&t.name].filter(Boolean).join(' · ')};
 crud('props',()=>S.props,'عقار',[
  {k:'name',l:'اسم العقار',t:'text',req:1},{k:'kind',l:'النوع',t:'select',o:()=>PKINDS},
- {k:'country',l:'البلد',t:'select',o:countryOpts,req:1},{k:'location',l:'الموقع / العنوان',t:'text'},
- {k:'value',l:'القيمة التقديرية الحالية',t:'number',d:0},{k:'cur',l:'عملة القيمة',t:'select',o:curOpts},
+ {k:'country',l:'البلد',t:'select',addL:'countries',o:countryOpts,req:1},{k:'location',l:'الموقع / العنوان',t:'text'},
+ {k:'value',l:'القيمة التقديرية الحالية',t:'number',d:0},{k:'cur',l:'عملة القيمة',t:'select',addL:'currencies',o:curOpts},
  {k:'buyDate',l:'تاريخ الشراء',t:'date',more:1},{k:'buyAmt',l:'سعر الشراء (بنفس العملة)',t:'number',more:1},
  {k:'owner',l:'المالك / باسم مين',t:'text',more:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}]);
 const LEASE_F=[
  {k:'prop',l:'العقار',t:'select',o:()=>S.props.map(p=>({v:p.id,l:p.name+' – '+ctry(p.country)})),req:1,addFn:'A.addPropSel'},
  {k:'unit',l:'الوحدة (مثلاً: شقة 2، محل 1)',t:'text'},
  {k:'tenant',l:'المستأجر',t:'select',o:()=>[...S.people].filter(p=>p.kind!=='item').sort(byName).map(p=>({v:p.id,l:p.name})),req:1,addP:1},
- {k:'yearly',l:'الإيجار السنوي',t:'number',req:1},{k:'cur',l:'العملة',t:'select',o:curOpts},
+ {k:'yearly',l:'الإيجار السنوي',t:'number',req:1},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:curOpts},
  {k:'every',l:'بيندفع كل',t:'select',o:()=>Object.keys(EVERY)},
  {k:'start',l:'بداية العقد (تاريخ أول دفعة)',t:'date',req:1},{k:'end',l:'نهاية العقد',t:'date'},
  {k:'paidUntil',l:'الدفعات القديمة مقبوضة لغاية تاريخ (اختياري)',t:'date'},
@@ -1714,10 +1728,11 @@ function propPage(p){
   `<section class="panel" style="margin-top:12px"><h3>💰 حركات العقار</h3>${table(txCols(),T,{tab:'tx'})}</section>${attBoxHTML('props',p.id)}`;
 }
 /* إضافة سريعة من داخل النموذج: عقار أو حساب بنكي */
-A.addPropSel=async selId=>{const r=await askForm('🏘 عقار جديد',[{k:'name',l:'اسم العقار',req:1},{k:'kind',l:'النوع',t:'select',o:PKINDS,v:'شقة'},{k:'country',l:'البلد',t:'select',o:countryOpts(),v:ST.ctry||'Jordan'},{k:'location',l:'الموقع'},{k:'value',l:'القيمة التقديرية',t:'number'},{k:'cur',l:'العملة',t:'select',o:cfgS().currencies,v:'JOD'}],{ok:'إضافة'});if(!r)return;
+A.addPropSel=async selId=>{const r=await askForm('🏘 عقار جديد',[{k:'name',l:'اسم العقار',req:1},{k:'kind',l:'النوع',t:'select',o:PKINDS,v:'شقة'},{k:'country',l:'البلد',t:'select',addL:'countries',o:countryOpts(),v:ST.ctry||'Jordan'},{k:'location',l:'الموقع'},{k:'value',l:'القيمة التقديرية',t:'number'},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:cfgS().currencies,v:'JOD'}],{ok:'إضافة'});if(!r)return;
   const p={id:uid(),name:r.name,kind:r.kind,country:r.country,location:r.location,value:num(r.value),cur:r.cur};S.props.push(p);save();
   const sel=$('#'+selId);if(sel){const o=document.createElement('option');o.value=p.id;o.textContent=p.name+' – '+ctry(p.country);sel.appendChild(o);sel.value=p.id;sel.dispatchEvent(new Event('change',{bubbles:true}))}toast('✓ انضاف '+p.name)};
-A.addAcct=async()=>{const r=await askForm('🏦 حساب بنكي جديد',[{k:'country',l:'الدولة',t:'select',o:countryOpts(),v:ST.ctry||'UAE'},{k:'bank',l:'البنك',req:1},{k:'name',l:'اسم الحساب (جاري، توفير، بطاقة…)',req:1},{k:'cur',l:'العملة',t:'select',o:cfgS().currencies,v:'AED'},{k:'open',l:'الرصيد الحالي',t:'number',v:0}],{ok:'إضافة'});if(!r)return null;
+A.addAcct=async pre=>{pre=pre||{};const c0=pre.country||ST.ctry||'UAE',cur0=pre.cur||(S.accounts.find(a=>a.country===c0)||{}).cur||'AED';
+  const r=await askForm(pre.bank?'🏦 حساب جديد بـ '+pre.bank:'🏦 بنك / صندوق نقدي جديد',[{k:'country',l:'الدولة',t:'select',addL:'countries',o:countryOpts(),v:c0},{k:'bank',l:'البنك (أو «نقداً» للكاش)',req:1,v:pre.bank||'',dl:['نقداً',...new Set(S.accounts.map(a=>a.bank))],ph:'مثلاً: بنك فلسطين، أو نقداً'},{k:'name',l:'اسم الحساب (جاري، توفير، بطاقة، صندوق البيت…)',req:1,v:pre.name||''},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:cfgS().currencies,v:cur0},{k:'open',l:'الرصيد الحالي',t:'number',v:0}],{ok:'إضافة'});if(!r)return null;
   const a={id:uid(),country:r.country,bank:norm(r.bank),name:norm(r.name),cur:r.cur,open:num(r.open)};S.accounts.push(a);save();toast('✓ انضاف '+accFull(a));return a};
 A.addAcctSel=async selId=>{const a=await A.addAcct();if(!a)return;const sel=$('#'+selId);if(sel){const o=document.createElement('option');o.value=sel.id==='f_collect'?'acct:'+a.id:a.id;o.textContent='🏦 '+accFull(a);sel.appendChild(o);sel.value=o.value}};
 A.leaseDoc=id=>{const L=attsOf('leases',id);if(!L.length)return A.attAdd('leases',id);if(L.length===1)return A.attView(L[0].id);
@@ -1977,11 +1992,11 @@ function zakatCalc(){const z=ZK(),L=[];
 A.zSet=(k,v)=>{const z=ZK();z[k]=v;save();render()};
 A.zExcl=(pid,on)=>{const z=ZK();z.excl=z.excl.filter(x=>x!==pid);if(!on)z.excl.push(pid);save();render()};
 A.zExtra=async i=>{const z=ZK(),e=i==null?{l:'',v:'',cur:'AED'}:z.extra[i];
-  const r=await askForm(i==null?'بند إضافي للزكاة':'تعديل بند',[{k:'l',l:'الوصف (نقد بالبيت، ذهب للادخار، بضاعة تجارة…)',v:e.l,req:1},{k:'v',l:'القيمة',t:'number',v:e.v,req:1},{k:'cur',l:'العملة',t:'select',o:cfgS().currencies,v:e.cur||'AED'}],{ok:'حفظ'});if(!r)return;
+  const r=await askForm(i==null?'بند إضافي للزكاة':'تعديل بند',[{k:'l',l:'الوصف (نقد بالبيت، ذهب للادخار، بضاعة تجارة…)',v:e.l,req:1},{k:'v',l:'القيمة',t:'number',v:e.v,req:1},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:cfgS().currencies,v:e.cur||'AED'}],{ok:'حفظ'});if(!r)return;
   const o={l:r.l,v:num(r.v),cur:r.cur};if(i==null)z.extra.push(o);else z.extra[i]=o;save();render()};
 A.zExtraDel=i=>{const z=ZK();const [x]=z.extra.splice(i,1);save();render();toast('انحذف',()=>{z.extra.splice(i,0,x);save();render()})};
 A.zPay=async()=>{const z=ZK(),c=zakatCalc();
-  const r=await askForm('تسجيل دفع زكاة',[{k:'date',l:'التاريخ',t:'date',v:today(),req:1},{k:'amt',l:'المبلغ',t:'number',v:Math.round(c.zakat*100)/100||'',req:1},{k:'cur',l:'العملة',t:'select',o:cfgS().currencies,v:'AED'},{k:'acct',l:'انخصمت من حساب؟',t:'select',o:[{v:'',l:'— لا (نقداً)'},...accSorted().map(a=>({v:a.id,l:accFull(a)}))],v:''},{k:'note',l:'لمين / ملاحظات',v:''}],{ok:'حفظ'});if(!r)return;
+  const r=await askForm('تسجيل دفع زكاة',[{k:'date',l:'التاريخ',t:'date',v:today(),req:1},{k:'amt',l:'المبلغ',t:'number',v:Math.round(c.zakat*100)/100||'',req:1},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:cfgS().currencies,v:'AED'},{k:'acct',l:'انخصمت من حساب؟',t:'select',o:[{v:'',l:'— لا (نقداً)'},...accSorted().map(a=>({v:a.id,l:accFull(a)}))],v:''},{k:'note',l:'لمين / ملاحظات',v:''}],{ok:'حفظ'});if(!r)return;
   const snap=JSON.stringify(S),id=uid(),p={id,date:r.date,amt:num(r.amt),cur:r.cur,acct:r.acct,note:r.note,hawl:z.hawl};z.paid.push(p);
   if(r.acct){const a=acct(r.acct),amt=Math.round(conv(p.amt,p.cur,a.cur,p.date)*100)/100;S.tx.push({id:uid(),zk:id,date:p.date,type:'exp',desc:'زكاة'+(p.note?' – '+p.note:''),frm:{kind:'acct',id:a.id,amt,cur:a.cur},cat:'زكاة',fee:0,note:'',aed:Math.round(toAED(amt,a.cur,p.date)*100)/100});learn('cats','زكاة')}
   save();render();toast('✓ انسجّل دفع الزكاة',()=>{S=JSON.parse(snap);save();render()})};
@@ -2073,10 +2088,10 @@ const members=()=>S.people.filter(p=>p.fam).sort((a,b)=>(a.order||99)-(b.order||
 const memTx=id=>S.tx.filter(t=>t.mem===id);
 const memAmt=t=>t.aed||0;
 A.memAdd=async()=>{const others=[...S.people].filter(p=>!p.fam&&p.kind!=='item').sort(byName);
-  const r=await askForm('فرد جديد بالعائلة',[{k:'name',l:'الاسم (أو اختار من جهات التعامل تحت)',v:''},{k:'pick',l:'أو اختار شخص موجود',t:'select',o:[{v:'',l:'—'},...others.map(p=>({v:p.id,l:p.name}))],v:''},{k:'rel',l:'صلة القرابة',t:'select',o:cfgS().rels,v:'ابن'},{k:'allow',l:'ميزانية شهرية (اختياري)',t:'number',v:''},{k:'cur',l:'عملة الميزانية',t:'select',o:cfgS().currencies,v:'AED'}],{ok:'إضافة',check:v=>v.name||v.pick?null:'اكتب الاسم أو اختار شخص'});
+  const r=await askForm('فرد جديد بالعائلة',[{k:'name',l:'الاسم (أو اختار من جهات التعامل تحت)',v:''},{k:'pick',l:'أو اختار شخص موجود',t:'select',o:[{v:'',l:'—'},...others.map(p=>({v:p.id,l:p.name}))],v:''},{k:'rel',l:'صلة القرابة',t:'select',addL:'rels',o:cfgS().rels,v:'ابن'},{k:'allow',l:'ميزانية شهرية (اختياري)',t:'number',v:''},{k:'cur',l:'عملة الميزانية',t:'select',addL:'currencies',o:cfgS().currencies,v:'AED'}],{ok:'إضافة',check:v=>v.name||v.pick?null:'اكتب الاسم أو اختار شخص'});
   if(!r)return;let p=r.pick&&person(r.pick);if(!p){p={id:uid(),name:r.name,tag:'عائلة',rel:r.rel,country:ST.ctry||'',cur:'AED',phone:'',note:''};S.people.push(p)}
   p.fam=true;p.rel=r.rel||p.rel;p.allow=num(r.allow)||0;p.allowCur=r.cur;save();render();toast('✓ انضاف '+p.name+' لأفراد العائلة')};
-A.memEdit=async id=>{const p=person(id);const r=await askForm('تعديل – '+p.name,[{k:'name',l:'الاسم',v:p.name,req:1},{k:'rel',l:'صلة القرابة',t:'select',o:cfgS().rels,v:p.rel||''},{k:'allow',l:'ميزانية شهرية (اختياري)',t:'number',v:p.allow||''},{k:'cur',l:'عملة الميزانية',t:'select',o:cfgS().currencies,v:p.allowCur||'AED'},{k:'order',l:'الترتيب بالقائمة',t:'number',v:p.order||''}],{ok:'حفظ'});
+A.memEdit=async id=>{const p=person(id);const r=await askForm('تعديل – '+p.name,[{k:'name',l:'الاسم',v:p.name,req:1},{k:'rel',l:'صلة القرابة',t:'select',addL:'rels',o:cfgS().rels,v:p.rel||''},{k:'allow',l:'ميزانية شهرية (اختياري)',t:'number',v:p.allow||''},{k:'cur',l:'عملة الميزانية',t:'select',addL:'currencies',o:cfgS().currencies,v:p.allowCur||'AED'},{k:'order',l:'الترتيب بالقائمة',t:'number',v:p.order||''}],{ok:'حفظ'});
   if(!r)return;p.name=r.name;p.rel=r.rel;p.allow=num(r.allow)||0;p.allowCur=r.cur;p.order=num(r.order)||0;save();render()};
 A.memRemove=async id=>{const p=person(id);if(!(await ask(`تشيل ${p.name} من أفراد العائلة؟ مصاريفه بتضل مسجّلة، وبيرجع جهة تعامل عادية.`,{title:'إزالة',ok:'إزالة'})))return;p.fam=false;if(ST.mem===id)ST.mem=null;save();render()};
 A.memExp=(id,cat)=>{const a=S.accounts.find(x=>x.country===(person(id)||{}).country)||S.accounts[0];openEntry(null,{type:'exp',mem:id,cat:cat||'',frm:a?{kind:'acct',id:a.id,amt:'',cur:a.cur}:null})};
@@ -2163,7 +2178,7 @@ A.wipeGo=()=>{const ks=[...document.querySelectorAll('.wk:checked')].map(x=>x.va
   const ids=new Set(S.people.map(p=>p.id));S.docs=S.docs.filter(d=>ids.has(d.person));S.leases=S.leases.filter(l=>ids.has(l.tenant));S.tx=S.tx.filter(t=>!txHits(t,l=>l.kind==='party'&&!ids.has(l.id)));
   ST.person=null;ST.acct=null;ST.prop=null;ST.mem=null;dlgClose();save();render();toast('✓ انمسح. النسخة الاحتياطية نزلت على جهازك',()=>{S=JSON.parse(snap);save();render()})};
 A.addPerson=async selId=>{
-  const r=await askForm('➕ إضافة اسم جديد',[{k:'name',l:'الاسم',req:1},{k:'country',l:'البلد',t:'select',o:[{v:'',l:'—'},...countryOpts()],v:ST.ctry||''},{k:'tag',l:'التصنيف',t:'select',o:cfgS().tags,v:'متعامل'}],{ok:'إضافة',
+  const r=await askForm('➕ إضافة اسم جديد',[{k:'name',l:'الاسم',req:1},{k:'country',l:'البلد',t:'select',addL:'countries',o:[{v:'',l:'—'},...countryOpts()],v:ST.ctry||''},{k:'tag',l:'التصنيف',t:'select',addL:'tags',o:cfgS().tags,v:'متعامل'}],{ok:'إضافة',
     check:v=>{const b=nz(v.name),sim=S.people.filter(p=>{const a=nz(p.name);return a===b||(a.length>=4&&b.length>=4&&lev(a,b)<=1)||(b.length>=3&&(a.includes(b)||b.includes(a)))});
       if(sim.length&&UI.simWarn!==b){UI.simWarn=b;return `⚠️ فيه أسماء مشابهة: ${sim.slice(0,4).map(p=>p.name).join('، ')}. إذا هو نفسه، سكّر واختاره من القائمة. وإذا متأكد إنه شخص جديد، اضغط "إضافة" مرة ثانية.`}return null}});
   UI.simWarn=null;if(!r)return;const p={id:uid(),name:norm(r.name),tag:r.tag,rel:'',country:r.country,cur:'AED',phone:'',note:'',created:today()};S.people.push(p);save();
@@ -2270,7 +2285,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L25';
+const APP_VER='L26';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);

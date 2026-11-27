@@ -639,11 +639,22 @@ function ask(msg,{title='تأكيد',ok='متابعة',danger=false,cancel='إل
   $('#dok').onclick=()=>{const r=UI.res;dlgClose();r&&r(true)};
 })}
 const info=(msg,title='تنبيه')=>ask(msg,{title,ok:'تمام',cancel:''});
+/* ＋ إضافة سريعة لأي قائمة بنفس المكان (بدون ما تطلع من الشاشة) */
+function addWrap(inp,id,key){return `<div class="addw" data-for="${id}" style="display:flex;gap:6px">${inp.replace('<select ','<select style="flex:1" ')}<button type="button" class="btn sec sm" title="مش موجود؟ أضفه" onclick="inlAdd('${id}','${key}')">＋</button></div>`}
+function listAdd(key,v){const c=cfgS();if(key==='countries'){c.countries=c.countries||{};if(!Object.keys(c.countries).some(k=>k===v||c.countries[k]===v))c.countries[v]=v;return Object.keys(c.countries).find(k=>k===v||c.countries[k]===v)}
+  c[key]=c[key]||[];const ex=c[key].find(x=>String(x).trim()===v);if(!ex)c[key].push(v);return ex||v}
+function inlAdd(id,key){const sel=document.getElementById(id);if(!sel)return;const w=sel.closest('.addw')||sel.parentNode;if(w.querySelector('.inla'))return;
+  const box=document.createElement('div');box.className='inla';box.style.cssText='display:flex;gap:6px;margin-top:6px';
+  box.innerHTML='<input type="text" placeholder="اكتب الاسم الجديد" style="flex:1"><button type="button" class="btn sm">إضافة</button><button type="button" class="btn sec sm">إلغاء</button>';w.after(box);
+  const inp=box.querySelector('input'),done=()=>{const v=norm(inp.value);if(!v)return inp.focus();const k=listAdd(key,v);
+    if(![...sel.options].some(o=>o.value===k)){const o=document.createElement('option');o.value=k;o.textContent=v;sel.appendChild(o)}sel.value=k;sel.dispatchEvent(new Event('change',{bubbles:true}));box.remove();toast('✓ انضاف: '+v)};
+  box.children[1].onclick=done;box.children[2].onclick=()=>box.remove();inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();done()}if(e.key==='Escape'){e.stopPropagation();box.remove()}};inp.focus()}
 function askForm(title,fields,{ok='حفظ',check,note}={}){return new Promise(res=>{
   UI.res=res;
   const h=fields.map(f=>{const id='dq_'+f.k;
-    const inp=f.t==='select'?`<select id="${id}">${f.o.map(o=>{const ov=o.v??o,ol=o.l??o;return `<option value="${esc(ov)}" ${String(ov)===String(f.v??'')?'selected':''}>${esc(ol)}</option>`}).join('')}</select>`
-     :`<input id="${id}" type="${f.t||'text'}" ${f.t==='number'?'step="any"':''} value="${esc(f.v??'')}" ${f.ph?`placeholder="${esc(f.ph)}"`:''} autocomplete="off">`;
+    let inp=f.t==='select'?`<select id="${id}">${f.o.map(o=>{const ov=o.v??o,ol=o.l??o;return `<option value="${esc(ov)}" ${String(ov)===String(f.v??'')?'selected':''}>${esc(ol)}</option>`}).join('')}</select>`
+     :`<input id="${id}" type="${f.t||'text'}" ${f.t==='number'?'step="any"':''} value="${esc(f.v??'')}" ${f.ph?`placeholder="${esc(f.ph)}"`:''} autocomplete="off" ${f.dl?`list="dl_${id}"`:''}>${f.dl?`<datalist id="dl_${id}">${f.dl.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`:''}`;
+    if(f.t==='select'&&f.addL)inp=addWrap(inp,id,f.addL);
     return `<div class="${fields.length<3||f.wide?'fw':''}"><label for="${id}">${esc(f.l)}${f.req?' <b class="neg">*</b>':''}</label>${inp}</div>`}).join('');
   dlg(`<form id="dqf" novalidate><div class="dhd"><h3>${esc(title)}</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${note?`<div class="note">${note}</div>`:''}<div class="fgrid">${h}</div><div class="err" id="dqerr"></div><div class="dft"><button class="btn" type="submit">${esc(ok)}</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div></form>`);
   $('#dqf').onsubmit=async ev=>{ev.preventDefault();const v={};
@@ -743,6 +754,7 @@ function openForm(title,fields,row,onSave){
     else if(f.t==='list')inp=`<input id="${id}" list="dl_${f.k}" value="${esc(v[f.k]??'')}" ${f.dep?`data-dep="${f.dep}"`:''}><datalist id="dl_${f.k}">${(f.o(v)).map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`;
     else if(f.t==='textarea')inp=`<textarea id="${id}" rows="2">${esc(v[f.k]??'')}</textarea>`;
     else inp=`<input id="${id}" type="${f.t||'text'}" ${f.t==='number'?'step="any"':''} value="${esc(v[f.k]??f.d??'')}">`;
+    if(f.t==='select'&&f.addL&&!f.addP&&!f.addFn)inp=addWrap(inp,id,f.addL);
     if(f.t==='select'&&(f.addP||f.addFn))inp=`<div style="display:flex;gap:6px">${inp.replace('<select ','<select style="flex:1" ')}<button type="button" class="btn sec sm" title="مش موجود؟ أضفه" onclick="${f.addFn||'A.addPerson'}('${id}')">＋ جديد</button></div>`;
     return `<div data-wrap="${f.k}" data-more="${f.more?1:''}" class="${f.t==='textarea'||f.wide?'fw':''}"><label for="${id}">${f.l}${f.req?' <b class="neg">*</b>':''}</label>${inp}</div>`;
   }).join('');
@@ -2125,7 +2137,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v27';
+const APP_VER='v28';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
