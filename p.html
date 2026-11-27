@@ -620,9 +620,9 @@ A.create=async()=>{
   E('جاري الإنشاء…');
   try{
     let st=emptyState();const f=$('#seed').files[0];
-    if(f){st=JSON.parse(await f.text())}
+    if(f){st=JSON.parse(await f.text());if(st&&st.pw&&st.d)return E('هذا ملف بيانات مشفّر جاهز، مش ملف بيانات أولية. لا تنشئ قاعدة جديدة منه: افتحه من "فتح ملف" أو ارفعه لـ Dropbox.')}
     st.settings=st.settings||emptyState().settings;st.settings.email=em;
-    if(MODE==='dbx'){DBX.rev=await dbxRev();if(DBX.rev&&!(await ask('فيه ملف بيانات في Dropbox. إنشاء قاعدة جديدة بيستبدله.',{title:'استبدال',ok:'استبدال',danger:true})))return E('')}
+    if(MODE==='dbx'){DBX.rev=await dbxRev();if(DBX.rev&&!(await ask('⚠️ فيه ملف بيانات موجود على Dropbox فيه كل حساباتك. إنشاء قاعدة جديدة بيكتب فوقه وبتصير القاعدة فاضية. إذا بدك تفتح بياناتك ارجع واكتب الباسورد بس.',{title:'تحذير: استبدال كل البيانات',ok:'متأكد، استبدل',danger:true})))return E('')}
     else if(FSA){FH=await showSaveFilePicker({suggestedName:'Jourish_Home.data',types:[{description:'Jourish data',accept:{'application/octet-stream':['.data']}}]});await idbSet('fh',FH)}else FH=null;
     const raw=crypto.getRandomValues(new Uint8Array(32));DEK=await importDek(raw);
     const rec=newRecKey();
@@ -2190,7 +2190,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L18';
+const APP_VER='L19';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
