@@ -1157,7 +1157,7 @@ function openEntry(row,pre){
   if(!S.accounts.length)return info('أضف حساب بنكي واحد على الأقل أول (من صفحة الحسابات).');
   const v=row||Object.assign({type:'t_pay',date:UI.lastDate||today()},pre||{});
   const cs=cfgS().currencies,curSel=(id,sel)=>`<select id="${id}" onchange="entCalc('cur')">${cs.map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('')}</select>`;
-  UI.ent={row:row?row.id:null,fk:v.frm?(v.frm.via||v.frm.id):null,tk:v.to?(v.to.via||v.to.id):null,own:(v.frm&&v.frm.via?v.frm.id:v.to&&v.to.via?v.to.id:''),edit:!!row,mem:v.mem||'',recurId:v.recurId||null,lease:v.lease||'',prop:v.prop||'',fc:v.frm&&v.frm.cur,tc:v.to&&v.to.cur};
+  UI.ent={fund:v.fund||'',row:row?row.id:null,fk:v.frm?(v.frm.via||v.frm.id):null,tk:v.to?(v.to.via||v.to.id):null,own:(v.frm&&v.frm.via?v.frm.id:v.to&&v.to.via?v.to.id:''),edit:!!row,mem:v.mem||'',recurId:v.recurId||null,lease:v.lease||'',prop:v.prop||'',fc:v.frm&&v.frm.cur,tc:v.to&&v.to.cur};
   $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true" class="entd" style="max-width:780px"><div class="dhd"><h3>${row?'✏️ تعديل حركة':'⚡ حركة فلوس جديدة'}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>
    <div class="etypes" id="e_types">${Object.keys(TY).map(k=>`<span class="tab ${k===v.type?'on':''}" data-k="${k}" title="${esc(TY[k].d||'')}" onclick="entType('${k}')"><i>${TY[k].ic}</i><span>${TY[k].l}</span></span>`).join('')}</div><div class="etyd mut" id="e_tyd"></div>
    <input type="hidden" id="e_type" value="${v.type}">
@@ -1204,14 +1204,22 @@ function entOwn(init){const b=$('#e_ownb');if(!b)return;const k=$('#e_type').val
   const cur=init?(UI.ent.own||''):($('#e_own')?$('#e_own').value:''),pay=k==='t_pay';
   const L=S.people.filter(p=>p.kind!=='item').map(p=>({p,n:pNet(p)})).sort((a,b)=>pay?(a.n-b.n):(b.n-a.n)||byName(a.p,b.p));
   const lab=x=>{const bb=partyBals(x.p),ks=Object.keys(bb);return esc(x.p.name)+(ks.length?' — '+ks.map(c=>(bb[c]<0?'إله ':'عليه ')+fmt(Math.abs(bb[c]))+' '+c).join(' + '):'')};
-  b.innerHTML=`<div class="esec eown"><label for="e_own">💼 ${pay?'هالفلوس من أمانة مين؟':'هالفلوس لأمانة مين؟ (اللي دفع فعلياً اختاره فوق)'}</label><div style="display:flex;gap:6px"><select id="e_own" style="flex:1" onchange="entHb();entImpact()"><option value="">— ${pay?'دفعة عادية (بتصير عليه هو)':'استلام عادي (بتصير إله هو)'}</option><optgroup data-am="1" label="💼 الأمانات والعهد">${L.filter(x=>isAm(x.p)).map(x=>`<option value="${x.p.id}" ${x.p.id===cur?'selected':''}>${lab(x)}</option>`).join('')}</optgroup><optgroup label="👥 أشخاص">${L.filter(x=>!isAm(x.p)).map(x=>`<option value="${x.p.id}" ${x.p.id===cur?'selected':''}>${lab(x)}</option>`).join('')}</optgroup></select><button type="button" class="btn sec sm" title="أمانة جديدة" onclick="A.newAmana('e_own')">＋ أمانة</button></div>
+  b.innerHTML=`<div class="esec eown"><label for="e_own">💼 ${pay?'هالفلوس من أمانة مين؟':'هالفلوس لأمانة مين؟ (اللي دفع فعلياً اختاره فوق)'}</label><div style="display:flex;gap:6px"><select id="e_own" style="flex:1" onchange="entHb();entImpact();entFund()"><option value="">— ${pay?'دفعة عادية (بتصير عليه هو)':'استلام عادي (بتصير إله هو)'}</option><optgroup data-am="1" label="💼 الأمانات والعهد">${L.filter(x=>isAm(x.p)).map(x=>`<option value="${x.p.id}" ${x.p.id===cur?'selected':''}>${lab(x)}</option>`).join('')}</optgroup><optgroup label="👥 أشخاص">${L.filter(x=>!isAm(x.p)).map(x=>`<option value="${x.p.id}" ${x.p.id===cur?'selected':''}>${lab(x)}</option>`).join('')}</optgroup></select><button type="button" class="btn sec sm" title="أمانة جديدة" onclick="A.newAmana('e_own')">＋ أمانة</button></div>
    <div class="mut" style="font-size:12px;margin-top:4px">مثال: استلمت من فيصل 2500، وسلّمت منها لمحمد 500 → اختار هون «فيصل». محمد بيضل رصيده زي ما هو، وفيصل بينقص إله عندك. وبالكشف بتطلع «استلمت» و«سلّمت».</div></div>`}
+/* 📂 الحصة / مسحوب من: لما الحركة على أمانة */
+const entAmId=()=>{const k=$('#e_type').value,o=$('#e_own')&&$('#e_own').value;if(o&&isAm(person(o)))return o;const el=k==='t_pay'?$('#e_to_id'):k==='t_recv'?$('#e_from_id'):null;return el&&isAm(person(el.value))?el.value:''};
+const amFunds=id=>[...new Set(S.tx.filter(x=>x.fund&&[x.frm,x.to].some(l=>l&&l.kind==='party'&&l.id===id)).map(x=>x.fund))];
+function entFund(){const b=$('#e_ownb');if(!b)return;let w=$('#e_fundw');const id=entAmId();
+  if(!id){if(w)w.remove();return}
+  if(!w){w=document.createElement('div');w.id='e_fundw';w.className='esec';b.appendChild(w)}
+  const cur=$('#e_fund')?$('#e_fund').value:(UI.ent.fund||'');
+  w.innerHTML=`<label for="e_fund">📂 الحصة / مسحوب من <span class="mut" style="font-weight:400">(اختياري: لمين هالمبلغ من حصص الأمانة)</span></label><input id="e_fund" list="dl_fund" value="${esc(cur)}" placeholder="مثلاً: حصة فيصل، وصية أمي…"><datalist id="dl_fund">${amFunds(id).map(f=>`<option value="${esc(f)}">`).join('')}</datalist>`}
 function entLeg(id,init){
   const el=$('#'+id);if(!el)return;const side=id.includes('from')?'from':'to',c=$('#e_cur_'+side),T=TY[$('#e_type').value],kind=side==='from'?T.f:T.t;
   if(kind==='acct'){const a=acct(el.value);if(a){c.value=a.cur;c.disabled=true}}
   else{c.disabled=false;const p=person(el.value),keep=init&&(UI.ent.edit||(side==='from'?UI.ent.fc:UI.ent.tc));if(p&&!keep)c.value=p.cur||c.value}
   if(!(init&&UI.ent.edit))entCalc('cur');
-  entHb();entImpact();
+  entHb();entImpact();entFund();
 }
 function entCalc(src){entCalc0(src);entImpact()}
 /* 🧮 أثر الحركة على الأرصدة: قبل ← بعد، لحسابي وللطرف الثاني */
@@ -1251,7 +1259,8 @@ async function entSave(){
   if(k==='rent'||k==='rent_p'){const l=lease($('#e_lease')&&$('#e_lease').value);if(!l)return E2('اختر عقد الإيجار');t.lease=l.id;t.prop=l.prop;t.cat='إيجار'}
   else if($('#e_prop')&&$('#e_prop').value)t.prop=$('#e_prop').value;
   if(T.f&&T.t&&t.frm.kind===t.to.kind&&t.frm.id===t.to.id)return E2('المصدر والوجهة نفس الشي');
-  {const ow=$('#e_own')&&$('#e_own').value,L=k==='t_pay'?t.to:k==='t_recv'?t.frm:null;if(ow&&L&&L.kind==='party'){if(ow===L.id)return E2('صاحب الفلوس هو نفسه الشخص. خلّيها «عادية».');L.via=L.id;L.id=ow;if(!t.desc)t.desc=(k==='t_pay'?'تسليم لـ ':'استلام من ')+pName(L.via)+' على حساب '+pName(ow)}}
+  {const ow=$('#e_own')&&$('#e_own').value,L=k==='t_pay'?t.to:k==='t_recv'?t.frm:null;if(ow&&L&&L.kind==='party'){if(ow===L.id)return E2('صاحب الفلوس هو نفسه الشخص. خلّيها «عادية».');L.via=L.id;L.id=ow;if(!t.desc)t.desc=(k==='t_pay'?'تسليم لـ ':'استلام من ')+pName(L.via)+' على حساب '+pName(ow)}
+   const PL=k==='t_pay'?t.to:k==='t_recv'?t.frm:null,fv=$('#e_fund')?norm($('#e_fund').value):'';if(fv&&PL&&PL.kind==='party'&&isAm(person(PL.id)))t.fund=fv}
   const base=t.frm||t.to;t.aed=Math.round(base.amt*rateAED(base.cur,date)*100)/100;
   if(!old){const dup=S.tx.find(x=>x.date===date&&x.type===k&&Math.abs((x.aed||0)-t.aed)<0.01);if(dup&&!(await ask(`فيه حركة بنفس التاريخ والنوع والمبلغ: "${dup.desc||tyL(dup.type)}". متأكد إنها حركة ثانية؟`,{title:'حركة مكررة؟',ok:'نعم، احفظها'})))return}
   if(k==='t_pay'&&$('#e_hb')&&$('#e_hb').checked&&t.frm&&t.frm.kind==='acct'){const a=acct(t.frm.id),who=person(t.to.id);E2('جاري التسجيل بالحبايل…');
@@ -2263,11 +2272,13 @@ const AM_TAG='أمانة / عهدة';
 const isAm=p=>!!p&&p.tag===AM_TAG;
 const amList=()=>S.people.filter(isAm).sort(byName);
 /* ملخص أمانة: استلمت / سلّمت / الباقي لكل عملة + المصادر والمستلمين */
-function amSum(p){const rows=partyStmt(p),T={},src={},dst={};
-  rows.forEach(r=>{if(r.via)return;const x=T[r.cur]=T[r.cur]||{inn:0,out:0};
+function amSum(p){const rows=partyStmt(p),T={},src={},dst={},F={};
+  rows.forEach(r=>{if(r.via)return;const x=T[r.cur]=T[r.cur]||{inn:0,out:0},fk=(r.t.fund||'— بدون حصة')+(Object.keys(T).length>1?' ('+r.cur+')':''),fx=F[fk]=F[fk]||{inn:0,out:0,cur:r.cur};if(r.v<0)fx.inn+=-r.v;else fx.out+=r.v;
     if(r.v<0){x.inn+=-r.v;const g=r.t.frm&&r.t.frm.via?pName(r.t.frm.via):r.t.type==='t_recv'?'(مباشرة)':tyL(r.t.type);src[g]=(src[g]||0)+(-r.v)}
     else{x.out+=r.v;const g=r.t.to&&r.t.to.via?pName(r.t.to.via):tyL(r.t.type);dst[g]=(dst[g]||0)+r.v}});
-  const last=rows.length?rows[rows.length-1].date:'';return{rows,T,src,dst,last}}
+  const last=rows.length?rows[rows.length-1].date:'';return{rows,T,src,dst,F,last}}
+const amFundRows=s=>Object.keys(s.F).map(k=>({k,...s.F[k],left:s.F[k].inn-s.F[k].out}));
+const amHasF=s=>Object.keys(s.F).some(k=>!k.startsWith('— بدون'));
 const amLeft=(T,c)=>T[c].inn-T[c].out;
 const amTxt=T=>Object.keys(T).map(c=>{const l=amLeft(T,c);return Math.abs(l)<0.005?'<span class="pos">خلصت ✓</span>':l>0?`<b>${fmt(l)}</b> ${c} <span class="mut">باقي عندي</span>`:`<b class="neg">${fmt(-l)}</b> ${c} <span class="neg">دافع من جيبي</span>`}).join('<br>')||'<span class="mut">ما فيه حركات</span>';
 R.amana=()=>{const L=amList();
@@ -2276,6 +2287,7 @@ R.amana=()=>{const L=amList();
      ${cs.length?`<div class="sumlist" style="margin-top:10px">${cs.map(c=>`<div><span>📥 استلمت (${c})</span><b>${fmt(s.T[c].inn)}</b></div><div><span>📤 سلّمت (${c})</span><b>${fmt(s.T[c].out)}</b></div>`).join('')}</div>`:''}
      ${Object.keys(s.src).length?`<div class="mut" style="font-size:12.5px;margin-top:8px">📥 <b>من:</b> ${Object.keys(s.src).map(k=>esc(k)+' '+fmt(s.src[k])).join(' · ')}</div>`:''}
      ${Object.keys(s.dst).length?`<div class="mut" style="font-size:12.5px;margin-top:4px">📤 <b>لـ:</b> ${Object.keys(s.dst).map(k=>esc(k)+' '+fmt(s.dst[k])).join(' · ')}</div>`:''}
+     ${amHasF(s)?`<details class="more" style="margin-top:10px"><summary>📂 الحصص (${Object.keys(s.F).length})</summary>${table([{l:'الحصة',f:x=>esc(x.k)},{l:'📥 وصل',n:1,f:x=>x.inn?fmt(x.inn):''},{l:'📤 انصرف',n:1,f:x=>x.out?fmt(x.out):''},{l:'الباقي',n:1,f:x=>`<span class="${x.left<-0.005?'neg':''}">${fmt(x.left)}</span>`}],amFundRows(s))}</details>`:''}
      <div class="tool" style="margin:10px 0 0"><button class="btn sm" onclick="A.amIn('${p.id}')">📥 استلمت للأمانة</button><button class="btn sm" onclick="A.amOut('${p.id}')">📤 سلّمت منها</button><span style="flex:1"></span><button class="btn sec sm" onclick="A.repAmana('${p.id}')">🖨 تقرير</button><button class="btn sec sm" data-a="person" data-id="${p.id}">الكشف</button><button class="btn sec sm" data-a="edit" data-t="people" data-id="${p.id}">تعديل</button></div></section>`}).join('');
   let tot={};L.forEach(p=>{const s=amSum(p);Object.keys(s.T).forEach(c=>tot[c]=(tot[c]||0)+amLeft(s.T,c))});
   return sumBox({l:'الأمانات والعهد',v:L.length,s:'فلوس وصلتني من ناس عشان أوصّلها لغيرهم'},Object.keys(tot).map(c=>({l:'الباقي عندي بـ '+c,v:fmt(tot[c])})))+
@@ -2294,7 +2306,8 @@ A.repAmana=(id,f,t)=>{const p=person(id),s=amSum(p),rows=s.rows.filter(r=>!r.via
   const who=r=>r.v<0?(r.t.frm&&r.t.frm.via?pName(r.t.frm.via):'—'):(r.t.to&&r.t.to.via?pName(r.t.to.via):'—'),ac=r=>{const l=r.v<0?r.t.to:r.t.frm;return l&&l.kind==='acct'?accFull(acct(l.id)):''};
   repWin('كشف أمانة – '+p.name,[p.note,perStr(f,t)].filter(Boolean).join(' | '),
    kp(cs.flatMap(c=>[['📥 استلمت ('+c+')',fmt(s.T[c].inn)],['📤 سلّمت ('+c+')',fmt(s.T[c].out)],[amLeft(s.T,c)>=0?'الباقي عندي ('+c+')':'دافع من جيبي ('+c+')',fmt(Math.abs(amLeft(s.T,c)))]]))+
-   rt([{l:'التاريخ',k:'date'},{l:'البيان',f:r=>esc(r.t.desc||tyL(r.t.type))},{l:'من / لمين',f:r=>esc(who(r))},{l:'الحساب',f:r=>esc(ac(r))},{l:'📥 استلمت',n:1,f:r=>r.v<0?fmt(-r.v)+' '+r.cur:''},{l:'📤 سلّمت',n:1,f:r=>r.v>0?fmt(r.v)+' '+r.cur:''},{l:'الباقي',n:1,f:r=>fmt(-r.bal)+' '+r.cur}],rows)+
+   rt([{l:'التاريخ',k:'date'},{l:'البيان',f:r=>esc(r.t.desc||tyL(r.t.type))},{l:'من / لمين',f:r=>esc(who(r))},...(amHasF(s)?[{l:'الحصة',f:r=>esc(r.t.fund||'')}]:[]),{l:'الحساب',f:r=>esc(ac(r))},{l:'📥 استلمت',n:1,f:r=>r.v<0?fmt(-r.v)+' '+r.cur:''},{l:'📤 سلّمت',n:1,f:r=>r.v>0?fmt(r.v)+' '+r.cur:''},{l:'الباقي',n:1,f:r=>fmt(-r.bal)+' '+r.cur}],rows)+
+   (amHasF(s)?'<h3>📂 حسب الحصة</h3>'+rt([{l:'الحصة',k:'k'},{l:'📥 وصل',n:1,f:x=>fmt(x.inn)},{l:'📤 انصرف',n:1,f:x=>fmt(x.out)},{l:'الباقي',n:1,f:x=>fmt(x.left)}],amFundRows(s)):'')+
    (Object.keys(s.src).length?'<h3>📥 حسب المصدر</h3>'+rt([{l:'مين',k:'k'},{l:'المبلغ',n:1,f:x=>fmt(x.v)}],Object.keys(s.src).map(k=>({k,v:s.src[k]}))):'')+
    (Object.keys(s.dst).length?'<h3>📤 حسب المستلم</h3>'+rt([{l:'لمين',k:'k'},{l:'المبلغ',n:1,f:x=>fmt(x.v)}],Object.keys(s.dst).map(k=>({k,v:s.dst[k]}))):'')+
    '<div class="sig"><div>توقيع: ............</div><div>التاريخ: ............</div></div>')};
@@ -2345,7 +2358,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L29';
+const APP_VER='L30';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
