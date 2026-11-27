@@ -20,6 +20,26 @@
  --shadow:0 1px 2px rgba(35,34,42,.06),0 10px 28px rgba(35,34,42,.10);
  --f:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;--fh:"Readex Pro","IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;
 }
+/* ===== نظام النماذج الموحّد ===== */
+.mod>div{border-radius:16px}
+.mod .dhd h3{font-family:var(--fh);font-weight:600;font-size:16.5px}
+.mod .dft{position:sticky;bottom:-18px;background:var(--card);padding:12px 0 6px;margin-top:14px;border-top:1px solid var(--line);z-index:1}
+.mod input,.mod select,.mod textarea{border-radius:10px;min-height:40px}
+.mod label{font-weight:500}
+.fgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 14px;align-items:start}
+.fgrid>.fw,.fgrid>details,.fgrid>.note,.fgrid>.alert{grid-column:1/-1}
+.fgrid>.hide{display:none}
+details.more{border-radius:12px;background:var(--sunk);border-style:solid;padding:6px 14px 12px}
+details.more summary{cursor:pointer;font-weight:600;padding:4px 0;color:var(--mut)}
+.etypes{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;margin-bottom:8px}
+.etypes .tab{display:flex;align-items:center;gap:7px;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.25;transition:background .12s,border-color .12s}
+.etypes .tab i{font-style:normal;font-size:16px}.etypes .tab:not(.on):hover{border-color:var(--pri);background:var(--pri2)}
+.eflow{display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);gap:6px;align-items:stretch;margin:12px 0 8px}
+.eflow>.panel{margin:0!important;padding:12px!important;border-top:3px solid var(--line)}.eflow .efrom{border-top-color:var(--neg)}.eflow .eto{border-top-color:var(--pos)}
+.eflow .eh{display:flex;align-items:center;gap:7px;font-family:var(--fh);font-weight:600;font-size:14px;margin-bottom:6px}.eflow .edot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}.efrom .edot{color:var(--neg)}.eto .edot{color:var(--pos)}
+.earw{display:grid;place-items:center;font-size:22px;color:var(--mut)}.eflow.one{grid-template-columns:minmax(0,1fr)}.eflow.one .earw{display:none}
+.esec{background:var(--sunk);border-radius:12px;padding:4px 12px 12px;margin:8px 0}
+@media(max-width:600px){.fgrid{grid-template-columns:minmax(0,1fr)}.eflow{grid-template-columns:minmax(0,1fr)}.earw{transform:rotate(-90deg);height:20px}.mod .dft{bottom:-18px}}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
  --bg:#17161b;--card:#201f26;--sunk:#29272f;--ink:#ebe7ea;--mut:#a39da4;--line:#34313b;
  --pri:#d36a80;--pri-h:#e07d92;--pri2:#3a2129;--pri-ink:#1b0c10;--rose:#c98c8c;
@@ -624,8 +644,8 @@ function askForm(title,fields,{ok='حفظ',check,note}={}){return new Promise(re
   const h=fields.map(f=>{const id='dq_'+f.k;
     const inp=f.t==='select'?`<select id="${id}">${f.o.map(o=>{const ov=o.v??o,ol=o.l??o;return `<option value="${esc(ov)}" ${String(ov)===String(f.v??'')?'selected':''}>${esc(ol)}</option>`}).join('')}</select>`
      :`<input id="${id}" type="${f.t||'text'}" ${f.t==='number'?'step="any"':''} value="${esc(f.v??'')}" ${f.ph?`placeholder="${esc(f.ph)}"`:''} autocomplete="off">`;
-    return `<label for="${id}">${esc(f.l)}${f.req?' <b class="neg">*</b>':''}</label>${inp}`}).join('');
-  dlg(`<form id="dqf" novalidate><div class="dhd"><h3>${esc(title)}</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${note?`<div class="note">${note}</div>`:''}${h}<div class="err" id="dqerr"></div><div class="dft"><button class="btn" type="submit">${esc(ok)}</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div></form>`);
+    return `<div class="${fields.length<3||f.wide?'fw':''}"><label for="${id}">${esc(f.l)}${f.req?' <b class="neg">*</b>':''}</label>${inp}</div>`}).join('');
+  dlg(`<form id="dqf" novalidate><div class="dhd"><h3>${esc(title)}</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${note?`<div class="note">${note}</div>`:''}<div class="fgrid">${h}</div><div class="err" id="dqerr"></div><div class="dft"><button class="btn" type="submit">${esc(ok)}</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div></form>`);
   $('#dqf').onsubmit=async ev=>{ev.preventDefault();const v={};
     fields.forEach(f=>{let x=$('#dq_'+f.k).value;if(f.t!=='password')x=x.trim();v[f.k]=x});
     for(const f of fields)if(f.req&&!v[f.k]){$('#dqerr').textContent='الحقل مطلوب: '+f.l;return}
@@ -713,10 +733,10 @@ function openForm(title,fields,row,onSave){
     const id='f_'+f.k;
     if(f.t==='money'){
       const cur=v.cur||'ILS';
-      return `<label>${f.l}</label><div class="row3"><input type="number" step="any" id="f_orig" value="${v.orig??v.amt??''}" oninput="moneyCalc()">
+      return `<div class="fw esec" data-wrap="${f.k}"><label>${f.l}</label><div class="row3"><input type="number" step="any" id="f_orig" value="${v.orig??v.amt??''}" oninput="moneyCalc()">
       <select id="f_cur" onchange="curChg()">${Object.keys(CURS).map(c=>`<option value="${c}" ${c===cur?'selected':''}>${CURS[c]}</option>`).join('')}</select>
       <input type="number" step="any" id="f_rate" value="${v.rate||rateOf(cur)}" oninput="moneyCalc()" title="سعر الصرف: كم شيقل لكل وحدة"></div>
-      <div class="mut" style="font-size:12px">المبلغ · العملة · سعر الصرف (شيقل لكل وحدة – عدّله يدوياً إذا لزم)</div><div class="ils" id="f_ils"></div>`;
+      <div class="mut" style="font-size:12px">المبلغ · العملة · سعر الصرف (شيقل لكل وحدة – عدّله يدوياً إذا لزم)</div><div class="ils" id="f_ils"></div></div>`;
     }
     let inp='';
     if(f.t==='select')inp=`<select id="${id}" ${f.fill?`onchange="document.getElementById('f_${f.fill}').value=S.settings.rates[this.value]||1"`:''}>${(f.o()).map(o=>{const ov=o.v??o,ol=o.l??o;return `<option value="${esc(ov)}" ${String(v[f.k]??f.d??'')===String(ov)?'selected':''}>${esc(ol)}</option>`}).join('')}</select>`;
@@ -724,13 +744,13 @@ function openForm(title,fields,row,onSave){
     else if(f.t==='textarea')inp=`<textarea id="${id}" rows="2">${esc(v[f.k]??'')}</textarea>`;
     else inp=`<input id="${id}" type="${f.t||'text'}" ${f.t==='number'?'step="any"':''} value="${esc(v[f.k]??f.d??'')}">`;
     if(f.t==='select'&&(f.addP||f.addFn))inp=`<div style="display:flex;gap:6px">${inp.replace('<select ','<select style="flex:1" ')}<button type="button" class="btn sec sm" title="مش موجود؟ أضفه" onclick="${f.addFn||'A.addPerson'}('${id}')">＋ جديد</button></div>`;
-    return `<div data-wrap="${f.k}" data-more="${f.more?1:''}"><label>${f.l}${f.req?' <b class="neg">*</b>':''}</label>${inp}</div>`;
+    return `<div data-wrap="${f.k}" data-more="${f.more?1:''}" class="${f.t==='textarea'||f.wide?'fw':''}"><label for="${id}">${f.l}${f.req?' <b class="neg">*</b>':''}</label>${inp}</div>`;
   }).join('');
-  $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true"><div class="dhd"><h3>${title}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>${h}<div class="err" id="ferr"></div>
+  $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true" style="max-width:${fields.length>3?680:540}px"><div class="dhd"><h3>${title}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div><div class="fgrid">${h}</div><div class="err" id="ferr"></div>
    <div class="dft" id="fft"><button class="btn" id="fsave" type="button">حفظ</button><button class="btn sec" type="button" id="fagain">حفظ وإضافة غيره</button><button class="btn sec" type="button" onclick="closeM()">إلغاء</button><span class="sp"></span><button class="btn sec sm" type="button" onclick="clearForm()">🧹 مسح الحقول</button></div></div></div>`;
   // حقول إضافية داخل "تفاصيل إضافية" + حقول تظهر حسب الحاجة
   const mw=[...document.querySelectorAll('#modal [data-more="1"]')];
-  if(mw.length){const d=document.createElement('details');d.className='more';d.innerHTML='<summary>تفاصيل إضافية (اختياري)</summary>';mw[0].before(d);mw.forEach(w=>d.appendChild(w));if(fields.some(f=>f.more&&v[f.k]))d.open=true}
+  if(mw.length){const d=document.createElement('details');d.className='more';d.innerHTML='<summary>تفاصيل إضافية (اختياري)</summary><div class="fgrid"></div>';mw[0].before(d);mw.forEach(w=>d.lastChild.appendChild(w));if(fields.some(f=>f.more&&v[f.k]))d.open=true}
   const fv=()=>Object.fromEntries(fields.filter(f=>f.t!=='money').map(f=>[f.k,($('#f_'+f.k)||{}).value]));
   const applyShow=()=>{const cur=fv();fields.filter(f=>f.show).forEach(f=>{const w=$(`#modal [data-wrap="${f.k}"]`);if(w)w.classList.toggle('hide',!f.show(cur))})};
   applyShow();
@@ -1132,11 +1152,12 @@ A.pay=(lk,vid)=>{
   const so=paySrcOpts(),grp=[...new Set(so.map(o=>o.g))],ilsAcc=ACC().find(a=>a.cur==='ILS');
   const srcDef=ex.srcKey||UI.lastSrc||(ilsAcc?'acc:'+ilsAcc.id:(so[0]||{}).v);
   const cur=ex.cur||'ILS';UI.payLk=lk||'';
-  $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true"><div class="dhd"><h3>${lk?'تعديل دفعة':'💳 دفعة لمعلم'}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>
-   <label for="py_v">المعلم <b class="neg">*</b></label><select id="py_v" onchange="A.payVend()">${S.vendors.map(v=>`<option value="${v.id}" ${v.id===v0?'selected':''}>${esc(v.name)}</option>`).join('')}</select>
+  $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true" style="max-width:680px"><div class="dhd"><h3>${lk?'✏️ تعديل دفعة':'💳 دفعة لمعلم'}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>
+   <div class="eflow"><div class="panel efrom"><div class="eh"><span class="edot"></span><label for="py_s" style="margin:0;color:inherit">دفعنا من <b class="neg">*</b></label></div><select id="py_s" onchange="A.payCalc()">${grp.map(g=>`<optgroup label="${g}">${so.filter(o=>o.g===g).map(o=>`<option value="${esc(o.v)}" ${o.v===srcDef?'selected':''}>${esc(o.l)}</option>`).join('')}</optgroup>`).join('')}</select></div>
+   <div class="earw" aria-hidden="true">←</div>
+   <div class="panel eto"><div class="eh"><span class="edot"></span><label for="py_v" style="margin:0;color:inherit">للمعلم <b class="neg">*</b></label></div><select id="py_v" onchange="A.payVend()">${S.vendors.map(v=>`<option value="${v.id}" ${v.id===v0?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div></div>
    <div class="row2"><div><label for="py_ph">المرحلة</label><select id="py_ph" onchange="A.payCalc()">${PH().map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div><div><label for="py_d">التاريخ</label><input type="date" id="py_d" value="${ex.date||today()}"></div></div>
-   <label for="py_o">المبلغ <b class="neg">*</b></label><div class="row3"><input type="number" step="any" id="py_o" value="${ex.orig??''}" oninput="A.payCalc()" placeholder="0"><select id="py_c" onchange="$('#py_r').value=rateOf(this.value);A.payCalc()">${Object.keys(CURS).map(c=>`<option value="${c}" ${c===cur?'selected':''}>${CURS[c]}</option>`).join('')}</select><input type="number" step="any" id="py_r" value="${ex.rate||rateOf(cur)}" oninput="A.payCalc()" title="سعر الصرف: كم شيقل لكل وحدة" aria-label="سعر الصرف"></div>
-   <label for="py_s">دفعنا من <b class="neg">*</b></label><select id="py_s" onchange="A.payCalc()">${grp.map(g=>`<optgroup label="${g}">${so.filter(o=>o.g===g).map(o=>`<option value="${esc(o.v)}" ${o.v===srcDef?'selected':''}>${esc(o.l)}</option>`).join('')}</optgroup>`).join('')}</select>
+   <div class="esec"><label for="py_o">المبلغ <b class="neg">*</b> <span class="mut" style="font-weight:400">· العملة · سعر الصرف</span></label><div class="row3"><input type="number" step="any" id="py_o" value="${ex.orig??''}" oninput="A.payCalc()" placeholder="0"><select id="py_c" onchange="$('#py_r').value=rateOf(this.value);A.payCalc()">${Object.keys(CURS).map(c=>`<option value="${c}" ${c===cur?'selected':''}>${CURS[c]}</option>`).join('')}</select><input type="number" step="any" id="py_r" value="${ex.rate||rateOf(cur)}" oninput="A.payCalc()" title="سعر الصرف: كم شيقل لكل وحدة" aria-label="سعر الصرف"></div></div>
    <div class="row2"><div><label for="py_cat">نوع الصرف</label><input id="py_cat" list="py_cats" value="${esc(ex.cat||'')}"><datalist id="py_cats">${catsList().map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div><div><label for="py_desc">البيان</label><input id="py_desc" value="${esc(ex.desc||'')}" placeholder="تلقائي: دفعة لـ…"></div></div>
    <label for="py_n">ملاحظات</label><input id="py_n" value="${esc(ex.note||'')}">
    <div class="alert ok" id="py_calc" style="margin-top:12px"></div>
@@ -1218,12 +1239,13 @@ A.mv=(lk,pre)=>{
   const fo=mvFromOpts(),to=mvToOpts();
   const f0=m.mf||pre.f||UI.lastSrc||(fo[0]||{}).v,t0=m.mt||pre.t||'exp';
   const cur=base.cur||'ILS',o0=base.orig??(base.amt??(pre.amt??''));UI.mvLk=lk||'';
-  $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true"><div class="dhd"><h3>${lk?'تعديل حركة':'⚡ إدخال موحّد'}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>
-   <div class="tabs" id="mv_k" style="margin-bottom:10px">${MVK.map(k=>`<span class="tab" data-k="${k[0]}" onclick="A.mvK('${k[0]}')">${k[1]}</span>`).join('')}</div>
-   <div class="row2"><div><label for="mv_f">من وين طلعت الفلوس؟ <b class="neg">*</b></label>${mvSel('mv_f',fo,f0,'A.mvCalc()')}</div>
-   <div><label for="mv_t">لوين راحت؟ <b class="neg">*</b></label>${mvSel('mv_t',to,t0,'A.mvTo()')}</div></div>
+  $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true" style="max-width:740px"><div class="dhd"><h3>${lk?'✏️ تعديل حركة':'⚡ إدخال موحّد'}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>
+   <div class="etypes tabs" id="mv_k">${MVK.map(k=>`<span class="tab" data-k="${k[0]}" onclick="A.mvK('${k[0]}')">${k[1]}</span>`).join('')}</div>
+   <div class="eflow"><div class="panel efrom"><div class="eh"><span class="edot"></span><label for="mv_f" style="margin:0;color:inherit">من وين طلعت الفلوس؟ <b class="neg">*</b></label></div>${mvSel('mv_f',fo,f0,'A.mvCalc()')}</div>
+   <div class="earw" aria-hidden="true">←</div>
+   <div class="panel eto"><div class="eh"><span class="edot"></span><label for="mv_t" style="margin:0;color:inherit">لوين راحت؟ <b class="neg">*</b></label></div>${mvSel('mv_t',to,t0,'A.mvTo()')}</div></div>
    <div class="row2"><div><label for="mv_d">التاريخ</label><input type="date" id="mv_d" value="${m.date||base.date||today()}"></div><div><label for="mv_ph">المرحلة</label><select id="mv_ph" onchange="A.mvCalc()">${PH().map(p=>`<option value="${p.id}" ${p.id===(base.phase||curPh())?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div></div>
-   <label for="mv_o">المبلغ <b class="neg">*</b></label><div class="row3"><input type="number" step="any" id="mv_o" value="${o0}" oninput="A.mvCalc()" placeholder="0"><select id="mv_c" onchange="$('#mv_r').value=rateOf(this.value);A.mvCalc()">${Object.keys(CURS).map(c=>`<option value="${c}" ${c===cur?'selected':''}>${CURS[c]}</option>`).join('')}</select><input type="number" step="any" id="mv_r" value="${base.rate||rateOf(cur)}" oninput="A.mvCalc()" title="سعر الصرف: كم شيقل لكل وحدة" aria-label="سعر الصرف"></div>
+   <div class="esec"><label for="mv_o">المبلغ <b class="neg">*</b> <span class="mut" style="font-weight:400">· العملة · سعر الصرف</span></label><div class="row3"><input type="number" step="any" id="mv_o" value="${o0}" oninput="A.mvCalc()" placeholder="0"><select id="mv_c" onchange="$('#mv_r').value=rateOf(this.value);A.mvCalc()">${Object.keys(CURS).map(c=>`<option value="${c}" ${c===cur?'selected':''}>${CURS[c]}</option>`).join('')}</select><input type="number" step="any" id="mv_r" value="${base.rate||rateOf(cur)}" oninput="A.mvCalc()" title="سعر الصرف: كم شيقل لكل وحدة" aria-label="سعر الصرف"></div></div>
    <div class="row2"><div id="mv_catw"><label for="mv_cat">نوع الصرف</label><input id="mv_cat" list="mv_cats" value="${esc(ex.cat||base.cat||'')}"><datalist id="mv_cats">${catsList().map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div><div><label for="mv_desc">البيان</label><input id="mv_desc" value="${esc(m.desc||base.desc||'')}" placeholder="تلقائي"></div></div>
    <label for="mv_n">ملاحظات</label><input id="mv_n" value="${esc(ex.note||base.note||'')}">
    <div class="alert ok" id="mv_calc" style="margin-top:12px"></div>
@@ -2103,7 +2125,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v26';
+const APP_VER='v27';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
