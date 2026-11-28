@@ -347,7 +347,7 @@ body.fit #page>.tw.fitw th{top:0}
   <main>
     <div class="top">
       <button class="icob mob" onclick="$('#nav').classList.toggle('open')" aria-label="القائمة">☰</button>
-      <button class="icob" id="backb" onclick="history.back()" title="رجوع" aria-label="رجوع">›</button>
+      <button class="icob" id="backb" onclick="history.back()" title="رجوع" aria-label="رجوع">›</button><a class="btn sec sm" id="t_life" href="p.html" title="ارجع لبرنامجي الشخصي" style="white-space:nowrap;text-decoration:none">↩ حياتي</a>
       <div class="crumb" id="crumb"><h1 id="ptitle"></h1></div>
       <button class="sbtn" onclick="A.search()" aria-label="بحث">🔍 <span>ابحث عن أي شي…</span><kbd>Ctrl K</kbd></button>
       <select id="phsel" onchange="ST.ph=this.value;render()" title="فلتر المرحلة: يطبَّق على كل الصفحات والتقارير" aria-label="المرحلة"></select>
@@ -2142,7 +2142,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v31';
+const APP_VER='v32';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);

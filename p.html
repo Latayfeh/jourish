@@ -347,7 +347,7 @@ body.fit #page>.tw.fitw th{top:0}
   <main>
     <div class="top">
       <button class="icob mob" onclick="$('#nav').classList.toggle('open')" aria-label="القائمة">☰</button>
-      <button class="icob" id="backb" onclick="history.back()" title="رجوع" aria-label="رجوع">›</button>
+      <button class="icob" id="backb" onclick="history.back()" title="رجوع" aria-label="رجوع">›</button><a class="btn sec sm" id="t_life" href="./" title="افتح الحبايل" style="white-space:nowrap;text-decoration:none">🏗 الحبايل</a>
       <div class="crumb" id="crumb"><h1 id="ptitle"></h1></div>
       <button class="sbtn" onclick="A.search()" aria-label="بحث">🔍 <span>ابحث عن أي شي…</span><kbd>Ctrl K</kbd></button>
       <select id="phsel" onchange="ST.ctry=this.value;render()" title="فلتر البلد: يطبَّق على كل الصفحات" aria-label="البلد"></select>
@@ -760,7 +760,7 @@ function table(cols,rows,{tab,foot,actions=true,extra}={}){
   return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="mut">لا يوجد بيانات</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
 }
 /* ========= 📎 المرفقات: كل ملف يتشفّر بمفتاح الحسابات وينحفظ في Dropbox (مجلد att) ========= */
-const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips','edu','cars','herLand','herDeed','herFam','herEstate'];
+const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips','edu','cars','herLand','herDeed','herFam','herEstate','diwan'];
 const attsOf=(t,id)=>(S.atts||[]).filter(a=>a.t===t&&a.rid===id);
 const attIcon=a=>/^image\//.test(a.type)?'🖼':/pdf/.test(a.type)?'📄':/^audio\//.test(a.type)?'🎧':/^video\//.test(a.type)?'🎬':'📎';
 /* نوع الملف من امتداده (ملفات واتساب الصوتية مثلاً بتيجي بدون نوع) */
@@ -1287,8 +1287,8 @@ async function entSave(){
 }
 
 /* ========= الصفحات ========= */
-const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['heritage','🌳 إرث العائلة'],['cars','🚗 السيارات'],['assets','🏧 الودائع والأسهم'],['ss','🏛 الضمان والتقاعد'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['trips','✈️ السفرات'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
-const NAVG=[[null,['dash','entry']],['👥 الناس والأمانات',['people','amana'],'#4f8cff'],['💰 الفلوس والحسابات',['accounts','journal','recur','transfers','rates'],'#22a565'],['👨‍👩‍👧 العائلة والحياة',['family','occ','trips','docs','emerg'],'#e0609a'],['🏘 الأملاك والاستثمار',['hb','props','heritage','cars','assets','ss','projects'],'#e6a23c'],['📊 التحليل والتقارير',['pl','bs','zakat','reports'],'#9b7bf0'],['⚙️ النظام',['archive','settings'],'#8a94a6']];
+const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['heritage','🌳 إرث العائلة'],['cars','🚗 السيارات'],['assets','🏧 الودائع والأسهم'],['ss','🏛 الضمان والتقاعد'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['diwan','🏛 ديوان العائلة'],['trips','✈️ السفرات'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
+const NAVG=[[null,['dash','entry']],['👥 الناس والأمانات',['people','amana'],'#4f8cff'],['💰 الفلوس والحسابات',['accounts','journal','recur','transfers','rates'],'#22a565'],['👨‍👩‍👧 العائلة والحياة',['family','occ','diwan','trips','docs','emerg'],'#e0609a'],['🏘 الأملاك والاستثمار',['hb','props','heritage','cars','assets','ss','projects'],'#e6a23c'],['📊 التحليل والتقارير',['pl','bs','zakat','reports'],'#9b7bf0'],['⚙️ النظام',['archive','settings'],'#8a94a6']];
 const navGroupOf=p=>(NAVG.find(x=>x[0]&&x[1].includes(p))||[])[0]||null;
 function navBadge(p){try{
   if(p==='accounts'){const t=sum(S.accounts.filter(a=>inC(a.country)),a=>toAED(accBal(a),a.cur));return fmt(t,0)+' د'}
@@ -1450,7 +1450,7 @@ function personPage(p){
    <span style="flex:1"></span><button class="btn sec sm" onclick="A.pText('${p.id}')">💬 كشف كنص</button><button class="btn sec sm" onclick="A.repPerson('${p.id}')">🖨 كشف حساب</button><button class="btn sec sm" data-a="edit" data-t="people" data-id="${p.id}">تعديل</button><button class="btn sec sm" onclick="A.merge('${p.id}')">دمج مع آخر</button><button class="btn red sm" data-a="del" data-t="people" data-id="${p.id}">حذف</button></div>
   <section class="panel"><h3>💰 كشف الحساب</h3>${(()=>{const k=totKp(rows);return k.length?`<div class="sumlist" style="margin-bottom:10px">${k.map(x=>`<div><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div>`:''})()}${table(pCols(rows),rows,{tab:'tx'})}</section>
   <section class="panel" style="margin-top:12px"><h3>🪪 الوثائق <button class="btn sec sm" onclick="ST.dp='${p.id}';C.docs.add()">+ وثيقة</button></h3>${docs.length?table(docCols(),docs,{tab:'docs'}):'<span class="mut">ما فيه وثائق</span>'}</section>
-  ${occSection(p)}${attBoxHTML('people',p.id)}`;
+  ${hbCustPanel(p)}${occSection(p)}${attBoxHTML('people',p.id)}`;
 }
 A.pEntry=type=>{const p=person(ST.person);if(!p)return;const leg={kind:'party',id:p.id,amt:'',cur:p.cur||'AED'};
   openEntry(null,{type,frm:['t_recv','party_cr','t_pp'].includes(type)?leg:null,to:['t_pay','party_dr'].includes(type)?leg:null})};
@@ -2668,6 +2668,49 @@ img.avatar{object-fit:cover;padding:0}
 .hbd .hbc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}.hbd .hbc span{background:var(--sunk);border-radius:9px;padding:3px 9px;font-size:12.5px}
 @media(max-width:600px){.cpic.big{width:100%}}
 </style>`);
+/* 🤝 ربط أمناء العُهَد بالحبايل مع الأشخاص بالرئيسي (p.hbCust أو نفس الاسم) */
+const hbCustList=()=>{const h=LK().hababil;return h&&h.sum&&h.sum.cust?Object.keys(h.sum.cust):((h&&h.names&&h.names.cust)||[])};
+const hbCustOf=p=>{if(!p)return'';if(p.hbCust)return p.hbCust;const k=nz(p.name);return hbCustList().find(c=>nz(c)===k||(nz(c).length>=3&&k.startsWith(nz(c))))||''};
+function hbCustPanel(p){const c=hbCustOf(p),h=LK().hababil;if(!c||!h)return '';const b=h.sum&&h.sum.cust?h.sum.cust[c]:null;
+  return `<section class="panel" style="margin-top:10px;border-inline-start:4px solid #e6a23c"><h3 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">🏗 عُهدة الحبايل: ${esc(c)}<span style="flex:1"></span>${b!=null?`<b class="${b<0?'neg':''}">${fmt(b,0)} ₪</b>`:''}</h3>
+   <div class="mut" style="font-size:12.5px">الرصيد من ملف الحبايل (آخر تحديث ${esc((h.sum&&h.sum.at)||'—')}). أي دفعة بتعطيها لـ${esc(p.name)} من هون وبتختار «دفعة للبناية» بتنسجّل عهدة بالحبايل كمان.</div>
+   <div class="dft" style="padding:0;margin-top:8px"><button class="btn sm" onclick="A.hbSend({tk:'cust:${esc(c).replace(/'/g,'')}'})">💸 عهدة جديدة له</button><a class="btn sec sm" href="./#custody">🏗 عُهدته بالحبايل</a><button class="btn sec sm" onclick="A.hbCustLink('${p.id}')">🔗 تغيير الربط</button></div></section>`}
+A.hbCustLink=async pid=>{const p=person(pid),L=hbCustList();if(!L.length)return info('اربط الحبايل أول وحدّث الملخص.');
+  const r=await askForm('🔗 ربط '+p.name+' بأمين عُهدة بالحبايل',[{k:'c',l:'أمين العُهدة بالحبايل',t:'select',o:[{v:'',l:'— بدون ربط'},...L.map(x=>({v:x,l:x}))],v:hbCustOf(p)}],{ok:'حفظ'});if(!r)return;
+  if(r.c){S.people.forEach(x=>{if(x.hbCust===r.c&&x.id!==pid)delete x.hbCust});p.hbCust=r.c}else{p.hbCust='';}save();render();toast('✓ انحفظ الربط')};
+
+/* ========= 🏛 ديوان العائلة =========
+   S.diwan={name,cur,sub(الاشتراك السنوي المتوقع),from(أول سنة),pays:[{id,date,kind,year,amt,cur,note}]}
+   الدفعات القديمة قيود ما بتأثر على البنوك، والجديدة من البنك بمصروف بنده «ديوان العائلة» وبتنحسب هون تلقائياً. */
+const DW=()=>(S.diwan=S.diwan||{name:'ديوان العائلة',cur:'JOD',sub:0,from:'',pays:[]});
+const DW_KINDS=['اشتراك سنوي','تبرع','مساهمة بمناسبة','أخرى'];
+const isDwTx=t=>t.type==='exp'&&/ديوان/.test(t.cat||'');
+function dwRows(){const d=DW(),R=(d.pays||[]).map(p=>({k:'item',id:p.id,date:p.date,kind:p.kind||'تبرع',year:p.kind==='اشتراك سنوي'?(+p.year||+String(p.date).slice(0,4)):'',amt:+p.amt,cur:p.cur||d.cur,aed:toAED(+p.amt,p.cur||d.cur,p.date),note:p.note||'',src:'قيد (بدون حساب)'}));
+  S.tx.filter(isDwTx).forEach(t=>{const y=(String(t.desc||'').match(/(19|20)\d\d/)||[])[0];R.push({k:'tx',id:t.id,date:t.date,kind:/اشتراك/.test(t.desc||'')?'اشتراك سنوي':'تبرع',year:/اشتراك/.test(t.desc||'')?(+y||+t.date.slice(0,4)):'',amt:+t.frm.amt,cur:t.frm.cur,aed:+t.aed||toAED(+t.frm.amt,t.frm.cur,t.date),note:t.desc||'',src:accLabel(acct(t.frm.id))})});
+  return R.sort((a,b)=>(a.date||'').localeCompare(b.date||''))}
+function dwSum(){const d=DW(),R=dwRows(),cur=d.cur||'JOD',inCur=r=>r.cur===cur?r.amt:r.aed/(rateAED(cur,r.date)||1);
+  const subs=R.filter(r=>r.kind==='اشتراك سنوي'),paidY={};subs.forEach(r=>{if(r.year)paidY[r.year]=(paidY[r.year]||0)+inCur(r)});
+  const y0=+d.from||Math.min(...Object.keys(paidY).map(Number),new Date().getFullYear()),y1=new Date().getFullYear(),years=[];for(let y=y0;y<=y1;y++)years.push({y,v:paidY[y]||0,due:+d.sub||0});
+  const missing=years.filter(x=>x.due?x.v+0.5<x.due:!x.v);
+  return{R,cur,tot:sum(R,inCur),subT:sum(subs,inCur),donT:sum(R.filter(r=>r.kind!=='اشتراك سنوي'),inCur),years,missing,owed:+d.sub?sum(missing,x=>x.due-x.v):0,last:R[R.length-1]}}
+R.diwan=()=>{const d=DW(),s=dwSum(),c=s.cur;
+  return sumBox({l:'🏛 '+esc(d.name),v:fmt(s.tot,0)+' '+c,s:s.R.length+' دفعة'+(s.last?' · آخر وحدة '+esc(s.last.date):'')},[{l:'الاشتراكات',v:fmt(s.subT,0)+' '+c},{l:'التبرعات والمساهمات',v:fmt(s.donT,0)+' '+c},d.sub?{l:'اشتراكات ما اندفعت',v:s.missing.length+' سنة',s:s.owed?'تقريباً '+fmt(s.owed,0)+' '+c:'',c:s.missing.length?'neg':''}:{l:'سنين بدون اشتراك',v:s.missing.length,c:s.missing.length?'neg':''}])+
+  `<div class="tool"><button class="btn" onclick="A.dwPay()">＋ دفعة (بدون حساب)</button><button class="btn sec" onclick="A.dwTx()">＋ دفعة من حساب</button><span style="flex:1"></span><button class="btn sec sm" onclick="A.dwRep()">🖨 تقرير</button><button class="btn sec sm" onclick="A.dwSet()">⚙️ إعدادات الديوان</button></div>
+  <section class="panel"><h3>📅 الاشتراك سنة بسنة</h3><div class="dwy">${s.years.map(x=>{const ok=x.due?x.v+0.5>=x.due:x.v>0;return `<span class="${ok?'ok':x.v?'part':'no'}" title="${x.v?fmt(x.v,0)+' '+c:'ما اندفع'}"><b>${x.y}</b><small>${x.v?fmt(x.v,0):'—'}</small></span>`}).join('')}</div>
+   <div class="mut" style="font-size:12.5px;margin-top:8px">🟢 مدفوع · 🟡 جزء منه · ⚪ ما اندفع. ${d.sub?'الاشتراك السنوي '+fmt(d.sub,0)+' '+c+'.':'حدد قيمة الاشتراك السنوي من «⚙️ إعدادات الديوان» حتى نحسب اللي ضايل.'}</div></section>
+  <section class="panel"><h3>🧾 الدفعات (${s.R.length})</h3>${s.R.length?table([{l:'التاريخ',f:r=>esc(r.date||'')},{l:'النوع',f:r=>`<span class="pill">${esc(r.kind)}</span>`},{l:'عن سنة',f:r=>r.year||''},{l:'البيان',f:r=>esc(r.note)},{l:'المبلغ',n:1,f:r=>fmt(r.amt)+' '+esc(r.cur)},{l:'الدفع',f:r=>`<span class="mut">${esc(r.src)}</span>`},{l:'',f:r=>r.k==='item'?`<button class="btn sec sm" onclick="event.stopPropagation();A.dwPay('${r.id}')">تعديل</button>`:`<button class="btn sec sm" onclick="event.stopPropagation();openEntry(S.tx.find(x=>x.id==='${r.id}'))">تعديل</button>`}],s.R.slice().reverse()):'<span class="mut">ما فيه دفعات بعد.</span>'}</section>
+  <section class="panel">${attBoxHTML('diwan','diwan')}</section>`};
+A.dwPay=async id=>{const d=DW(),p=id?d.pays.find(x=>x.id===id):null,last=d.pays.slice(-1)[0]||{};
+  const r=await askForm(p?'✏️ تعديل دفعة':'＋ دفعة للديوان',[{k:'date',l:'التاريخ',t:'date',v:p?p.date:today(),req:1},{k:'kind',l:'النوع',t:'select',o:DW_KINDS,v:p?p.kind:(last.kind||'اشتراك سنوي')},{k:'year',l:'عن سنة (للاشتراك)',t:'number',v:p?p.year:new Date().getFullYear()},{k:'amt',l:'المبلغ',t:'number',v:p?p.amt:(d.sub||''),req:1},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:cfgS().currencies,v:p?p.cur:d.cur},{k:'note',l:'البيان',v:p?p.note:''}],
+    {ok:p?'حفظ':'إضافة',note:p?`<button type="button" class="btn red sm" onclick="dlgCancel();A.dwDel('${id}')">حذف</button>`:'قيد <b>ما بيأثر على البنوك</b>. إذا دفعت من البنك استعمل «＋ دفعة من حساب».',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});
+  if(!r)return;const o={date:r.date,kind:r.kind,year:r.kind==='اشتراك سنوي'?num(r.year):'',amt:num(r.amt),cur:r.cur,note:r.note};if(p)Object.assign(p,o);else d.pays.push({id:uid(),...o});save();render();toast(p?'✓ تعدّل':'✓ انضافت')};
+A.dwDel=id=>{const d=DW(),i=d.pays.findIndex(x=>x.id===id);if(i<0)return;const [row]=d.pays.splice(i,1);save();render();toast('انحذفت',()=>{d.pays.splice(i,0,row);save();render()})};
+A.dwTx=()=>{const c=cfgS();c.cats=c.cats||[];if(!c.cats.includes('ديوان العائلة'))c.cats.push('ديوان العائلة');openEntry(null,{type:'exp',cat:'ديوان العائلة',desc:'اشتراك الديوان عن '+new Date().getFullYear()})};
+A.dwSet=()=>{const d=DW();openForm('⚙️ إعدادات الديوان',[{k:'name',l:'اسم الديوان',t:'text',req:1},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:curOpts},{k:'sub',l:'الاشتراك السنوي المتوقع (0 = بدون)',t:'number'},{k:'from',l:'من سنة (أول اشتراك)',t:'number'}],d,o=>{o.sub=num(o.sub);o.from=num(o.from)||'';Object.assign(d,o)})};
+A.dwRep=()=>{const d=DW(),s=dwSum(),c=s.cur;repWin('🏛 '+d.name,today(),kp([['المجموع',fmt(s.tot)+' '+c],['الاشتراكات',fmt(s.subT)+' '+c],['التبرعات',fmt(s.donT)+' '+c],['عدد الدفعات',s.R.length]])+
+  '<h3>📅 الاشتراك سنة بسنة</h3>'+rt([{l:'السنة',k:'y'},{l:'المدفوع',n:1,f:x=>x.v?fmt(x.v)+' '+c:'—'}],s.years)+'<h3>🧾 الدفعات</h3>'+rt([{l:'التاريخ',k:'date'},{l:'النوع',k:'kind'},{l:'عن سنة',k:'year'},{l:'البيان',k:'note'},{l:'المبلغ',n:1,f:r=>fmt(r.amt)+' '+r.cur},{l:'الدفع',k:'src'}],s.R))};
+document.head.insertAdjacentHTML('beforeend',`<style>.dwy{display:flex;flex-wrap:wrap;gap:6px}.dwy span{display:flex;flex-direction:column;align-items:center;min-width:64px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);font-size:12px}.dwy b{font-family:var(--fh);font-size:13.5px}
+.dwy .ok{background:var(--ok-bg);color:var(--pos);border-color:var(--ok-line)}.dwy .part{background:var(--warn-bg);color:var(--amb);border-color:var(--warn-line)}.dwy .no{background:var(--sunk);color:var(--mut)}</style>`);
 
 /* ========= 📒 دفتر العقار: كل شي من يوم الشراء =========
    p.items: قيود تاريخية ما بتأثر على البنوك (ثمن الشراء من مصادره، صيانة، حارس، مسقفات، إيجارات قديمة…)،
@@ -2972,7 +3015,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L46';
+const APP_VER='L47';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
