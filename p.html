@@ -2625,8 +2625,8 @@ const dunum=m=>fmt((+m||0)/1000,2)+' دونم';
 function herPersonTotals(){const T={};HER().lands.forEach(l=>{const sh=herShares(l);if(!sh.length)return;const sold=herStatus(l).some(s=>s.k==='sold'),a=(+l.area||0)/sh.length,o=(+l.olive||0)/sh.length;
   sh.forEach(n=>{const x=T[n]=T[n]||{n,area:0,olive:0,cnt:0,sold:0};if(sold){x.sold++;return}x.area+=a;x.olive+=o;x.cnt++})});return Object.values(T).sort((a,b)=>b.area-a.area)}
 R.heritage=()=>{const h=HER(),T=ST.herTab||'lands';
-  const tabs=`<div class="htabs">${[['lands','🗺','الأراضي والقسمة',h.lands.length],['deeds','📜','الحجج',h.deeds.length],['fam','👨‍👩‍👧‍👦','العائلة',h.fam.length]].map(t=>`<button type="button" class="${t[0]===T?'on':''}" onclick="ST.herTab='${t[0]}';ST.herP='';render()"><i>${t[1]}</i><span>${t[2]}</span><b>${t[3]}</b></button>`).join('')}</div>`;
-  return tabs+(T==='deeds'?herDeeds():T==='fam'?herFam():herLands())};
+  const tabs=`<div class="htabs">${[['lands','🗺','الأراضي والقسمة',h.lands.length],['deeds','📜','الحجج',h.deeds.length],['fam','👨‍👩‍👧‍👦','العائلة',h.fam.length],['estate','⚖️','التركة والوصية',(h.estate&&h.estate.heirs||[]).length]].map(t=>`<button type="button" class="${t[0]===T?'on':''}" onclick="ST.herTab='${t[0]}';ST.herP='';render()"><i>${t[1]}</i><span>${t[2]}</span><b>${t[3]}</b></button>`).join('')}</div>`;
+  return tabs+(T==='deeds'?herDeeds():T==='fam'?herFam():T==='estate'?herEstate():herLands())};
 function herLands(){const h=HER(),P=ST.herP||'',q=(ST.herQ||'').trim(),PT=herPersonTotals();
   let L=h.lands.slice().sort((a,b)=>(a.no||0)-(b.no||0));if(P)L=L.filter(l=>herShares(l).includes(P));if(q)L=L.filter(l=>[l.loc,l.status,l.note,...herShares(l)].join(' ').includes(q));
   const all=h.lands,live=all.filter(l=>!herStatus(l).some(s=>s.k==='sold')),area=sum(live,l=>+l.area||0),ol=sum(live,l=>+l.olive||0);
@@ -2749,6 +2749,70 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @media(max-width:700px){.hdeed{grid-template-columns:30px 1fr;}.hdeed .hdr,.hdeed>button{grid-column:2}.hmet{grid-template-columns:repeat(2,1fr)}}
 </style>`);
 
+/* ========= ⚖️ التركة والوصية (تبويب بإرث العائلة) =========
+   الأصول ومين ماسكها → ناقص الوصية (نسبة) والخصومات → الباقي للتوزيع على الحصص (ذكر حصتين، أنثى حصة)
+   → كل ماسك بيدفع لورثة محددين → رصيد كل ماسك والتسويات بينهم → سجل الدفعات وكم ضايل لكل وارث، وصرف الوصية. */
+const EST=()=>{const h=HER();if(!h.estate)h.estate={title:'',assets:[],willPct:0,willHolder:'',willNote:'',deductions:[],heirs:[],payments:[],notes:''};const e=h.estate;['assets','deductions','heirs','payments'].forEach(k=>e[k]=e[k]||[]);return e};
+const r2=v=>Math.round(v*100)/100;
+function estCalc(){const e=EST(),cur='JOD',total=sum(e.assets,a=>+a.amt||0),will=r2(total*(+e.willPct||0)/100),ded=sum(e.deductions,d=>+d.amt||0),dist=r2(total-will-ded);
+  const units=sum(e.heirs,h=>h.sex==='m'?2:1),unit=units?dist/units:0,share=h=>r2(unit*(h.sex==='m'?2:1));
+  const holders=[...new Set(e.assets.map(a=>a.holder).concat(e.heirs.map(h=>h.payer)).filter(Boolean))];
+  const H=holders.map(n=>{const held=sum(e.assets.filter(a=>a.holder===n),a=>+a.amt||0),wl=e.willHolder===n?will:0,dd=sum(e.deductions.filter(d=>d.by===n),d=>+d.amt||0),pays=e.heirs.filter(h=>h.payer===n),out=sum(pays,share);return{n,held,will:wl,ded:dd,net:r2(held-wl-dd),pays,out:r2(out),bal:r2(held-wl-dd-out)}});
+  /* التسويات: اللي عنده زيادة بيدفع للي إله */
+  const pos=H.filter(x=>x.bal>0.005).map(x=>({n:x.n,v:x.bal})),neg=H.filter(x=>x.bal<-0.005).map(x=>({n:x.n,v:-x.bal})),tr=[];
+  for(const p of pos)for(const q of neg){if(p.v<0.005)break;if(q.v<0.005)continue;const v=r2(Math.min(p.v,q.v));tr.push({from:p.n,to:q.n,v});p.v=r2(p.v-v);q.v=r2(q.v-v)}
+  const paidTo=n=>sum(e.payments.filter(p=>p.type==='share'&&p.to===n),p=>+p.amt||0),willSpent=sum(e.payments.filter(p=>p.type==='will'),p=>+p.amt||0),settled=(a,b)=>sum(e.payments.filter(p=>p.type==='settle'&&p.from===a&&p.to===b),p=>+p.amt||0);
+  return{e,cur,total,will,ded,dist,units,unit,share,H,tr,paidTo,willSpent,willLeft:r2(will-willSpent),settled}}
+function herEstate(){const c=estCalc(),e=c.e,C=c.cur;
+  if(!e.assets.length&&!e.heirs.length)return `<section class="panel"><h3>⚖️ التركة والوصية</h3><p class="mut">سجّل الأصول (مين ماسك شو)، ونسبة الوصية، والورثة، وبيتحسب التوزيع والتسويات لحالهم.</p><div class="tool"><button class="btn" onclick="A.estAsset()">＋ أصل</button><button class="btn sec" onclick="A.estHeir()">＋ وارث</button><button class="btn sec" onclick="A.estSet()">⚙️ الوصية</button></div></section>`;
+  const kpi=`<div class="hkpi"><div><small>💰 إجمالي التركة</small><b>${fmt(c.total)} ${C}</b><span>${e.assets.length} أصل</span></div><div><small>📜 الوصية ${+e.willPct||0}%</small><b>${fmt(c.will)}</b><span>لدى ${esc(e.willHolder||'—')} · باقي ${fmt(c.willLeft)}</span></div><div><small>➖ خصومات</small><b>${fmt(c.ded)}</b><span>${e.deductions.map(d=>esc(d.desc)).join('، ')||'—'}</span></div><div><small>⚖️ الباقي للتوزيع</small><b>${fmt(c.dist)}</b><span>${c.units} حصة · الحصة ${fmt(c.unit)}</span></div><div class="hsx"><small>👨 نصيب الذكر</small><b>${fmt(c.unit*2)}</b><span>👩 نصيب الأنثى ${fmt(c.unit)}</span></div></div>`;
+  const holders=`<div class="eholders">${c.H.map(x=>{const st=x.bal>0.005?`<span class="ebal pos">💼 باقي عنده ${fmt(x.bal)}</span>`:x.bal<-0.005?`<span class="ebal neg">⬅ إله ${fmt(-x.bal)}</span>`:'<span class="ebal ok">✓ مسكّر</span>';
+    return `<article class="eh" style="--hc:${herColor(x.n)}"><header><span class="hav" style="--hc:${herColor(x.n)}">${esc(x.n)}</span>${st}</header>
+     <div class="erows">${e.assets.filter(a=>a.holder===x.n).map(a=>`<div class="er" onclick="A.estAsset('${a.id}')"><span>📥 ${esc(a.desc)}${+a.usd?` <small class="mut">(${fmt(a.usd)} $)</small>`:''}</span><b>${fmt(a.amt)}</b></div>`).join('')}
+      ${x.will?`<div class="er neg"><span>📜 الوصية ${+e.willPct}% (بتضل عنده)</span><b>−${fmt(x.will)}</b></div>`:''}${e.deductions.filter(d=>d.by===x.n).map(d=>`<div class="er neg" onclick="A.estDed('${d.id}')"><span>➖ ${esc(d.desc)}</span><b>−${fmt(d.amt)}</b></div>`).join('')}
+      <div class="er tot"><span>للتوزيع من عنده</span><b>${fmt(x.net)}</b></div></div>
+     <div class="epays">${x.pays.map(h=>{const sh=c.share(h),pd=c.paidTo(h.name),rm=r2(sh-pd);return `<div class="ep" onclick="A.estHeir('${h.id}')">${herPill(h.name,1)}<small>${h.sex==='m'?'👨':'👩'}</small><b>${fmt(sh)}</b>${pd?`<span class="est ${rm<=0.01?'pos':'ewarn'}">${rm<=0.01?'✓ وصلها':'وصل '+fmt(pd)+' · باقي '+fmt(rm)}</span>`:''}</div>`}).join('')||'<span class="mut">ما عليه ورثة</span>'}</div>
+     <footer><span>بيدفع للورثة</span><b>${fmt(x.out)}</b></footer></article>`}).join('')}</div>`;
+  const trs=c.tr.length?`<section class="panel"><h3>🔄 التسويات بين الماسكين</h3><div class="etr">${c.tr.map(t=>{const d=c.settled(t.from,t.to),rm=r2(t.v-d);return `<div class="et">${herPill(t.from)}<span class="ea">← بيدفع ←</span>${herPill(t.to)}<b>${fmt(t.v)} ${C}</b>${d?`<span class="${rm<=0.01?'pos':'ewarn'}">${rm<=0.01?'✓ انسدّت':'انسدّ '+fmt(d)}</span>`:`<button class="btn sec sm" onclick="A.estPay({type:'settle',from:'${esc(t.from)}',to:'${esc(t.to)}',amt:${t.v}})">سجّل إنها انسدّت</button>`}</div>`}).join('')}</div></section>`:'';
+  const heirs=e.heirs.map(h=>({h,sh:c.share(h),pd:c.paidTo(h.name)}));
+  return kpi+`<div class="tool"><button class="btn" onclick="A.estPay()">＋ دفعة / تحويل</button><button class="btn sec" onclick="A.estAsset()">＋ أصل</button><button class="btn sec" onclick="A.estHeir()">＋ وارث</button><button class="btn sec" onclick="A.estDed()">＋ خصم</button><button class="btn sec" onclick="A.estSet()">⚙️ الوصية والعنوان</button><span style="flex:1"></span><button class="btn sec sm" onclick="A.repEstate()">🖨 تقرير التوزيع</button></div>
+   ${e.title?`<h3 class="hsec">⚖️ ${esc(e.title)}</h3>`:''}${e.willNote?`<div class="note">📜 ${esc(e.willNote)}</div>`:''}
+   ${holders}${trs}
+   <div class="grid2"><section class="panel"><h3>👥 الورثة (${heirs.length})</h3>${table([{l:'الوارث',f:x=>herPill(x.h.name)},{l:'',f:x=>x.h.sex==='m'?'👨 ذكر':'👩 أنثى'},{l:'الحصة',n:1,f:x=>fmt(x.sh)},{l:'بيدفعله',f:x=>esc(x.h.payer||'')},{l:'وصله',n:1,f:x=>x.pd?fmt(x.pd):''},{l:'الباقي',n:1,f:x=>{const r=r2(x.sh-x.pd);return `<b class="${r<=0.01?'pos':''}">${r<=0.01?'✓':fmt(r)}</b>`}}],heirs)}</section>
+   <section class="panel"><h3>📜 الوصية (${+e.willPct||0}%)</h3><div class="sumlist"><div><span>المبلغ</span><b>${fmt(c.will)} ${C}</b></div><div><span>موجودة لدى</span><b>${esc(e.willHolder||'—')}</b></div><div><span>انصرف منها</span><b>${fmt(c.willSpent)}</b></div><div><span>الباقي لإنفاذ الوصية</span><b class="pos">${fmt(c.willLeft)}</b></div></div>
+    <div class="tool" style="margin:10px 0 0"><button class="btn sec sm" onclick="A.estPay({type:'will',from:'${esc(e.willHolder||'')}'})">＋ صرف من الوصية</button></div></section></div>
+   <section class="panel"><h3>🧾 سجل الدفعات والتحويلات (${e.payments.length})</h3>${e.payments.length?table([{l:'التاريخ',f:p=>esc(p.date||'')},{l:'النوع',f:p=>({share:'💸 حصة وارث',settle:'🔄 تسوية',will:'📜 من الوصية',other:'📝 أخرى'})[p.type]||''},{l:'من',f:p=>herPill(p.from,1)},{l:'إلى',f:p=>herPill(p.to,1)},{l:'المبلغ',n:1,f:p=>fmt(p.amt)+' '+esc(p.cur||C)},{l:'ملاحظة',f:p=>`<span class="mut">${esc(p.note||'')}</span>`},{l:'',f:p=>`<button class="btn sec sm" onclick="event.stopPropagation();A.estPay(null,'${p.id}')">تعديل</button>`}],e.payments.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''))):'<span class="mut">ما فيه دفعات مسجّلة.</span>'}</section>
+   ${e.notes?`<section class="panel"><h3>📝 ملاحظات</h3><div style="white-space:pre-line;line-height:1.9">${esc(e.notes)}</div></section>`:''}`}
+const estHolders=()=>[...new Set(EST().assets.map(a=>a.holder).concat(EST().heirs.map(h=>h.payer)).concat(famShorts()).filter(Boolean))];
+A.estSet=()=>{const e=EST();openForm('⚙️ التركة والوصية',[{k:'title',l:'العنوان',t:'text',wide:1},{k:'willPct',l:'نسبة الوصية %',t:'number'},{k:'willHolder',l:'الوصية موجودة لدى',t:'list',o:estHolders},{k:'willNote',l:'تفاصيل الوصية / الفتوى',t:'textarea',wide:1},{k:'notes',l:'ملاحظات',t:'textarea',wide:1}],{...e},o=>{e.title=o.title;e.willPct=num(o.willPct);e.willHolder=o.willHolder;e.willNote=o.willNote;e.notes=o.notes})};
+A.estAsset=id=>{const e=EST(),a=id?e.assets.find(x=>x.id===id):null;openForm(a?'✏️ أصل':'💰 أصل من التركة',[{k:'holder',l:'موجود لدى / مين ماسكه',t:'list',o:estHolders,req:1},{k:'desc',l:'البيان',t:'text',req:1,wide:1},{k:'amt',l:'المبلغ (دينار)',t:'number',req:1},{k:'usd',l:'بالدولار (إذا كان)',t:'number'}],a||{},o=>{o.amt=num(o.amt);o.usd=num(o.usd);if(a)Object.assign(a,o);else e.assets.push({id:uid(),...o})});if(a)estDelBtn('assets',a.id)};
+A.estDed=id=>{const e=EST(),d=id?e.deductions.find(x=>x.id===id):null;openForm(d?'✏️ خصم':'➖ خصم من التركة',[{k:'desc',l:'البيان',t:'text',req:1,wide:1},{k:'amt',l:'المبلغ',t:'number',req:1},{k:'by',l:'دفعه مين',t:'list',o:estHolders}],d||{},o=>{o.amt=num(o.amt);if(d)Object.assign(d,o);else e.deductions.push({id:uid(),...o})});if(d)estDelBtn('deductions',d.id)};
+A.estHeir=id=>{const e=EST(),h=id?e.heirs.find(x=>x.id===id):null;openForm(h?'✏️ وارث':'👤 وارث',[{k:'name',l:'الاسم',t:'list',o:famShorts,req:1},{k:'sex',l:'',t:'select',o:()=>[{v:'m',l:'👨 ذكر (حصتين)'},{v:'f',l:'👩 أنثى (حصة)'}]},{k:'payer',l:'بيدفعله مين',t:'list',o:estHolders}],h||{sex:'m'},o=>{if(h)Object.assign(h,o);else e.heirs.push({id:uid(),...o})});if(h)estDelBtn('heirs',h.id)};
+A.estPay=async(pre,id)=>{const e=EST(),p=id?e.payments.find(x=>x.id===id):null,v=p||Object.assign({date:today(),type:'share',cur:'JOD'},pre||{});
+  openForm(p?'✏️ دفعة':'💸 دفعة / تحويل',[{k:'type',l:'النوع',t:'select',o:()=>[{v:'share',l:'💸 حصة لوارث'},{v:'settle',l:'🔄 تسوية بين الماسكين'},{v:'will',l:'📜 صرف من الوصية'},{v:'other',l:'📝 أخرى'}]},{k:'date',l:'التاريخ',t:'date'},{k:'from',l:'من',t:'list',o:estHolders},{k:'to',l:'إلى',t:'list',o:()=>[...new Set(estHolders().concat(e.heirs.map(h=>h.name)))]},{k:'amt',l:'المبلغ',t:'number',req:1},{k:'cur',l:'العملة',t:'select',o:()=>cfgS().currencies},{k:'note',l:'ملاحظة',t:'text',wide:1}],v,o=>{o.amt=num(o.amt);if(p)Object.assign(p,o);else e.payments.push({id:uid(),...o})});if(p)estDelBtn('payments',p.id)};
+function estDelBtn(k,id){setTimeout(()=>{const f=$('#fft');if(f)f.insertAdjacentHTML('beforeend',`<button class="btn red sm" type="button" onclick="A.estDel('${k}','${id}')">حذف</button>`)},30)}
+A.estDel=async(k,id)=>{const L=EST()[k],i=L.findIndex(x=>x.id===id);if(i<0)return;if(!(await ask('حذف هالسطر؟',{title:'حذف',ok:'حذف',danger:true})))return;closeM(true);const [row]=L.splice(i,1);save();render();toast('انحذف',()=>{L.splice(i,0,row);save();render()})};
+A.repEstate=()=>{const c=estCalc(),e=c.e;
+  repWin(e.title||'توزيع التركة والوصية',today(),kp([['إجمالي التركة',fmt(c.total)],['الوصية '+(+e.willPct||0)+'%',fmt(c.will)],['الخصومات',fmt(c.ded)],['الباقي للتوزيع',fmt(c.dist)],['عدد الحصص',c.units],['نصيب الذكر',fmt(c.unit*2)],['نصيب الأنثى',fmt(c.unit)]])+
+   '<h3>💰 الأصول</h3>'+rt([{l:'لدى',k:'holder'},{l:'البيان',k:'desc'},{l:'دينار',n:1,f:a=>fmt(a.amt)},{l:'دولار',n:1,f:a=>+a.usd?fmt(a.usd):''}],e.assets)+
+   '<h3>👥 التوزيع</h3>'+rt([{l:'الوارث',f:h=>esc(h.name)},{l:'',f:h=>h.sex==='m'?'ذكر':'أنثى'},{l:'الحصة',n:1,f:h=>fmt(c.share(h))},{l:'بيدفعله',k:'payer'},{l:'وصله',n:1,f:h=>fmt(c.paidTo(h.name))},{l:'الباقي',n:1,f:h=>fmt(r2(c.share(h)-c.paidTo(h.name)))}],e.heirs)+
+   '<h3>💼 الماسكين</h3>'+rt([{l:'الاسم',k:'n'},{l:'ماسك',n:1,f:x=>fmt(x.held)},{l:'الوصية',n:1,f:x=>x.will?fmt(x.will):''},{l:'خصم',n:1,f:x=>x.ded?fmt(x.ded):''},{l:'بيدفع',n:1,f:x=>fmt(x.out)},{l:'الرصيد',n:1,f:x=>fmt(x.bal)}],c.H)+
+   (c.tr.length?'<h3>🔄 التسويات</h3>'+rt([{l:'من',k:'from'},{l:'إلى',k:'to'},{l:'المبلغ',n:1,f:t=>fmt(t.v)}],c.tr):'')+
+   (e.notes?'<h3>📝 ملاحظات</h3><div style="white-space:pre-line">'+esc(e.notes)+'</div>':''))};
+document.head.insertAdjacentHTML('beforeend',`<style>
+.hsx{background:linear-gradient(135deg,color-mix(in srgb,#1c7ed6 12%,var(--card)),color-mix(in srgb,#d6336c 12%,var(--card)))!important}
+.eholders{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
+.eh{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;border-top:4px solid var(--hc)}
+.eh header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px 8px}
+.ebal{font-weight:700;font-size:12.5px;padding:3px 10px;border-radius:10px}.ebal.pos{background:var(--ok-bg);color:var(--pos)}.ebal.neg{background:var(--bad-bg);color:var(--neg)}.ebal.ok{background:var(--sunk);color:var(--mut)}
+.erows{padding:0 14px}.er{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13px;cursor:pointer}.er.neg b{color:var(--neg)}.er.tot{border-bottom:0;font-weight:700;font-family:var(--fh)}
+.epays{display:flex;flex-direction:column;gap:6px;padding:10px 14px;background:var(--sunk);margin-top:6px}
+.ep{display:grid;grid-template-columns:auto 22px 1fr;gap:6px;align-items:center;cursor:pointer;padding:3px 0}.ep>.hp{justify-self:start}.ep b{text-align:left;font-variant-numeric:tabular-nums}.ep .est{grid-column:1/-1;font-size:11.5px}
+.ewarn{color:var(--amb)}
+.eh footer{display:flex;justify-content:space-between;padding:10px 14px;font-weight:700;border-top:1px solid var(--line)}
+.etr{display:flex;flex-direction:column;gap:8px}.et{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px}.et b{font-family:var(--fh);font-size:16px;margin-inline-start:auto}.ea{color:var(--mut);font-size:12px}
+</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -2795,7 +2859,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L40';
+const APP_VER='L41';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
