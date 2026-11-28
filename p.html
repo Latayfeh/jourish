@@ -423,16 +423,16 @@ async function dbxConnect(){
   const key=dbxKey();if(!key)return screenDbxKey();
   const ver=b64u(crypto.getRandomValues(new Uint8Array(48))),st='P'+b64u(crypto.getRandomValues(new Uint8Array(16)));
   const ch=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(ver))));
-  try{sessionStorage.setItem('jp_pkce',JSON.stringify({ver,st}))}catch(e){}
+  try{const v=JSON.stringify({ver,st});sessionStorage.setItem('jp_pkce',v);localStorage.setItem('jp_pkce',v)}catch(e){}
   location.href='https://www.dropbox.com/oauth2/authorize?'+new URLSearchParams({client_id:key,response_type:'code',code_challenge:ch,code_challenge_method:'S256',redirect_uri:redirUri(),token_access_type:'offline',state:st});
 }
 async function dbxFinish(){
   const q=new URLSearchParams(location.search);if(!q.get('code')&&!q.get('error'))return false;
   /* ربط Dropbox من التطبيق الشخصي (Jourish Life): نفس عنوان الرجوع، فنحوّله لصفحته */
-  if((q.get('state')||'').startsWith('P')){location.replace('p.html'+location.search+location.hash);return new Promise(()=>{})}
+  if((q.get('state')||'').startsWith('P')&&!/p\.html$/.test(location.pathname)){location.replace('p.html'+location.search+location.hash);return new Promise(()=>{})}
   history.replaceState(null,'',location.pathname+location.hash);
   if(q.get('error')){toast('ما تم الربط مع Dropbox',null,1);return false}
-  let pk={};try{pk=JSON.parse(sessionStorage.getItem('jp_pkce')||'{}');sessionStorage.removeItem('jp_pkce')}catch(e){}
+  let pk={};try{pk=JSON.parse(sessionStorage.getItem('jp_pkce')||localStorage.getItem('jp_pkce')||'{}');sessionStorage.removeItem('jp_pkce');localStorage.removeItem('jp_pkce')}catch(e){}
   if(!pk.ver||pk.st!==q.get('state')){toast('طلب ربط غير صالح، أعد المحاولة',null,1);return false}
   const r=await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams({code:q.get('code'),grant_type:'authorization_code',client_id:dbxKey(),code_verifier:pk.ver,redirect_uri:redirUri()})});
   if(!r.ok){toast('فشل الربط مع Dropbox',null,1);return false}
@@ -3124,7 +3124,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L52';
+const APP_VER='L53';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
