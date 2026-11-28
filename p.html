@@ -759,7 +759,7 @@ function table(cols,rows,{tab,foot,actions=true,extra}={}){
   return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="mut">لا يوجد بيانات</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
 }
 /* ========= 📎 المرفقات: كل ملف يتشفّر بمفتاح الحسابات وينحفظ في Dropbox (مجلد att) ========= */
-const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips'];
+const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips','edu'];
 const attsOf=(t,id)=>(S.atts||[]).filter(a=>a.t===t&&a.rid===id);
 const attIcon=a=>/^image\//.test(a.type)?'🖼':/pdf/.test(a.type)?'📄':'📎';
 const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
@@ -1608,7 +1608,7 @@ A.repHere=()=>{if(page==='people'&&ST.person)return A.repPerson(ST.person);if(pa
   ST.rp=Object.assign(ST.rp||{},{type:page==='docs'?'docs':page==='journal'?'journal':'summary'});go('reports')};
 
 /* --- ⚙️ الإعدادات --- */
-const LISTS={tripCats:['بنود مصاريف السفر'],memCats:['بنود مصروف أفراد العائلة'],occTypes:['أنواع المناسبات'],occRoles:['طريقة المشاركة بالمناسبة'],currencies:['العملات (الأساسية AED)'],cats:['تصنيفات المصروف والإيراد'],docTypes:['أنواع الوثائق'],tags:['تصنيفات جهات التعامل'],rels:['صلات القرابة والعلاقة'],countries:['الدول']};
+const LISTS={eduCats:['بنود مصاريف التعليم'],tripCats:['بنود مصاريف السفر'],memCats:['بنود مصروف أفراد العائلة'],occTypes:['أنواع المناسبات'],occRoles:['طريقة المشاركة بالمناسبة'],currencies:['العملات (الأساسية AED)'],cats:['تصنيفات المصروف والإيراد'],docTypes:['أنواع الوثائق'],tags:['تصنيفات جهات التعامل'],rels:['صلات القرابة والعلاقة'],countries:['الدول']};
 const getL=k=>k==='countries'?Object.values(cfgS().countries):cfgS()[k];
 const useCount=(k,name)=>k==='currencies'?S.accounts.filter(a=>a.cur===name).length+S.tx.filter(t=>(t.frm&&t.frm.cur===name)||(t.to&&t.to.cur===name)).length
  :k==='memCats'?S.tx.filter(t=>t.mem&&t.cat===name).length:k==='occTypes'?S.occ.filter(o=>o.type===name).length:k==='occRoles'?S.occ.filter(o=>o.role===name).length:k==='cats'?S.tx.filter(t=>t.cat===name).length:k==='docTypes'?S.docs.filter(d=>d.type===name).length:k==='tags'?S.people.filter(p=>p.tag===name).length:k==='rels'?S.people.filter(p=>p.rel===name).length
@@ -1643,7 +1643,7 @@ R.settings=()=>{const c=cfgS(),T=ST.stab;
     <div class="dft" style="padding:0;margin-top:10px"><button class="btn sec sm" onclick="download()">⬇ نسخة احتياطية مشفّرة</button><button class="btn sec sm" onclick="persist()">حفظ الآن</button>${MODE==='dbx'?'<button class="btn sec sm" onclick="dbxReload(true)">↻ حمّل آخر نسخة</button><button class="btn red sm" onclick="dbxUnlink()">قطع ربط Dropbox</button>':'<button class="btn sm" onclick="A.toDbx()">☁️ انقل البيانات لـ Dropbox</button>'}</div></section></div>`;
   if(T==='data')return tabs+`<section class="panel"><h3>تصدير (غير مشفّر)</h3><div class="dft" style="padding:0"><button class="btn sec sm" onclick="A.csvTx()">السجل CSV</button><button class="btn sec sm" onclick="csv('people')">جهات التعامل CSV</button><button class="btn sec sm" onclick="csv('accounts')">الحسابات CSV</button></div><div class="note">ملفات CSV مش مشفّرة. احذفها بعد الاستخدام.</div></section>
    ${S.legacyHome?`<section class="panel" style="margin-top:12px"><h3>نسخة الحبايل القديمة</h3><div class="mut" style="font-size:13px;line-height:1.8">كان فيه نسخة منسوخة من بيانات الحبايل داخل هذا الملف (${(S.legacyHome.data.expenses||[]).length} مصروف). صارت محفوظة جانباً وما بتنعرض، لأن الحبايل إله تطبيقه وبياناته على Dropbox. بالمرحلة الجاية بينربط ملخصه مباشرة.</div><div class="dft" style="padding:0;margin-top:8px"><button class="btn red sm" onclick="A.dropLegacy()">حذف النسخة القديمة</button></div></section>`:''}`;
-  return tabs+banksPanel()+`<section class="panel"><div class="mut" style="font-size:12.5px;margin-bottom:6px">اكتب الاسم واضغط إضافة (أو Enter). اضغط على الاسم لتعديله (بيتعدّل بكل السجلات)، و✕ للحذف. الرقم الصغير = عدد مرات الاستخدام.</div><div class="grid2"><div>${chips('tags')}${chips('rels')}${chips('countries')}</div><div>${chips('currencies')}${chips('cats')}${chips('docTypes')}${chips('occTypes')}${chips('occRoles')}${chips('memCats')}${(tripCats(),chips('tripCats'))}</div></div></section>`};
+  return tabs+banksPanel()+`<section class="panel"><div class="mut" style="font-size:12.5px;margin-bottom:6px">اكتب الاسم واضغط إضافة (أو Enter). اضغط على الاسم لتعديله (بيتعدّل بكل السجلات)، و✕ للحذف. الرقم الصغير = عدد مرات الاستخدام.</div><div class="grid2"><div>${chips('tags')}${chips('rels')}${chips('countries')}</div><div>${chips('currencies')}${chips('cats')}${chips('docTypes')}${chips('occTypes')}${chips('occRoles')}${chips('memCats')}${(tripCats(),chips('tripCats'))}${(eduCats(),chips('eduCats'))}</div></div></section>`};
 A.saveSet=()=>{const c=cfgS();c.email=$('#s_em').value.trim();c.lockMin=num($('#s_lk').value)||10;save();toast('✓ انحفظ')};
 A.dropLegacy=async()=>{if(!(await ask('حذف نسخة الحبايل القديمة من هذا الملف؟ بيانات الحبايل الأصلية على Dropbox ما بتتأثر.',{title:'حذف',ok:'حذف',danger:true})))return;delete S.legacyHome;save();render();toast('انحذفت')};
 A.toDbx=async()=>{if(!dbxLinked())return info('افتح التطبيق من الرابط latayfeh.github.io/jourish/p.html واربط Dropbox من شاشة الدخول أول.');
@@ -2158,6 +2158,7 @@ function memPage(p){
   `<div class="tool"><button class="btn" onclick="A.memExp('${p.id}')">+ مصروف</button>${cfgS().memCats.slice(0,5).map(c=>`<button class="btn sec sm" onclick="A.memExp('${p.id}','${esc(c)}')">${esc(c)}</button>`).join('')}<span style="flex:1"></span><button class="btn sec sm" onclick="A.memEdit('${p.id}')">تعديل</button><button class="btn sec sm" data-a="person" data-id="${p.id}">صفحته كجهة تعامل</button><button class="btn red sm" onclick="A.memRemove('${p.id}')">إزالة من العائلة</button></div>
   ${yrs.length>1?`<div class="tabs">${yrs.map(v=>`<span class="tab ${v===y?'on':''}" data-a="tab" data-t="memY" data-v="${v}">${v}</span>`).join('')}</div>`:''}
   <section class="panel"><h3>📊 الشهري ${y}</h3>${bars(months,{h:110})}</section>
+  ${eduPanel(p)}
   <section class="panel" style="margin-top:12px"><h3>🧾 المصاريف</h3>${table([{l:'التاريخ',f:dateF},{l:'البند',f:t=>esc(t.cat||'')},{l:'التفاصيل',f:t=>esc(t.desc||'')},{l:'من',f:t=>esc(legName(t.frm))},{l:'المبلغ',n:1,f:t=>legAmt(t.frm||t.to)},{l:'≈ درهم',n:1,f:t=>fmt(t.aed||0,0)}],TY_,{tab:'tx'})}</section>`}
 
 /* ========= 🧹 أداة التنظيف ========= */
@@ -2478,6 +2479,44 @@ A.repTrip=tid=>{const t=trip(tid),s=tripSum(t),cats=Object.keys(s.byCat).sort((a
 A.attRefreshTrip=A.attRefresh;A.attRefresh=(t,rid)=>{A.attRefreshTrip(t,rid);if(t==='trips')render()};
 document.head.insertAdjacentHTML('beforeend','<style>.trips{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.tripc{text-align:right;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:4px;font:inherit;color:inherit;transition:transform .12s,box-shadow .12s}.tripc:hover{transform:translateY(-2px);box-shadow:var(--shadow)}.tripc .tt{display:flex;justify-content:space-between;gap:8px;align-items:center}.tripc .mut{font-size:12.5px}.tripc .ta{font-size:18px;font-family:var(--fh);margin-top:4px}.tm{display:flex;gap:4px;flex-wrap:wrap}.tm span{background:var(--pri2);color:var(--pri);border-radius:12px;padding:2px 9px;font-size:12px}.tmsel{display:flex;flex-wrap:wrap;gap:6px 14px}.tmsel label{display:flex;gap:6px;align-items:center;margin:0;cursor:pointer;color:var(--ink)}.tmsel input{width:auto;min-height:0}</style>');
 
+/* ========= 🎓 التعليم (لكل فرد بالعائلة) =========
+   S.edu: أقساط ومصاريف تعليم كقيود تاريخية (ما بتأثر على البنوك): مدرسة، صف، سنة دراسية، بند.
+   ومعها مصاريف البنك اللي على نفس الفرد وبندها تعليم (بتنخصم من البنك فعلاً). */
+const EDU=()=>(S.edu=S.edu||[]);
+const EDU_CATS=['أقساط مدرسة','رسوم تسجيل','أجهزة وكتب','زي ومواصلات','دورات ونشاطات','جامعة','متفرقات'];
+const eduCats=()=>{const c=cfgS();if(!Array.isArray(c.eduCats))c.eduCats=EDU_CATS.slice();return c.eduCats};
+const eduYearOf=d=>{if(!d)return '';const y=+d.slice(0,4),m=+d.slice(5,7);return m>=8?y+'-'+(y+1):(y-1)+'-'+y};
+const isEduTx=t=>/تعليم|مدرس|قسط|جامع|كتب|دراس/.test(t.cat||'');
+function eduRows(pid){const R=EDU().filter(e=>e.pid===pid).map(e=>({k:'item',id:e.id,date:e.date,school:e.school||'',grade:e.grade||'',year:e.year||eduYearOf(e.date),cat:e.cat||'أقساط مدرسة',amt:+e.amt,cur:e.cur||'AED',aed:toAED(+e.amt,e.cur||'AED',e.date),note:e.note||''}));
+  S.tx.filter(t=>t.mem===pid&&t.type==='exp'&&isEduTx(t)).forEach(t=>R.push({k:'tx',id:t.id,date:t.date,school:t.school||'',grade:t.grade||'',year:eduYearOf(t.date),cat:t.cat,amt:+t.frm.amt,cur:t.frm.cur,aed:+t.aed||toAED(+t.frm.amt,t.frm.cur,t.date),note:t.desc||''}));
+  return R.sort((a,b)=>(a.date||'').localeCompare(b.date||''))}
+function eduSum(pid){const R=eduRows(pid),bySchool={},byYear={},byCat={};let tot=0;
+  R.forEach(r=>{tot+=r.aed;const s=r.school||'—';const S_=bySchool[s]=bySchool[s]||{v:0,g:new Set(),y:new Set(),from:r.date,to:r.date};S_.v+=r.aed;if(r.grade)S_.g.add(r.grade);if(r.year)S_.y.add(r.year);S_.to=r.date;
+    const Y=byYear[r.year||'—']=byYear[r.year||'—']||{v:0,school:new Set(),grade:new Set()};Y.v+=r.aed;if(r.school)Y.school.add(r.school);if(r.grade)Y.grade.add(r.grade);byCat[r.cat]=(byCat[r.cat]||0)+r.aed});
+  const ys=Object.keys(byYear).filter(y=>y!=='—').sort();return{R,tot,bySchool,byYear,byCat,ys,avg:ys.length?sum(ys,y=>byYear[y].v)/ys.length:0}}
+function eduPanel(p){const s=eduSum(p.id);
+  const head=`<h3 style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">🎓 التعليم <span style="flex:1"></span><button class="btn sm" onclick="A.eduAdd('${p.id}')">＋ قسط / مصروف تعليم</button>${s.R.length?`<button class="btn sec sm" onclick="A.repEdu('${p.id}')">🖨 تقرير</button>`:''}</h3>`;
+  if(!s.R.length)return `<section class="panel" style="margin-top:12px">${head}<span class="mut">ما فيه مصاريف تعليم. الأقساط القديمة بتنسجّل هون بدون ما تأثر على البنوك، والجديدة من البنك ببند «تعليم» على ${esc(p.name)}.</span></section>`;
+  const yrs=s.ys.map((y,i)=>{const v=s.byYear[y].v,pv=i?s.byYear[s.ys[i-1]].v:0;return{y,v,ch:pv?(v/pv-1)*100:null,school:[...s.byYear[y].school].join('، '),grade:[...s.byYear[y].grade].join('، ')}}).reverse();
+  return `<section class="panel" style="margin-top:12px">${head}
+   <div class="sumlist"><div><span>💰 المجموع</span><b>${fmt(s.tot,0)} د</b></div><div><span>📅 السنين الدراسية</span><b>${s.ys.length}${s.ys.length?' ('+s.ys[0].slice(0,4)+' – '+s.ys[s.ys.length-1].slice(5)+')':''}</b></div><div><span>📈 معدّل السنة</span><b>${fmt(s.avg,0)} د</b></div><div><span>🏫 المدارس</span><b>${Object.keys(s.bySchool).filter(x=>x!=='—').length}</b></div></div>
+   <div class="grid2" style="margin-top:12px"><div><h4 style="margin:6px 0">🏫 حسب المدرسة</h4>${table([{l:'المدرسة',f:x=>esc(x.k)},{l:'الصفوف',f:x=>esc([...x.g].join('، '))},{l:'السنين',f:x=>x.y.size?esc([...x.y].sort()[0].slice(0,4)+' – '+[...x.y].sort().slice(-1)[0].slice(5)):''},{l:'المجموع',n:1,f:x=>fmt(x.v,0)}],Object.keys(s.bySchool).map(k=>({k,...s.bySchool[k]})).sort((a,b)=>a.from.localeCompare(b.from)))}</div>
+   <div><h4 style="margin:6px 0">📅 حسب السنة الدراسية</h4>${table([{l:'السنة',f:x=>esc(x.y)},{l:'الصف',f:x=>esc(x.grade)},{l:'المدرسة',f:x=>esc(x.school)},{l:'المجموع',n:1,f:x=>fmt(x.v,0)},{l:'التغيّر',n:1,f:x=>x.ch==null?'':`<span class="${x.ch>0?'neg':'pos'}">${x.ch>0?'+':''}${fmt(x.ch,0)}%</span>`}],yrs)}</div></div>
+   <details class="more" style="margin-top:10px"><summary>🧾 كل الدفعات (${s.R.length})</summary>${table([{l:'التاريخ',f:r=>esc(r.date)},{l:'المدرسة',f:r=>esc(r.school)},{l:'الصف',f:r=>esc(r.grade)},{l:'السنة',f:r=>esc(r.year)},{l:'البند',f:r=>esc(r.cat)},{l:'المبلغ',n:1,f:r=>fmt(r.amt)+' '+esc(r.cur)},{l:'ملاحظة',f:r=>`<span class="mut">${esc(r.note)}${r.k==='tx'?' · من البنك':''}</span>`},{l:'',f:r=>r.k==='item'?`<button class="btn sec sm" onclick="event.stopPropagation();A.eduAdd('${p.id}','${r.id}')">تعديل</button>`:`<button class="btn sec sm" onclick="event.stopPropagation();openEntry(S.tx.find(x=>x.id==='${r.id}'))">تعديل</button>`}],s.R.slice().reverse())}</details>
+   ${attBoxHTML('edu',p.id)}</section>`}
+A.eduAdd=async(pid,id)=>{const e=id?EDU().find(x=>x.id===id):null,last=EDU().filter(x=>x.pid===pid).slice(-1)[0]||{},schools=[...new Set(EDU().map(x=>x.school).filter(Boolean))],grades=[...new Set(EDU().map(x=>x.grade).filter(Boolean))];
+  const d0=e?e.date:today();
+  const r=await askForm(e?'✏️ تعديل مصروف تعليم':'🎓 قسط / مصروف تعليم – '+(person(pid)||{}).name,[{k:'date',l:'التاريخ',t:'date',v:d0,req:1},{k:'cat',l:'البند',t:'select',addL:'eduCats',o:eduCats(),v:e?e.cat:'أقساط مدرسة'},{k:'school',l:'المدرسة',v:e?e.school:(last.school||''),dl:schools},{k:'grade',l:'الصف',v:e?e.grade:(last.grade||''),dl:grades,ph:'مثلاً GR-8'},{k:'year',l:'السنة الدراسية',v:e?e.year:eduYearOf(d0),ph:'مثلاً 2025-2026'},{k:'amt',l:'المبلغ',t:'number',v:e?e.amt:'',req:1},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:cfgS().currencies,v:e?e.cur:(last.cur||'AED')},{k:'note',l:'ملاحظة',v:e?e.note:''}],
+    {ok:e?'حفظ':'إضافة',note:e?`<button type="button" class="btn red sm" onclick="dlgCancel();A.eduDel('${id}')">حذف</button>`:'قيد تاريخي <b>ما بيأثر على البنوك</b>. للدفع من البنك سجّله «مصروف» على '+esc((person(pid)||{}).name)+' ببند فيه كلمة «تعليم».',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});
+  if(!r)return;const o={pid,date:r.date,cat:r.cat,school:norm(r.school),grade:norm(r.grade),year:norm(r.year)||eduYearOf(r.date),amt:num(r.amt),cur:r.cur,note:r.note};if(e)Object.assign(e,o);else EDU().push({id:uid(),...o});save();render();toast(e?'✓ تعدّل':'✓ انضاف')};
+A.eduDel=id=>{const i=EDU().findIndex(x=>x.id===id);if(i<0)return;const [row]=S.edu.splice(i,1);save();render();toast('انحذف',()=>{S.edu.splice(i,0,row);save();render()})};
+A.repEdu=pid=>{const p=person(pid),s=eduSum(pid);
+  repWin('كشف تعليم – '+p.name,[...Object.keys(s.bySchool).filter(x=>x!=='—')].join(' ← '),
+   kp([['المجموع (درهم)',fmt(s.tot,0)],['السنين الدراسية',s.ys.length],['معدّل السنة',fmt(s.avg,0)]])+
+   '<h3>📅 حسب السنة الدراسية</h3>'+rt([{l:'السنة',k:'y'},{l:'الصف',f:x=>esc([...s.byYear[x.y].grade].join('، '))},{l:'المدرسة',f:x=>esc([...s.byYear[x.y].school].join('، '))},{l:'المجموع',n:1,f:x=>fmt(s.byYear[x.y].v)}],s.ys.map(y=>({y})))+
+   '<h3>🧾 الدفعات</h3>'+rt([{l:'التاريخ',k:'date'},{l:'المدرسة',k:'school'},{l:'الصف',k:'grade'},{l:'السنة',k:'year'},{l:'البند',k:'cat'},{l:'المبلغ',n:1,f:r=>fmt(r.amt)+' '+r.cur},{l:'ملاحظة',k:'note'}],s.R))};
+A.attRefreshEdu=A.attRefresh;A.attRefresh=(t,rid)=>{A.attRefreshEdu(t,rid);if(t==='edu')render()};
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -2524,7 +2563,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L34';
+const APP_VER='L35';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
