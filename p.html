@@ -759,9 +759,11 @@ function table(cols,rows,{tab,foot,actions=true,extra}={}){
   return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="mut">لا يوجد بيانات</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
 }
 /* ========= 📎 المرفقات: كل ملف يتشفّر بمفتاح الحسابات وينحفظ في Dropbox (مجلد att) ========= */
-const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips','edu','cars','herLand','herDeed','herFam'];
+const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips','edu','cars','herLand','herDeed','herFam','herEstate'];
 const attsOf=(t,id)=>(S.atts||[]).filter(a=>a.t===t&&a.rid===id);
-const attIcon=a=>/^image\//.test(a.type)?'🖼':/pdf/.test(a.type)?'📄':'📎';
+const attIcon=a=>/^image\//.test(a.type)?'🖼':/pdf/.test(a.type)?'📄':/^audio\//.test(a.type)?'🎧':/^video\//.test(a.type)?'🎬':'📎';
+/* نوع الملف من امتداده (ملفات واتساب الصوتية مثلاً بتيجي بدون نوع) */
+const guessMime=n=>{const e=((n||'').split('.').pop()||'').toLowerCase();return({mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',opus:'audio/ogg',ogg:'audio/ogg',wav:'audio/wav',amr:'audio/amr',mp4:'video/mp4',mov:'video/quicktime',pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',txt:'text/plain'})[e]||'application/octet-stream'};
 const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 async function shrinkImg(f){
   if(!/^image\/(jpeg|png|webp|heic|heif)/.test(f.type)||f.size<500e3)return{bytes:new Uint8Array(await f.arrayBuffer()),type:f.type||'application/octet-stream'};
@@ -775,14 +777,14 @@ async function dbxGetBin(path){const r=await fetch('https://content.dropboxapi.c
 async function dbxDel(path){try{await fetch('https://api.dropboxapi.com/2/files/delete_v2',{method:'POST',headers:{Authorization:'Bearer '+await dbxToken(),'Content-Type':'application/json'},body:JSON.stringify({path})})}catch(e){}}
 function attBoxHTML(t,rid){
   if(!ATT_OK.includes(t))return '';
-  const L=attsOf(t,rid),hint=t==='rent'?'العقد، الهويات، الشيكات، أي أوراق':'فواتير، إيصالات، صور، عقود';
+  const L=attsOf(t,rid),hint=t==='rent'?'العقد، الهويات، الشيكات، أي أوراق':/^her/.test(t)?'صور، PDF، تسجيلات صوتية، فيديو':'فواتير، إيصالات، صور، عقود';
   return `<div class="attbox" id="attbox"><div style="display:flex;align-items:center;gap:8px;margin:12px 0 6px"><b>📎 المرفقات</b><span class="mut" style="font-size:12px">${hint}</span><span style="flex:1"></span><button class="btn sec sm" type="button" onclick="A.attAdd('${t}','${rid}')">＋ إرفاق ملف</button></div>
    ${L.length?L.map(a=>`<button type="button" class="attrow" onclick="A.attView('${a.id}')"><span>${attIcon(a)}</span><span class="an">${esc(a.name)}</span><small>${fmtSize(a.size)} · ${esc(a.date)}</small></button>`).join(''):'<div class="mut" style="font-size:13px">ما فيه مرفقات. صوّر أو اختر ملف (صورة أو PDF).</div>'}</div>`;
 }
 A.attRefresh=(t,rid)=>{const b=$('#attbox');if(b)b.outerHTML=attBoxHTML(t,rid)};
 A.attAdd=(t,rid)=>{
   if(MODE!=='dbx')return info(location.protocol==='file:'?'أنت فاتح النسخة المحلية القديمة من الكمبيوتر، وهذي ما فيها Dropbox. افتح الرابط: latayfeh.github.io/jourish، والمرفقات تشتغل هناك.':'المرفقات تنحفظ مشفّرة في Dropbox. هذا المتصفح مو مربوط للحين: اقفل التطبيق 🔒 واضغط «ربط مع Dropbox».','المرفقات تحتاج Dropbox');
-  const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='image/*,application/pdf,.doc,.docx,.xls,.xlsx';
+  const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='image/*,application/pdf,audio/*,video/*,.doc,.docx,.xls,.xlsx,.txt,.mp3,.m4a,.opus,.ogg,.wav,.aac,.amr,.mp4,.mov';
   i.onchange=async()=>{const fs=[...i.files];if(!fs.length)return;let ok=0;
     for(const f of fs){
       if(f.size>ATT_MAX*2){toast('«'+f.name+'» كبير جداً (أكثر من 30MB)',null,1);continue}
@@ -791,7 +793,7 @@ A.attAdd=(t,rid)=>{
         const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},DEK,bytes));
         const blob=new Uint8Array(12+ct.length);blob.set(iv);blob.set(ct,12);const id='a'+uid();
         const path=await dbxPutBin('/patt/'+id+'.bin',blob);
-        (S.atts=S.atts||[]).push({id,t,rid,name:f.name,type,size:bytes.length,date:today(),path});ok++}
+        (S.atts=S.atts||[]).push({id,t,rid,name:f.name,type:type||guessMime(f.name),size:bytes.length,date:today(),path});ok++}
       catch(e){toast('فشل رفع «'+f.name+'». تأكد من الإنترنت',null,1)}}
     if(ok){save();A.attRefresh(t,rid);render();toast('✓ انرفع '+ok+' ملف مشفّر')}};
   i.click();
@@ -801,7 +803,7 @@ A.attView=async id=>{
   toast('جاري تحميل وفك تشفير «'+a.name+'»…');
   try{const b=await dbxGetBin(a.path),plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},DEK,b.slice(12));
     const url=URL.createObjectURL(new Blob([plain],{type:a.type}));UI.attUrl&&URL.revokeObjectURL(UI.attUrl);UI.attUrl=url;
-    const body=/^image\//.test(a.type)?`<img src="${url}" alt="${esc(a.name)}" style="max-width:100%;border-radius:8px">`:/pdf/.test(a.type)?`<iframe src="${url}" title="${esc(a.name)}" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:8px"></iframe>`:'<div class="mut">ما نقدر نعرض هذا النوع هنا. نزّله وافتحه.</div>';
+    const body=/^image\//.test(a.type)?`<img src="${url}" alt="${esc(a.name)}" style="max-width:100%;border-radius:8px">`:/pdf/.test(a.type)?`<iframe src="${url}" title="${esc(a.name)}" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:8px"></iframe>`:/^audio\//.test(a.type)?`<div style="padding:20px 8px;text-align:center"><div style="font-size:48px">🎧</div><audio controls autoplay src="${url}" style="width:100%;margin-top:10px"></audio></div>`:/^video\//.test(a.type)?`<video controls src="${url}" style="width:100%;max-height:65vh;border-radius:8px"></video>`:'<div class="mut">ما نقدر نعرض هذا النوع هنا. نزّله وافتحه.</div>';
     UI.res=null;dlg(`<div class="dhd"><h3>${attIcon(a)} ${esc(a.name)}</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${body}
       <div class="dft"><a class="btn" href="${url}" download="${esc(a.name)}">⬇ تنزيل</a><button class="btn sec" type="button" onclick="dlgCancel()">إغلاق</button><span class="sp"></span><button class="btn red sm" type="button" onclick="A.attDel('${a.id}')">حذف المرفق</button></div>`);
     $('#dlg .mod>div').style.maxWidth='820px';document.querySelector('.toast')?.remove()}
@@ -1304,7 +1306,7 @@ function buildNav(){
 }
 const PSUB=()=>{if(page==='family'&&ST.mem)return (person(ST.mem)||{}).name||'';if(page==='props'&&ST.prop)return (prop(ST.prop)||{}).name||'';if(page==='people'&&ST.person)return (person(ST.person)||{}).name||'';if(page==='accounts'&&ST.acct)return accLabel(acct(ST.acct));return ''};
 function go(p){if(!PAGES.find(x=>x[0]===p))p='dash';UI.navOpen=undefined;$('#nav').classList.remove('open');if(location.hash.slice(1)!==p)location.hash=p;else showPage(p)}
-function showPage(p){if(UI.sel){UI.sel.clear();selBar()}if(page==='emerg'&&p!=='emerg')ST.emOpen=null;page=p;closeM(true);window.scrollTo(0,0);render()}
+function showPage(p){if(UI.sel){UI.sel.clear();selBar()}if(page==='emerg'&&p!=='emerg')ST.emOpen=null;if(page==='heritage'&&p!=='heritage')ST.herOpen=null;page=p;closeM(true);window.scrollTo(0,0);render()}
 window.addEventListener('hashchange',()=>{if(!S)return;const p=location.hash.slice(1);showPage(PAGES.find(x=>x[0]===p)?p:'dash')});
 function render(){
   if(!S)return;buildNav();
@@ -2624,9 +2626,14 @@ const dunum=m=>fmt((+m||0)/1000,2)+' دونم';
 /* مجموع لكل شخص: المساحة والزيتون (القطعة بتنقسم على عدد الحصص) — المباعة نهائياً بتنحسب لحالها */
 function herPersonTotals(){const T={};HER().lands.forEach(l=>{const sh=herShares(l);if(!sh.length)return;const sold=herStatus(l).some(s=>s.k==='sold'),a=(+l.area||0)/sh.length,o=(+l.olive||0)/sh.length;
   sh.forEach(n=>{const x=T[n]=T[n]||{n,area:0,olive:0,cnt:0,sold:0};if(sold){x.sold++;return}x.area+=a;x.olive+=o;x.cnt++})});return Object.values(T).sort((a,b)=>b.area-a.area)}
-R.heritage=()=>{const h=HER(),T=ST.herTab||'lands';
+A.herUnlock=async()=>{const pw=$('#her_pw').value;if(!pw)return;$('#her_err').textContent='جاري التحقق…';
+  try{await unwrap(pw,FILE.pw);ST.herOpen=DEK;render()}catch(e){await new Promise(r=>setTimeout(r,800));$('#her_err').textContent='الباسورد خطأ';$('#her_pw').select()}};
+A.herLock=()=>{ST.herOpen=null;render();toast('🔒 انقفل إرث العائلة')};
+R.heritage=()=>{if(!ST.herOpen||ST.herOpen!==DEK)return `<section class="panel hlock"><div class="hli">🌳🔒</div><h3>إرث العائلة محمي</h3><div class="mut" style="font-size:13px;line-height:1.8">فيه قسمة الأرض والحجج وبيانات العائلة والوصية. اكتب باسورد البرنامج لفتحه، وبيتقفل لحاله لما تطلع من الصفحة.</div>
+    <input type="password" id="her_pw" style="margin-top:12px" onkeydown="if(event.key==='Enter')A.herUnlock()" aria-label="الباسورد" autocomplete="current-password"><div class="err" id="her_err"></div><button class="btn full" onclick="A.herUnlock()">فتح</button></section>`;
+  const h=HER(),T=ST.herTab||'lands';
   const tabs=`<div class="htabs">${[['lands','🗺','الأراضي والقسمة',h.lands.length],['deeds','📜','الحجج',h.deeds.length],['fam','👨‍👩‍👧‍👦','العائلة',h.fam.length],['estate','⚖️','التركة والوصية',(h.estate&&h.estate.heirs||[]).length]].map(t=>`<button type="button" class="${t[0]===T?'on':''}" onclick="ST.herTab='${t[0]}';ST.herP='';render()"><i>${t[1]}</i><span>${t[2]}</span><b>${t[3]}</b></button>`).join('')}</div>`;
-  return tabs+(T==='deeds'?herDeeds():T==='fam'?herFam():T==='estate'?herEstate():herLands())};
+  return tabs.replace('</div>','<button type="button" class="hlockb" onclick="A.herLock()" title="قفل">🔒 قفل</button></div>')+(T==='deeds'?herDeeds():T==='fam'?herFam():T==='estate'?herEstate():herLands())};
 function herLands(){const h=HER(),P=ST.herP||'',q=(ST.herQ||'').trim(),PT=herPersonTotals();
   let L=h.lands.slice().sort((a,b)=>(a.no||0)-(b.no||0));if(P)L=L.filter(l=>herShares(l).includes(P));if(q)L=L.filter(l=>[l.loc,l.status,l.note,...herShares(l)].join(' ').includes(q));
   const all=h.lands,live=all.filter(l=>!herStatus(l).some(s=>s.k==='sold')),area=sum(live,l=>+l.area||0),ol=sum(live,l=>+l.olive||0);
@@ -2650,7 +2657,7 @@ function herDeeds(){const h=HER(),H=ST.herH||'',q=(ST.herQ||'').trim();let D=h.d
    <div class="hdeeds">${D.map(d=>`<article class="hdeed" onclick="A.herDeed('${d.id}')"><span class="hno">${d.no||''}</span><div class="hdm"><b>${esc(d.title||'')}</b><small>📍 ${esc(d.loc||'—')}${d.dateTxt?' · 📅 '+esc(d.dateTxt):''}</small></div>
      <div class="hdr"><small>صاحب العلاقة</small><div>${(d.rel||'').split('/').map(x=>x.trim()).filter(Boolean).map(n=>herPill(n,1)).join(' ')||'<span class="mut">—</span>'}</div></div>
      <div class="hdr"><small>موجودة لدى</small><span class="hholder">${esc(d.holder||'—')}</span></div>
-     <button type="button" class="btn sec sm" onclick="event.stopPropagation();A.herAtt('herDeed','${d.id}','${esc((d.title||'').replace(/'/g,''))}')">📎 ${attsOf('herDeed',d.id).length||'صورة'}</button></article>`).join('')||'<section class="panel mut">ما فيه حجج.</section>'}</div>`}
+     <button type="button" class="btn sec sm" onclick="event.stopPropagation();A.herAtt('herDeed','${d.id}','${esc((d.title||'').replace(/'/g,''))}')">📎 ${attsOf('herDeed',d.id).length?attsOf('herDeed',d.id).length+' ملف':'إرفاق'}</button></article>`).join('')||'<section class="panel mut">ما فيه حجج.</section>'}</div>`}
 /* العمر: سنين، أشهر، أيام */
 function herAge(a,b){if(!a)return null;const d1=new Date(a+'T00:00:00'),d2=new Date((b||today())+'T00:00:00');let y=d2.getFullYear()-d1.getFullYear(),m=d2.getMonth()-d1.getMonth(),d=d2.getDate()-d1.getDate();if(d<0){m--;d+=new Date(d2.getFullYear(),d2.getMonth(),0).getDate()}if(m<0){y--;m+=12}return{y,m,d}}
 const ageTxt=g=>g?`${g.y} سنة${g.m?' و'+g.m+' شهر':''}`:'—';
@@ -2701,7 +2708,8 @@ A.repHer=k=>{const h=HER();
   repWin('بيانات العائلة',today(),rt([{l:'م',k:'order'},{l:'الاسم',k:'short'},{l:'الاسم حسب الجواز',k:'name'},{l:'English',f:f=>`<span dir="ltr">${esc(f.nameEn||'')}</span>`},{l:'الجواز',k:'nat'},{l:'الميلاد',k:'dob'},{l:'العمر',f:f=>ageTxt(herAge(f.dob,f.dod))},{l:'الوفاة',k:'dod'}],F))};
 A.attRefreshHer=A.attRefresh;A.attRefresh=(t,rid)=>{A.attRefreshHer(t,rid)};
 document.head.insertAdjacentHTML('beforeend',`<style>
-.htabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.htabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center}.htabs .hlockb{margin-inline-start:auto;border-style:dashed;color:var(--mut)}
+.hlock{max-width:460px;margin:30px auto;text-align:center}.hlock .hli{font-size:42px}
 .htabs button{display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;font:inherit;color:var(--ink);transition:all .15s}
 .htabs button i{font-style:normal;font-size:18px}.htabs button b{background:var(--sunk);border-radius:10px;padding:1px 8px;font-size:12px}
 .htabs button.on{background:linear-gradient(135deg,var(--pri),color-mix(in srgb,var(--pri) 70%,#000));color:#fff;border-color:transparent;box-shadow:var(--shadow)}.htabs button.on b{background:rgba(255,255,255,.22)}
@@ -2782,6 +2790,7 @@ function herEstate(){const c=estCalc(),e=c.e,C=c.cur;
    <section class="panel"><h3>📜 الوصية (${+e.willPct||0}%)</h3><div class="sumlist"><div><span>المبلغ</span><b>${fmt(c.will)} ${C}</b></div><div><span>موجودة لدى</span><b>${esc(e.willHolder||'—')}</b></div><div><span>انصرف منها</span><b>${fmt(c.willSpent)}</b></div><div><span>الباقي لإنفاذ الوصية</span><b class="pos">${fmt(c.willLeft)}</b></div></div>
     <div class="tool" style="margin:10px 0 0"><button class="btn sec sm" onclick="A.estPay({type:'will',from:'${esc(e.willHolder||'')}'})">＋ صرف من الوصية</button></div></section></div>
    <section class="panel"><h3>🧾 سجل الدفعات والتحويلات (${e.payments.length})</h3>${e.payments.length?table([{l:'التاريخ',f:p=>esc(p.date||'')},{l:'النوع',f:p=>({share:'💸 حصة وارث',settle:'🔄 تسوية',will:'📜 من الوصية',other:'📝 أخرى'})[p.type]||''},{l:'من',f:p=>herPill(p.from,1)},{l:'إلى',f:p=>herPill(p.to,1)},{l:'المبلغ',n:1,f:p=>fmt(p.amt)+' '+esc(p.cur||C)},{l:'ملاحظة',f:p=>`<span class="mut">${esc(p.note||'')}</span>`},{l:'',f:p=>`<button class="btn sec sm" onclick="event.stopPropagation();A.estPay(null,'${p.id}')">تعديل</button>`}],e.payments.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''))):'<span class="mut">ما فيه دفعات مسجّلة.</span>'}</section>
+   <section class="panel"><h3>📎 ملفات الوصية</h3><div class="mut" style="font-size:12.5px">الفتوى، تسجيلات صوتية، صور الأوراق، أي ملف يخص الوصية. كلها مشفّرة.</div>${attBoxHTML('herEstate','estate')}</section>
    ${e.notes?`<section class="panel"><h3>📝 ملاحظات</h3><div style="white-space:pre-line;line-height:1.9">${esc(e.notes)}</div></section>`:''}`}
 const estHolders=()=>[...new Set(EST().assets.map(a=>a.holder).concat(EST().heirs.map(h=>h.payer)).concat(famShorts()).filter(Boolean))];
 A.estSet=()=>{const e=EST();openForm('⚙️ التركة والوصية',[{k:'title',l:'العنوان',t:'text',wide:1},{k:'willPct',l:'نسبة الوصية %',t:'number'},{k:'willHolder',l:'الوصية موجودة لدى',t:'list',o:estHolders},{k:'willNote',l:'تفاصيل الوصية / الفتوى',t:'textarea',wide:1},{k:'notes',l:'ملاحظات',t:'textarea',wide:1}],{...e},o=>{e.title=o.title;e.willPct=num(o.willPct);e.willHolder=o.willHolder;e.willNote=o.willNote;e.notes=o.notes})};
@@ -2859,7 +2868,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L41';
+const APP_VER='L43';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);

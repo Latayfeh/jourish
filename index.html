@@ -816,7 +816,9 @@ function table(cols,rows,{tab,foot,actions=true,extra}={}){
 /* ========= 📎 المرفقات: كل ملف يتشفّر بمفتاح الحسابات وينحفظ في Dropbox (مجلد att) ========= */
 const ATT_MAX=15*1024*1024,ATT_OK=['expenses','vledger','custody','bank','transfers','rent','rentPays','land','budget'];
 const attsOf=(t,id)=>(S.atts||[]).filter(a=>a.t===t&&a.rid===id);
-const attIcon=a=>/^image\//.test(a.type)?'🖼':/pdf/.test(a.type)?'📄':'📎';
+const attIcon=a=>/^image\//.test(a.type)?'🖼':/pdf/.test(a.type)?'📄':/^audio\//.test(a.type)?'🎧':/^video\//.test(a.type)?'🎬':'📎';
+/* نوع الملف من امتداده (ملفات واتساب الصوتية مثلاً بتيجي بدون نوع) */
+const guessMime=n=>{const e=((n||'').split('.').pop()||'').toLowerCase();return({mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',opus:'audio/ogg',ogg:'audio/ogg',wav:'audio/wav',amr:'audio/amr',mp4:'video/mp4',mov:'video/quicktime',pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',txt:'text/plain'})[e]||'application/octet-stream'};
 const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 async function shrinkImg(f){
   if(!/^image\/(jpeg|png|webp|heic|heif)/.test(f.type)||f.size<500e3)return{bytes:new Uint8Array(await f.arrayBuffer()),type:f.type||'application/octet-stream'};
@@ -830,14 +832,14 @@ async function dbxGetBin(path){const r=await fetch('https://content.dropboxapi.c
 async function dbxDel(path){try{await fetch('https://api.dropboxapi.com/2/files/delete_v2',{method:'POST',headers:{Authorization:'Bearer '+await dbxToken(),'Content-Type':'application/json'},body:JSON.stringify({path})})}catch(e){}}
 function attBoxHTML(t,rid){
   if(!ATT_OK.includes(t))return '';
-  const L=attsOf(t,rid),hint=t==='rent'?'العقد، الهويات، الشيكات، أي أوراق':'فواتير، إيصالات، صور، عقود';
+  const L=attsOf(t,rid),hint=t==='rent'?'العقد، الهويات، الشيكات، أي أوراق':/^her/.test(t)?'صور، PDF، تسجيلات صوتية، فيديو':'فواتير، إيصالات، صور، عقود';
   return `<div class="attbox" id="attbox"><div style="display:flex;align-items:center;gap:8px;margin:12px 0 6px"><b>📎 المرفقات</b><span class="mut" style="font-size:12px">${hint}</span><span style="flex:1"></span><button class="btn sec sm" type="button" onclick="A.attAdd('${t}','${rid}')">＋ إرفاق ملف</button></div>
    ${L.length?L.map(a=>`<button type="button" class="attrow" onclick="A.attView('${a.id}')"><span>${attIcon(a)}</span><span class="an">${esc(a.name)}</span><small>${fmtSize(a.size)} · ${esc(a.date)}</small></button>`).join(''):'<div class="mut" style="font-size:13px">ما فيه مرفقات. صوّر أو اختر ملف (صورة أو PDF).</div>'}</div>`;
 }
 A.attRefresh=(t,rid)=>{const b=$('#attbox');if(b)b.outerHTML=attBoxHTML(t,rid)};
 A.attAdd=(t,rid)=>{
   if(MODE!=='dbx')return info(location.protocol==='file:'?'أنت فاتح النسخة المحلية القديمة من الكمبيوتر، وهذي ما فيها Dropbox. افتح الرابط: latayfeh.github.io/jourish، والمرفقات تشتغل هناك.':'المرفقات تنحفظ مشفّرة في Dropbox. هذا المتصفح مو مربوط للحين: اقفل التطبيق 🔒 واضغط «ربط مع Dropbox».','المرفقات تحتاج Dropbox');
-  const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='image/*,application/pdf,.doc,.docx,.xls,.xlsx';
+  const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='image/*,application/pdf,audio/*,video/*,.doc,.docx,.xls,.xlsx,.txt,.mp3,.m4a,.opus,.ogg,.wav,.aac,.amr,.mp4,.mov';
   i.onchange=async()=>{const fs=[...i.files];if(!fs.length)return;let ok=0;
     for(const f of fs){
       if(f.size>ATT_MAX*2){toast('«'+f.name+'» كبير جداً (أكثر من 30MB)',null,1);continue}
@@ -846,7 +848,7 @@ A.attAdd=(t,rid)=>{
         const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},DEK,bytes));
         const blob=new Uint8Array(12+ct.length);blob.set(iv);blob.set(ct,12);const id='a'+uid();
         const path=await dbxPutBin('/att/'+id+'.bin',blob);
-        (S.atts=S.atts||[]).push({id,t,rid,name:f.name,type,size:bytes.length,date:today(),path});ok++}
+        (S.atts=S.atts||[]).push({id,t,rid,name:f.name,type:type||guessMime(f.name),size:bytes.length,date:today(),path});ok++}
       catch(e){toast('فشل رفع «'+f.name+'». تأكد من الإنترنت',null,1)}}
     if(ok){save();A.attRefresh(t,rid);render();toast('✓ انرفع '+ok+' ملف مشفّر')}};
   i.click();
@@ -856,7 +858,7 @@ A.attView=async id=>{
   toast('جاري تحميل وفك تشفير «'+a.name+'»…');
   try{const b=await dbxGetBin(a.path),plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},DEK,b.slice(12));
     const url=URL.createObjectURL(new Blob([plain],{type:a.type}));UI.attUrl&&URL.revokeObjectURL(UI.attUrl);UI.attUrl=url;
-    const body=/^image\//.test(a.type)?`<img src="${url}" alt="${esc(a.name)}" style="max-width:100%;border-radius:8px">`:/pdf/.test(a.type)?`<iframe src="${url}" title="${esc(a.name)}" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:8px"></iframe>`:'<div class="mut">ما نقدر نعرض هذا النوع هنا. نزّله وافتحه.</div>';
+    const body=/^image\//.test(a.type)?`<img src="${url}" alt="${esc(a.name)}" style="max-width:100%;border-radius:8px">`:/pdf/.test(a.type)?`<iframe src="${url}" title="${esc(a.name)}" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:8px"></iframe>`:/^audio\//.test(a.type)?`<div style="padding:20px 8px;text-align:center"><div style="font-size:48px">🎧</div><audio controls autoplay src="${url}" style="width:100%;margin-top:10px"></audio></div>`:/^video\//.test(a.type)?`<video controls src="${url}" style="width:100%;max-height:65vh;border-radius:8px"></video>`:'<div class="mut">ما نقدر نعرض هذا النوع هنا. نزّله وافتحه.</div>';
     UI.res=null;dlg(`<div class="dhd"><h3>${attIcon(a)} ${esc(a.name)}</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${body}
       <div class="dft"><a class="btn" href="${url}" download="${esc(a.name)}">⬇ تنزيل</a><button class="btn sec" type="button" onclick="dlgCancel()">إغلاق</button><span class="sp"></span><button class="btn red sm" type="button" onclick="A.attDel('${a.id}')">حذف المرفق</button></div>`);
     $('#dlg .mod>div').style.maxWidth='820px';document.querySelector('.toast')?.remove()}
@@ -2139,7 +2141,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v29';
+const APP_VER='v30';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
