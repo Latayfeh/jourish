@@ -2151,7 +2151,7 @@ R.family=()=>{
   const mon=sum(S.tx.filter(t=>t.mem&&ym(t.date)===mk),memAmt),yr=sum(S.tx.filter(t=>t.mem&&(t.date||'').startsWith(y)),memAmt);
   const card=p=>{const T=memTx(p.id),m=sum(T.filter(t=>ym(t.date)===mk),memAmt),yy=sum(T.filter(t=>(t.date||'').startsWith(y)),memAmt),top=sortedPairs(groupSum(T.filter(t=>(t.date||'').startsWith(y)),t=>t.cat||'بدون تصنيف',memAmt))[0];
     const al=p.allow?toAED(p.allow,p.allowCur||'AED'):0,pc=al?Math.min(100,m/al*100):0;
-    return `<section class="panel mcard" onclick="ST.mem='${p.id}';render()" style="cursor:pointer"><div style="display:flex;gap:12px;align-items:center"><div class="avatar">${esc((p.name||'?').trim().slice(0,1))}</div><div style="flex:1;min-width:0"><h3 style="margin:0">${esc(p.name)}</h3><div class="mut" style="font-size:12.5px">${esc(p.rel||'')}${p.country?' · '+esc(ctry(p.country)):''}</div></div><div style="text-align:left"><b style="font-family:var(--fh);font-size:18px">${fmt(m,0)} د</b><div class="mut" style="font-size:11.5px">هالشهر</div></div></div>
+    return `<section class="panel mcard" onclick="ST.mem='${p.id}';render()" style="cursor:pointer"><div style="display:flex;gap:12px;align-items:center"><span onclick="event.stopPropagation();A.pPhoto('${p.id}')" title="📷 اضغط لإضافة / تغيير الصورة" style="cursor:pointer;position:relative;flex:none">${pAvatar(p).replace('width:34px;height:34px','width:52px;height:52px').replace('font-size:15px','font-size:22px')}<small style="position:absolute;bottom:-3px;left:-3px;background:var(--card);border-radius:50%;padding:0 3px;box-shadow:var(--shadow);font-size:11px">📷</small></span><div style="flex:1;min-width:0"><h3 style="margin:0">${esc(p.name)}</h3><div class="mut" style="font-size:12.5px">${esc(p.rel||'')}${p.country?' · '+esc(ctry(p.country)):''}</div></div><div style="text-align:left"><b style="font-family:var(--fh);font-size:18px">${fmt(m,0)} د</b><div class="mut" style="font-size:11.5px">هالشهر</div></div></div>
      ${al?`<div style="margin-top:10px"><div class="bar"><i class="${m>al?'over':''}" style="width:${pc}%"></i></div><div class="mut" style="font-size:11.5px;margin-top:4px">من ميزانية ${fmt(p.allow,0)} ${esc(p.allowCur||'AED')} شهرياً${m>al?' · <span class="neg">تجاوز</span>':''}</div></div>`:''}
      <div class="sumlist" style="margin-top:8px"><div><span>هالسنة</span><b>${fmt(yy,0)} د</b></div>${(()=>{const e=sum(eduRows(p.id).filter(r=>r.k==='item'),r=>r.aed);return e?`<div><span>🎓 التعليم (كل السنين)</span><b>${fmt(e,0)} د</b></div>`:''})()}<div><span>أكثر بند</span><b>${top?esc(top[0]):'—'}</b></div></div>
      <div class="dft" style="padding:0;margin-top:8px" onclick="event.stopPropagation()"><button class="btn sm" onclick="A.memExp('${p.id}')">+ مصروف</button><button class="btn sec sm" onclick="A.memExp('${p.id}','مصروف شخصي')">💵 أعطيته</button></div></section>`};
@@ -3015,7 +3015,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L47';
+const APP_VER='L48';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
