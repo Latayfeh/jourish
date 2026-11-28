@@ -242,6 +242,7 @@ details.more summary{cursor:pointer;color:var(--mut);padding:6px 0;font-size:13p
 .c small{color:var(--mut);display:block;margin-bottom:4px;font-size:12.5px}
 .c b{font-size:21px;font-family:var(--fh);font-weight:600;font-variant-numeric:tabular-nums}
 .c.g b{color:var(--pri)}.c.r b{color:var(--neg)}.c.a b{color:var(--amb)}
+.attrw{display:flex;gap:6px;align-items:stretch;margin:4px 0}.attrw .attrow{flex:1;margin:0}.attdel{flex:none;width:38px;border:1px solid var(--line);background:var(--card);border-radius:10px;cursor:pointer;font-size:15px;opacity:.75}.attdel:hover{opacity:1;border-color:var(--neg);background:var(--bad-bg)}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px;min-width:0}
 .panel h3{margin:0 0 12px;font-size:15px;font-family:var(--fh);font-weight:600}
 details.panel summary{font-family:var(--fh)}
@@ -375,7 +376,7 @@ const uid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const CURS={ILS:'شيقل ₪',USD:'دولار $',JOD:'دينار أردني',AED:'درهم إماراتي'};
 const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
-const MON=['','كانون2','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين1','تشرين2','كانون1'];
+const MON=['','JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 const sum=(a,f)=>a.reduce((t,x)=>t+(+f(x)||0),0);
 const ym=d=>d?String(d).slice(0,7):'';
 
@@ -834,7 +835,7 @@ function attBoxHTML(t,rid){
   if(!ATT_OK.includes(t))return '';
   const L=attsOf(t,rid),hint=t==='rent'?'العقد، الهويات، الشيكات، أي أوراق':/^her/.test(t)?'صور، PDF، تسجيلات صوتية، فيديو':'فواتير، إيصالات، صور، عقود';
   return `<div class="attbox" id="attbox"><div style="display:flex;align-items:center;gap:8px;margin:12px 0 6px"><b>📎 المرفقات</b><span class="mut" style="font-size:12px">${hint}</span><span style="flex:1"></span><button class="btn sec sm" type="button" onclick="A.attAdd('${t}','${rid}')">＋ إرفاق ملف</button></div>
-   ${L.length?L.map(a=>`<button type="button" class="attrow" onclick="A.attView('${a.id}')"><span>${attIcon(a)}</span><span class="an">${esc(a.name)}</span><small>${fmtSize(a.size)} · ${esc(a.date)}</small></button>`).join(''):'<div class="mut" style="font-size:13px">ما فيه مرفقات. صوّر أو اختر ملف (صورة أو PDF).</div>'}</div>`;
+   ${L.length?L.map(a=>`<div class="attrw"><button type="button" class="attrow" onclick="A.attView('${a.id}')"><span>${attIcon(a)}</span><span class="an">${esc(a.name)}</span><small>${fmtSize(a.size)} · ${esc(a.date)}</small></button><button type="button" class="attdel" title="حذف المرفق" aria-label="حذف ${esc(a.name)}" onclick="A.attDel('${a.id}')">🗑</button></div>`).join(''):'<div class="mut" style="font-size:13px">ما فيه مرفقات. صوّر أو اختر ملف (صورة أو PDF).</div>'}</div>`;
 }
 A.attRefresh=(t,rid)=>{const b=$('#attbox');if(b)b.outerHTML=attBoxHTML(t,rid)};
 A.attAdd=(t,rid)=>{
@@ -866,7 +867,7 @@ A.attView=async id=>{
 };
 A.attDel=async id=>{const a=(S.atts||[]).find(x=>x.id===id);if(!a)return;dlgCancel();
   if(!(await ask('حذف المرفق «'+a.name+'» نهائياً؟',{title:'حذف مرفق',ok:'حذف',danger:true})))return;
-  S.atts=S.atts.filter(x=>x.id!==id);save();await dbxDel(a.path);A.attRefresh(a.t,a.rid);render();toast('انحذف المرفق')};
+  S.atts=S.atts.filter(x=>x.id!==id);save();await dbxDel(a.path);A.attRefresh(a.t,a.rid);render();toast('انحذف المرفق');if(UI.reAtt&&UI.reAtt.t===a.t&&UI.reAtt.rid===a.rid)UI.reAtt.fn()};
 /* لوح التفاصيل الجانبي: الضغط على أي صف */
 function openRow(tab,id){
   const T=(UI.tbl||{})[tab],row=C[tab]&&C[tab].arr().find(x=>x.id===id);if(!T||!row)return;
@@ -2141,7 +2142,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v30';
+const APP_VER='v31';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
