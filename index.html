@@ -2184,6 +2184,28 @@ A.pkSetup=async()=>{if(!(await pkSupported()))return info('هالجهاز أو �
 const pkSetHTML=()=>`<button class="btn sec sm" onclick="A.pkSetup()">🔐 الفتح بالبصمة</button>`;
 /* 📷 تصوير مباشر (بيفتح الكاميرا على الجوال) */
 const isTouch=()=>matchMedia('(pointer:coarse)').matches;
+/* ========= 🔑 مربعات الباسورد: الكتابة بالإنجليزي حتى لو الكيبورد عربي + زر إظهار ========= */
+const PW_SYM={Digit1:'1!',Digit2:'2@',Digit3:'3#',Digit4:'4$',Digit5:'5%',Digit6:'6^',Digit7:'7&',Digit8:'8*',Digit9:'9(',Digit0:'0)',Minus:'-_',Equal:'=+',BracketLeft:'[{',BracketRight:']}',Backslash:'\\|',Semicolon:';:',Quote:"'\"",Comma:',<',Period:'.>',Slash:'/?',Backquote:'`~',Space:'  '};
+const isPwField=el=>el&&el.tagName==='INPUT'&&(el.type==='password'||el.dataset.pw==='1');
+function pwKeyChar(e){if(e.ctrlKey||e.altKey||e.metaKey||!e.key||e.key.length!==1)return null;if(/^[\x20-\x7e]$/.test(e.key))return null;const c=e.code||'';
+  if(/^Key[A-Z]$/.test(c))return e.shiftKey?c.slice(3):c.slice(3).toLowerCase();if(PW_SYM[c])return PW_SYM[c][e.shiftKey?1:0];return null}
+document.addEventListener('keydown',e=>{const el=e.target;if(!isPwField(el))return;const ch=pwKeyChar(e);
+  if(ch){e.preventDefault();const s=el.selectionStart??el.value.length,en=el.selectionEnd??s;el.setRangeText(ch,s,en,'end');el.dispatchEvent(new Event('input',{bubbles:true}));pwHint(el,'⌨️ الكيبورد عربي، بس بنكتب بالإنجليزي تلقائياً')}
+  else if(e.key&&e.key.length===1&&!/^[\x20-\x7e]$/.test(e.key))pwHint(el,'⚠️ الكيبورد عربي: غيّره للإنجليزي');
+  else if(e.getModifierState&&e.getModifierState('CapsLock'))pwHint(el,'⇪ زر الأحرف الكبيرة (Caps Lock) شغّال');else pwHint(el,'')},true);
+/* الجوال: الحروف العربية اللي ما إلها كود زر بتطلع تنبيه */
+document.addEventListener('input',e=>{const el=e.target;if(!isPwField(el))return;if(/[\u0600-\u06FF]/.test(el.value))pwHint(el,'⚠️ فيه حروف عربية بالباسورد: غيّر الكيبورد للإنجليزي')},true);
+function pwHint(el,msg){const w=el.closest('.pwwrap');if(!w)return;let h=w.nextElementSibling;if(!h||!h.classList.contains('pwhint')){if(!msg)return;h=document.createElement('div');h.className='pwhint';w.after(h)}h.textContent=msg;h.classList.toggle('hide',!msg)}
+function pwEnhance(i){if(i.dataset.pwx)return;i.dataset.pwx='1';i.dataset.pw='1';i.setAttribute('autocapitalize','none');i.setAttribute('autocorrect','off');i.setAttribute('spellcheck','false');i.setAttribute('lang','en');i.setAttribute('dir','ltr');
+  if(i.closest('.pwwrap'))return;const w=document.createElement('div');w.className='pwwrap';i.parentNode.insertBefore(w,i);w.appendChild(i);
+  const b=document.createElement('button');b.type='button';b.className='pweye';b.textContent='👁';b.title='إظهار / إخفاء الباسورد';b.setAttribute('aria-label','إظهار الباسورد');
+  b.onclick=()=>{i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'👁':'🙈';i.focus()};w.appendChild(b)}
+const pwScan=r=>(r||document).querySelectorAll('input[type=password]').forEach(pwEnhance);
+new MutationObserver(ms=>{for(const m of ms)m.addedNodes.forEach(n=>{if(n.nodeType!==1)return;if(n.matches&&n.matches('input[type=password]'))pwEnhance(n);else if(n.querySelectorAll)pwScan(n)})}).observe(document.documentElement,{childList:true,subtree:true});
+pwScan();
+document.head.insertAdjacentHTML('beforeend',`<style>.pwwrap{position:relative;display:block}.pwwrap input{padding-inline-end:44px!important;width:100%}
+.pwwrap>button{position:absolute;top:50%;transform:translateY(-50%);inset-inline-end:6px;width:34px;height:34px;border:0;background:none;cursor:pointer;font-size:17px;border-radius:8px;padding:0;color:var(--mut)}
+.pwwrap>button:hover{background:var(--sunk)}.pwhint{font-size:12px;color:var(--amb,#b26b00);margin-top:4px}.pwhint.hide{display:none}</style>`);
 A.theme=()=>{const r=document.documentElement,cur=r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');r.dataset.theme=cur==='dark'?'light':'dark';try{localStorage.setItem('jh_theme',r.dataset.theme)}catch(e){}};
 try{const t=localStorage.getItem('jh_theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
 document.addEventListener('keydown',e=>{
@@ -2202,7 +2224,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v36';
+const APP_VER='v37';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
