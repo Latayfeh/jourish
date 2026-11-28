@@ -2783,7 +2783,11 @@ function herEstate(){const c=estCalc(),e=c.e,C=c.cur;
      <footer><span>بيدفع للورثة</span><b>${fmt(x.out)}</b></footer></article>`}).join('')}</div>`;
   const trs=c.tr.length?`<section class="panel"><h3>🔄 التسويات بين الماسكين</h3><div class="etr">${c.tr.map(t=>{const d=c.settled(t.from,t.to),rm=r2(t.v-d);return `<div class="et">${herPill(t.from)}<span class="ea">← بيدفع ←</span>${herPill(t.to)}<b>${fmt(t.v)} ${C}</b>${d?`<span class="${rm<=0.01?'pos':'ewarn'}">${rm<=0.01?'✓ انسدّت':'انسدّ '+fmt(d)}</span>`:`<button class="btn sec sm" onclick="A.estPay({type:'settle',from:'${esc(t.from)}',to:'${esc(t.to)}',amt:${t.v}})">سجّل إنها انسدّت</button>`}</div>`}).join('')}</div></section>`:'';
   const heirs=e.heirs.map(h=>({h,sh:c.share(h),pd:c.paidTo(h.name)}));
-  return kpi+`<div class="tool"><button class="btn" onclick="A.estPay()">＋ دفعة / تحويل</button><button class="btn sec" onclick="A.estAsset()">＋ أصل</button><button class="btn sec" onclick="A.estHeir()">＋ وارث</button><button class="btn sec" onclick="A.estDed()">＋ خصم</button><button class="btn sec" onclick="A.estSet()">⚙️ الوصية والعنوان</button><span style="flex:1"></span><button class="btn sec sm" onclick="A.repEstate()">🖨 تقرير التوزيع</button></div>
+  const allPaid=e.heirs.length&&e.heirs.every(h=>c.share(h)-c.paidTo(h.name)<=0.01),allSet=c.tr.every(t=>t.v-c.settled(t.from,t.to)<=0.01);
+  const wb=c.will>0.005?`<section class="ewill ${c.willLeft<=0.01?'done':''}"><div class="ewi">📜</div><div class="ewm"><small>الوصية ${+e.willPct||0}% ${c.willLeft<=0.01?'– انصرفت كاملة':'– لسا ما انصرفت'}</small><b>${fmt(c.willLeft)} ${C}</b><span>${c.willLeft>0.01?'موجودة لدى <strong>'+esc(e.willHolder||'—')+'</strong> حتى إنفاذ الوصية':'✓ انصرفت'}${c.willSpent?' · انصرف منها '+fmt(c.willSpent):''}</span></div>
+    <div class="ews">${allPaid?'<span class="pos">✅ كل الحصص وصلت أصحابها</span>':'<span class="ewarn">⏳ فيه حصص لسا ما وصلت</span>'}${c.tr.length?(allSet?'<span class="pos">✅ التسويات انسدّت</span>':'<span class="ewarn">⏳ فيه تسويات</span>'):''}</div>
+    ${c.willLeft>0.01?`<button class="btn sm" onclick="A.estPay({type:'will',from:'${esc(e.willHolder||'')}'})">＋ صرف من الوصية</button>`:''}</section>`:'';
+  return kpi+wb+`<div class="tool"><button class="btn" onclick="A.estPay()">＋ دفعة / تحويل</button><button class="btn sec" onclick="A.estAsset()">＋ أصل</button><button class="btn sec" onclick="A.estHeir()">＋ وارث</button><button class="btn sec" onclick="A.estDed()">＋ خصم</button><button class="btn sec" onclick="A.estSet()">⚙️ الوصية والعنوان</button><span style="flex:1"></span><button class="btn sec sm" onclick="A.repEstate()">🖨 تقرير التوزيع</button></div>
    ${e.title?`<h3 class="hsec">⚖️ ${esc(e.title)}</h3>`:''}${e.willNote?`<div class="note">📜 ${esc(e.willNote)}</div>`:''}
    ${holders}${trs}
    <div class="grid2"><section class="panel"><h3>👥 الورثة (${heirs.length})</h3>${table([{l:'الوارث',f:x=>herPill(x.h.name)},{l:'',f:x=>x.h.sex==='m'?'👨 ذكر':'👩 أنثى'},{l:'الحصة',n:1,f:x=>fmt(x.sh)},{l:'بيدفعله',f:x=>esc(x.h.payer||'')},{l:'وصله',n:1,f:x=>x.pd?fmt(x.pd):''},{l:'الباقي',n:1,f:x=>{const r=r2(x.sh-x.pd);return `<b class="${r<=0.01?'pos':''}">${r<=0.01?'✓':fmt(r)}</b>`}}],heirs)}</section>
@@ -2809,6 +2813,11 @@ A.repEstate=()=>{const c=estCalc(),e=c.e;
    (c.tr.length?'<h3>🔄 التسويات</h3>'+rt([{l:'من',k:'from'},{l:'إلى',k:'to'},{l:'المبلغ',n:1,f:t=>fmt(t.v)}],c.tr):'')+
    (e.notes?'<h3>📝 ملاحظات</h3><div style="white-space:pre-line">'+esc(e.notes)+'</div>':''))};
 document.head.insertAdjacentHTML('beforeend',`<style>
+.ewill{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 18px;border-radius:16px;margin-bottom:12px;background:linear-gradient(135deg,#fff4e0,#ffe8cc);border:2px solid #f59f00;color:#5c3d00}
+.ewill .ewi{font-size:40px}.ewill .ewm{flex:1;min-width:200px;display:flex;flex-direction:column}.ewill small{font-weight:700;font-size:13px;color:#a35c00}.ewill b{font-family:var(--fh);font-size:28px;color:#7a4300}.ewill span{font-size:13px}
+.ewill .ews{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px}.ewill.done{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ink)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ewill:not(.done){background:linear-gradient(135deg,#3b2a0a,#2e2106);color:#ffd8a8}:root:not([data-theme="light"]) .ewill:not(.done) b,:root:not([data-theme="light"]) .ewill:not(.done) small{color:#ffc078}}
+:root[data-theme="dark"] .ewill:not(.done){background:linear-gradient(135deg,#3b2a0a,#2e2106);color:#ffd8a8}:root[data-theme="dark"] .ewill:not(.done) b,:root[data-theme="dark"] .ewill:not(.done) small{color:#ffc078}
 .hsx{background:linear-gradient(135deg,color-mix(in srgb,#1c7ed6 12%,var(--card)),color-mix(in srgb,#d6336c 12%,var(--card)))!important}
 .eholders{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
 .eh{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;border-top:4px solid var(--hc)}
@@ -2868,7 +2877,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L43';
+const APP_VER='L44';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
