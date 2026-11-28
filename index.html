@@ -594,7 +594,7 @@ function screenLogin(){
   ${MODE==='dbx'?`<button class="lnk" onclick="dbxImport()">⬆ رفع ملف بيانات من الجهاز إلى Dropbox (أول مرة)</button><br>${FSA?'<button class="lnk" onclick="useFile()">📁 استخدام ملف من الكمبيوتر بدل Dropbox</button><br>':''}`
    :`<button class="lnk" onclick="A.openFile()">فتح ملف بيانات آخر</button><br><button class="lnk" onclick="useDbx()">☁️ ${dbxLinked()?'التبديل إلى Dropbox':'ربط مع Dropbox'}</button><br>`}
   <button class="lnk" onclick="screenCreate()">إنشاء قاعدة بيانات جديدة</button>`);
-  setTimeout(()=>$('#pw')&&$('#pw').focus(),50);
+  setTimeout(()=>$('#pw')&&$('#pw').focus(),50);pkLoginBtn();
 }
 function screenCreate(){
   L(`<h1>إنشاء قاعدة جديدة</h1>
@@ -717,7 +717,7 @@ A.recover=async()=>{
 };
 A.enter=()=>{$('#login').classList.add('hide');$('#app').classList.remove('hide');S.settings=Object.assign(emptyState().settings,S.settings);const ch=migrate();go(location.hash.slice(1)||'dash');armIdle();if(ch)save();
   if(UI.p0moved){const n=UI.p0moved;UI.p0moved=0;setTimeout(()=>toast(`🏗 نقلنا ${n} قيد للمرحلة العامة (مواد البناء، ومعلم البناء، والحفر…)`),400)}};
-A.lock=async idle=>{if(!(idle===true&&UI.trust))await remClear();clearTimeout(saveT);clearTimeout(idleT);clearTimeout(vT);if(S&&dirty)await persist();V=null;VDEK=null;S=null;DEK=null;FILE=null;$('#app').classList.add('hide');$('#login').classList.remove('hide');$('#modal').innerHTML='';screenLogin()};
+A.lock=async idle=>{if(!(idle===true&&UI.trust))await remClear();clearTimeout(saveT);clearTimeout(idleT);clearTimeout(vT);if(S&&dirty)await persist();V=null;VDEK=null;S=null;DEK=null;FILE=null;$('#app').classList.add('hide');$('#login').classList.remove('hide');$('#modal').innerHTML='';screenLogin();mbarRender()};
 let idleArmed=false;
 function idleReset(){remTouch();clearTimeout(idleT);if(S)idleT=setTimeout(()=>{if(S)A.lock(true)},(S.settings.lockMin||10)*60000);
   if(V){clearTimeout(vT);vT=setTimeout(()=>vaultLock(),VLOCK_MIN*60000)}}
@@ -834,14 +834,17 @@ async function dbxDel(path){try{await fetch('https://api.dropboxapi.com/2/files/
 function attBoxHTML(t,rid){
   if(!ATT_OK.includes(t))return '';
   const L=attsOf(t,rid),hint=t==='rent'?'العقد، الهويات، الشيكات، أي أوراق':/^her/.test(t)?'صور، PDF، تسجيلات صوتية، فيديو':'فواتير، إيصالات، صور، عقود';
-  return `<div class="attbox" id="attbox"><div style="display:flex;align-items:center;gap:8px;margin:12px 0 6px"><b>📎 المرفقات</b><span class="mut" style="font-size:12px">${hint}</span><span style="flex:1"></span><button class="btn sec sm" type="button" onclick="A.attAdd('${t}','${rid}')">＋ إرفاق ملف</button></div>
+  return `<div class="attbox" id="attbox"><div style="display:flex;align-items:center;gap:8px;margin:12px 0 6px"><b>📎 المرفقات</b><span class="mut" style="font-size:12px">${hint}</span><span style="flex:1"></span>${isTouch()?`<button class="btn sec sm" type="button" onclick="A.attAdd('${t}','${rid}',1)">📷 تصوير</button>`:''}<button class="btn sec sm" type="button" onclick="A.attAdd('${t}','${rid}')">＋ إرفاق ملف</button></div>
    ${L.length?L.map(a=>`<div class="attrw"><button type="button" class="attrow" onclick="A.attView('${a.id}')"><span>${attIcon(a)}</span><span class="an">${esc(a.name)}</span><small>${fmtSize(a.size)} · ${esc(a.date)}</small></button><button type="button" class="attdel" title="حذف المرفق" aria-label="حذف ${esc(a.name)}" onclick="A.attDel('${a.id}')">🗑</button></div>`).join(''):'<div class="mut" style="font-size:13px">ما فيه مرفقات. صوّر أو اختر ملف (صورة أو PDF).</div>'}</div>`;
 }
 A.attRefresh=(t,rid)=>{const b=$('#attbox');if(b)b.outerHTML=attBoxHTML(t,rid)};
-A.attAdd=(t,rid)=>{
+A.attAdd=(t,rid,cam)=>{
   if(MODE!=='dbx')return info(location.protocol==='file:'?'أنت فاتح النسخة المحلية القديمة من الكمبيوتر، وهذي ما فيها Dropbox. افتح الرابط: latayfeh.github.io/jourish، والمرفقات تشتغل هناك.':'المرفقات تنحفظ مشفّرة في Dropbox. هذا المتصفح مو مربوط للحين: اقفل التطبيق 🔒 واضغط «ربط مع Dropbox».','المرفقات تحتاج Dropbox');
-  const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='image/*,application/pdf,audio/*,video/*,.doc,.docx,.xls,.xlsx,.txt,.mp3,.m4a,.opus,.ogg,.wav,.aac,.amr,.mp4,.mov';
-  i.onchange=async()=>{const fs=[...i.files];if(!fs.length)return;let ok=0;
+  const i=document.createElement('input');i.type='file';i.multiple=!cam;i.accept=cam?'image/*':'image/*,application/pdf,audio/*,video/*,.doc,.docx,.xls,.xlsx,.txt,.mp3,.m4a,.opus,.ogg,.wav,.aac,.amr,.mp4,.mov';if(cam)i.capture='environment';
+  i.onchange=()=>attUpload([...i.files],t,rid);
+  i.click();
+};
+async function attUpload(fs,t,rid){if(!fs.length)return;let ok=0;
     for(const f of fs){
       if(f.size>ATT_MAX*2){toast('«'+f.name+'» كبير جداً (أكثر من 30MB)',null,1);continue}
       toast('جاري تشفير ورفع «'+f.name+'»…');
@@ -851,9 +854,7 @@ A.attAdd=(t,rid)=>{
         const path=await dbxPutBin('/att/'+id+'.bin',blob);
         (S.atts=S.atts||[]).push({id,t,rid,name:f.name,type:type||guessMime(f.name),size:bytes.length,date:today(),path});ok++}
       catch(e){toast('فشل رفع «'+f.name+'». تأكد من الإنترنت',null,1)}}
-    if(ok){save();A.attRefresh(t,rid);render();toast('✓ انرفع '+ok+' ملف مشفّر')}};
-  i.click();
-};
+    if(ok){save();A.attRefresh(t,rid);render();toast('✓ انرفع '+ok+' ملف مشفّر')}}
 A.attView=async id=>{
   const a=(S.atts||[]).find(x=>x.id===id);if(!a)return;
   toast('جاري تحميل وفك تشفير «'+a.name+'»…');
@@ -1006,7 +1007,7 @@ const PSUB=()=>{
 function go(p){if(!PAGES.find(x=>x[0]===p))p='dash';$('#nav').classList.remove('open');if(location.hash.slice(1)!==p)location.hash=p;else showPage(p)}
 function showPage(p){if(page==='vault'&&p!=='vault'&&V)vaultLock(true);if(UI.sel){UI.sel.clear();selBar()}page=p;closeM(true);window.scrollTo(0,0);render()}
 window.addEventListener('hashchange',()=>{if(!S)return;const p=location.hash.slice(1);showPage(PAGES.find(x=>x[0]===p)?p:'dash')});
-function render(){
+function render(){setTimeout(mbarRender,0);
   if(!S)return;
   buildNav();
   const ttl=PAGES.find(p=>p[0]===page)[1].replace(/^\S+\s/,''),sub=PSUB();
@@ -1689,7 +1690,7 @@ R.settings=()=>{
    <div class="panel"><h3>البنوك حسب الدولة (للتحويلات)</h3>${Object.keys(c.countries).map(k=>`<label>${esc(c.countries[k])}</label>${chips('banks',k,c.banks[k]||[])}`).join('')}</div></div>`;
   if(tb==='security')return tabs+`<div class="grid2"><div class="panel"><h3>الأمان</h3><label for="s_em">إيميل الاسترجاع</label><input id="s_em" dir="ltr" value="${esc(c.email)}">
    <label for="s_lk">القفل التلقائي بعد (دقائق)</label><input type="number" id="s_lk" value="${c.lockMin}">
-   <div class="dft"><button class="btn" onclick="A.saveSet()">حفظ</button><button class="btn sec" onclick="A.chgPw()">تغيير كلمة المرور</button><button class="btn sec" onclick="A.newRec()">مفتاح استرجاع جديد</button></div></div>
+   <div class="dft"><button class="btn" onclick="A.saveSet()">حفظ</button><button class="btn sec" onclick="A.chgPw()">تغيير كلمة المرور</button><button class="btn sec" onclick="A.newRec()">مفتاح استرجاع جديد</button>${pkSetHTML()}</div></div>
   <div class="panel"><h3>☁️ Dropbox والجوال</h3>${MODE==='dbx'?`<div class="alert ok">متصل بـ Dropbox. الملف في: <b dir="ltr">Apps/Jourish Home${DBX_PATH}</b></div><div class="dft"><button class="btn sec" onclick="dbxReload(true)">↻ حمّل آخر نسخة</button><button class="btn red" onclick="dbxUnlink()">قطع الربط</button></div>`
      :`<div class="mut">التطبيق الحين يحفظ في ملف على هذا الكمبيوتر. للاستخدام من الجوال، اربطه مع Dropbox (تحتاج تفتح التطبيق من رابطه على الإنترنت).</div><div class="dft"><button class="btn sec" onclick="A.lock().then(()=>useDbx())">☁️ ربط مع Dropbox</button></div>`}</div>
   <div class="panel"><h3>النسخ والتصدير</h3><div class="mut">آخر نسخة احتياطية يدوية: <b>${esc(c.lastBackup||'ما فيه')}</b></div>
@@ -2124,6 +2125,60 @@ A.newMenu=ev=>{ev.stopPropagation();const d=$('#newdrop');
   d.innerHTML=it.filter(x=>x[3]!=='vault'||V).map(x=>`<button type="button" onclick="A.newPick('${x[0]}')">${x[1]} <span>${x[2]}</span></button>`).join('');d.classList.toggle('hide')};
 A.newPick=t=>{$('#newdrop').classList.add('hide');if(t==='pay')return A.pay();if(t==='mv')return A.mv();if(t==='entry')return go('entry');if(t==='rent')return A.mv(null,{k:'rent'});if(t==='cust')return A.mv(null,{t:'cust:'+(ST.cust||cfgS().custodians[0]||'')});if(t==='vledger'&&!S.vendors.length)return info('أضف معلم أول من صفحة المعلمين');C[t].add()};
 document.addEventListener('click',()=>{const d=$('#newdrop');if(d)d.classList.add('hide')});
+/* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
+/* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
+const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
+function mbarRender(){let b=$('#mbar');if(!b){b=document.createElement('div');b.id='mbar';b.className='mbar';b.setAttribute('role','navigation');b.setAttribute('aria-label','التنقل السريع');document.body.appendChild(b)}
+  b.classList.toggle('hide',!S||$('#app').classList.contains('hide'));if(!S)return;
+  b.innerHTML=mbarItems().map(([k,ic,l,act])=>`<button type="button" class="${k==='+'?'mplus':''} ${k===page?'on':''}" onclick="event.stopPropagation();${act}" aria-label="${l}"><i>${ic}</i><span>${l}</span>${k==='bell'?'<b class="mdot hide" id="mdot"></b>':''}</button>`).join('');
+  const bd=$('#belldot'),md=$('#mdot');if(bd&&md){md.textContent=bd.textContent;md.classList.toggle('hide',bd.classList.contains('hide'))}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.mbar{display:none}
+@media(max-width:820px){
+ .mbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 18px rgba(0,0,0,.08);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}
+ .mbar.hide{display:none}
+ .mbar button{background:none;border:0;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 0;font:inherit;font-size:11px;cursor:pointer;position:relative;min-height:48px;justify-content:center}
+ .mbar button i{font-style:normal;font-size:20px;line-height:1.1}.mbar button.on{color:var(--pri);font-weight:700}
+ .mbar .mplus i{width:46px;height:46px;border-radius:50%;background:var(--pri);color:var(--pri-ink);display:grid;place-items:center;font-size:26px;margin-top:-18px;box-shadow:var(--shadow)}
+ .mbar .mdot{position:absolute;top:2px;left:calc(50% - 18px);background:var(--neg);color:#fff;border-radius:9px;font-size:10px;min-width:16px;padding:0 4px;line-height:16px}
+ .fab{display:none!important}
+ #page{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+ .newm .drop.fabdrop{left:50%!important;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom,0px))!important}
+ #bulk{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
+ #belldrop{position:fixed;top:auto;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom,0px));max-height:60vh;overflow:auto;width:auto}
+}
+.pkbtn{display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px}
+</style>`);
+/* 🔐 فتح بالبصمة: مفتاح البيانات بينشفّر بسرّ بيطلعه الجهاز بس بعد البصمة/الوجه (WebAuthn PRF). ما بنحفظ الباسورد. */
+const PK_SALT=new TextEncoder().encode('jourish-pk-v1-'+location.pathname.replace(/[^a-z]/gi,''));
+const pkSupported=async()=>{try{return !!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){return false}};
+async function pkKey(prf){const k=await crypto.subtle.importKey('raw',prf,'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:PK_SALT,info:new TextEncoder().encode('dek')},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function pkGetPrf(credId){const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:credId}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:PK_SALT}}}}});
+  const r=a.getClientExtensionResults&&a.getClientExtensionResults();const f=r&&r.prf&&r.prf.results&&r.prf.results.first;if(!f)throw new Error('noprf');return new Uint8Array(f)}
+async function pkEnable(raw){
+  const app=document.title.includes('Life')?'Jourish Life':'Jourish Home';
+  const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Jourish'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:app,displayName:app},
+    pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000,extensions:{prf:{eval:{first:PK_SALT}}}}});
+  const ext=c.getClientExtensionResults&&c.getClientExtensionResults();if(ext&&ext.prf&&ext.prf.enabled===false)throw new Error('noprf');
+  const id=new Uint8Array(c.rawId);let prf=ext&&ext.prf&&ext.prf.results&&ext.prf.results.first?new Uint8Array(ext.prf.results.first):await pkGetPrf(id);
+  const k=await pkKey(prf),iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,raw));
+  await idbSet('pk',{id,iv,ct,at:today()})}
+async function pkUnlock(){const p=await idbGet('pk');if(!p)return;E('🔐 جاري الفتح بالبصمة…');
+  try{const prf=await pkGetPrf(p.id),k=await pkKey(prf),raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:p.iv},k,p.ct);
+    try{FILE=await readFile()}catch(e){return E(e.auth?'انتهى الربط مع Dropbox. اضغط "ربط مع Dropbox" مرة ثانية.':'ما قدرنا نوصل لـ Dropbox. تأكد من الإنترنت.')}
+    if(!FILE||!FILE.d)return E('ما لقينا ملف البيانات');DEK=await importDek(raw);S=JSON.parse(td.decode(await aesDec(DEK,FILE.d)));await remSave(raw,false);A.enter()}
+  catch(e){DEK=null;S=null;E(e&&e.name==='NotAllowedError'?'انلغت البصمة. جرّب مرة ثانية أو اكتب الباسورد.':'ما زبط الفتح بالبصمة. اكتب الباسورد، ولو تكرر شيل البصمة وفعّلها من جديد من الإعدادات.')}}
+async function pkLoginBtn(){const p=await idbGet('pk');const err=$('#err');if(!p||!err||$('#pkb'))return;
+  err.insertAdjacentHTML('beforebegin','<button class="btn full pkbtn" id="pkb" type="button" onclick="pkUnlock()" style="margin-top:10px">🔐 افتح بالبصمة / الوجه</button>')}
+A.pkSetup=async()=>{if(!(await pkSupported()))return info('هالجهاز أو المتصفح ما بيدعم الفتح بالبصمة. على الجوال بيشتغل على آيفون (iOS 18 وأحدث) وأندرويد بـ Chrome، وبيلزم يكون عندك قفل شاشة بصمة أو وجه.','🔐 الفتح بالبصمة');
+  const cur=await idbGet('pk');
+  if(cur){if(!(await ask('الفتح بالبصمة مفعّل على هالجهاز من '+(cur.at||'')+'. بدك تشيله؟ بعدها بتفتح بالباسورد بس.',{title:'🔐 الفتح بالبصمة',ok:'شيل البصمة',danger:true})))return;await idbSet('pk',null);toast('انشال الفتح بالبصمة من هالجهاز');render();return}
+  let raw;const r=await askForm('🔐 تفعيل الفتح بالبصمة',[{k:'o',l:'الباسورد للتأكيد',t:'password',req:1}],{ok:'تفعيل',note:'بعد الباسورد بيطلبلك الجهاز بصمتك أو وجهك. الباسورد ما بينحفظ، وبيضل شغّال عادي. التفعيل لهالجهاز بس.',check:async v=>{try{raw=await unwrap(v.o,FILE.pw);return null}catch(e){return 'الباسورد خطأ'}}});
+  if(!r||!raw)return;try{await pkEnable(raw);toast('✓ تفعّل الفتح بالبصمة على هالجهاز');render()}
+  catch(e){info(e&&e.message==='noprf'?'جهازك عمل مفتاح المرور بس ما بيدعم ميزة التشفير المطلوبة (PRF). جرّب تحديث النظام أو استعمل «تذكّرني 30 يوم».':e&&e.name==='NotAllowedError'?'انلغت العملية.':'ما زبط التفعيل: '+(e&&e.message||e),'🔐 الفتح بالبصمة')}};
+const pkSetHTML=()=>`<button class="btn sec sm" onclick="A.pkSetup()">🔐 الفتح بالبصمة</button>`;
+/* 📷 تصوير مباشر (بيفتح الكاميرا على الجوال) */
+const isTouch=()=>matchMedia('(pointer:coarse)').matches;
 A.theme=()=>{const r=document.documentElement,cur=r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');r.dataset.theme=cur==='dark'?'light':'dark';try{localStorage.setItem('jh_theme',r.dataset.theme)}catch(e){}};
 try{const t=localStorage.getItem('jh_theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
 document.addEventListener('keydown',e=>{
@@ -2142,7 +2197,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v32';
+const APP_VER='v33';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
