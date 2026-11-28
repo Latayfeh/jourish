@@ -759,7 +759,7 @@ function table(cols,rows,{tab,foot,actions=true,extra}={}){
   return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="mut">لا يوجد بيانات</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
 }
 /* ========= 📎 المرفقات: كل ملف يتشفّر بمفتاح الحسابات وينحفظ في Dropbox (مجلد att) ========= */
-const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss'];
+const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips'];
 const attsOf=(t,id)=>(S.atts||[]).filter(a=>a.t===t&&a.rid===id);
 const attIcon=a=>/^image\//.test(a.type)?'🖼':/pdf/.test(a.type)?'📄':'📎';
 const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
@@ -1158,7 +1158,7 @@ function openEntry(row,pre){
   if(!S.accounts.length)return info('أضف حساب بنكي واحد على الأقل أول (من صفحة الحسابات).');
   const v=row||Object.assign({type:'t_pay',date:UI.lastDate||today()},pre||{});
   const cs=cfgS().currencies,curSel=(id,sel)=>`<select id="${id}" onchange="entCalc('cur')">${cs.map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('')}</select>`;
-  UI.ent={fund:v.fund||'',row:row?row.id:null,fk:v.frm?(v.frm.via||v.frm.id):null,tk:v.to?(v.to.via||v.to.id):null,own:(v.frm&&v.frm.via?v.frm.id:v.to&&v.to.via?v.to.id:''),edit:!!row,mem:v.mem||'',recurId:v.recurId||null,lease:v.lease||'',prop:v.prop||'',fc:v.frm&&v.frm.cur,tc:v.to&&v.to.cur};
+  UI.ent={trip:v.trip||'',fund:v.fund||'',row:row?row.id:null,fk:v.frm?(v.frm.via||v.frm.id):null,tk:v.to?(v.to.via||v.to.id):null,own:(v.frm&&v.frm.via?v.frm.id:v.to&&v.to.via?v.to.id:''),edit:!!row,mem:v.mem||'',recurId:v.recurId||null,lease:v.lease||'',prop:v.prop||'',fc:v.frm&&v.frm.cur,tc:v.to&&v.to.cur};
   $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true" class="entd" style="max-width:780px"><div class="dhd"><h3>${row?'✏️ تعديل حركة':'⚡ حركة فلوس جديدة'}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>
    <div class="etypes" id="e_types">${Object.keys(TY).map(k=>`<span class="tab ${k===v.type?'on':''}" data-k="${k}" title="${esc(TY[k].d||'')}" onclick="entType('${k}')"><i>${TY[k].ic}</i><span>${TY[k].l}</span></span>`).join('')}</div><div class="etyd mut" id="e_tyd"></div>
    <input type="hidden" id="e_type" value="${v.type}">
@@ -1172,7 +1172,7 @@ function openEntry(row,pre){
    <div id="e_ownb"></div>
    <div id="e_imp" class="eimp"></div>
    <div class="ex2"><div id="e_catb"><label for="e_cat">التصنيف</label><input id="e_cat" list="dl_cats" value="${esc(v.cat||'')}"><datalist id="dl_cats">${cfgS().cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
-   <div id="e_memb"></div><div id="e_propb"></div><div id="e_hbb"></div>
+   <div id="e_memb"></div><div id="e_tripb"></div><div id="e_propb"></div><div id="e_hbb"></div>
    <div><label for="e_note">ملاحظات</label><input id="e_note" value="${esc(v.note||'')}"></div></div>
    ${row||v.recurId?(v.recurId?`<div class="note" style="margin-top:10px">🔁 هذي دفعة من حركة متكررة. بعد الحفظ بيتقدّم موعدها للمرة الجاية.</div>`:''):`<div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap"><label style="display:flex;gap:6px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="e_rec" style="width:auto"> 🔁 كرّرها (راتب، قسط، فاتورة…)</label><select id="e_every" style="width:auto" aria-label="التكرار">${EVERY_R.map(e=>`<option ${e==='شهري'?'selected':''}>${e}</option>`).join('')}</select><label style="display:flex;gap:6px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="e_rauto" style="width:auto"> سجّلها لحالها بموعدها</label><label style="display:flex;gap:6px;align-items:center;margin:0">لغاية <input type="date" id="e_rend" style="width:auto"></label></div>`}
    <div class="err" id="ferr"></div>
@@ -1185,6 +1185,8 @@ function entType(k,init){
   const T=TY[k],e=UI.ent,sh=(id,on)=>$('#'+id).classList.toggle('hide',!on);
   sh('e_fromb',!!T.f);sh('e_tob',!!T.t);$('#e_flow').classList.toggle('one',!(T.f&&T.t));$('#e_tyd').textContent=T.d||'';sh('e_rateb',!!(T.f&&T.t));sh('e_catb',k==='exp'||k==='inc'||k==='party_cr');
   {const mb=$('#e_memb'),M=members(),cur=$('#e_mem')?$('#e_mem').value:UI.ent.mem;mb.classList.toggle('hide',!(k==='exp'&&M.length));mb.innerHTML=k==='exp'&&M.length?`<label for="e_mem">👨‍👩‍👧 على مين من العائلة؟ (اختياري)</label><select id="e_mem"><option value="">— مش لفرد معيّن</option>${M.map(p=>`<option value="${p.id}" ${p.id===cur?'selected':''}>${esc(p.name)}${p.rel?' ('+esc(p.rel)+')':''}</option>`).join('')}</select>`:''}
+  {const tb=$('#e_tripb'),L=(S.trips||[]).slice().sort((a,b)=>(b.from||'').localeCompare(a.from||'')),cur=$('#e_trip')?$('#e_trip').value:UI.ent.trip,d=$('#e_date').value,auto=cur||(k==='exp'?((L.find(x=>x.from&&x.to&&d>=x.from&&d<=x.to)||{}).id||''):'');
+   tb.classList.toggle('hide',!L.length||['rent','rent_p','t_acct'].includes(k));tb.innerHTML=L.length&&!['rent','rent_p','t_acct'].includes(k)?`<label for="e_trip">✈️ ${k==='exp'?'مصروف سفرة؟':'صارت خلال سفرة؟'} (اختياري)</label><select id="e_trip"><option value="">— لا</option>${L.slice(0,40).map(x=>`<option value="${x.id}" ${x.id===auto?'selected':''}>${esc(x.name||x.dest)}${x.from?' · '+x.from:''}</option>`).join('')}</select>`:''}
   {const pb=$('#e_propb'),rentT=k==='rent'||k==='rent_p',sel=$('#e_lease')?$('#e_lease').value:$('#e_prop')?$('#e_prop').value:'';pb.classList.toggle('hide',!(rentT||['exp','inc','party_cr'].includes(k)));
    pb.innerHTML=rentT?(S.leases.length?`<label for="e_lease">عقد الإيجار <b class="neg">*</b></label><select id="e_lease">${S.leases.map(l=>`<option value="${l.id}" ${l.id===(UI.ent.lease||sel)?'selected':''}>${esc(leaseLabel(l))}${leaseActive(l)?'':' (منتهي)'}</option>`).join('')}</select>`:'<div class="note">ما فيه عقود إيجار. أضف عقار وعقد من صفحة "الأملاك والإيجارات" أول.</div>')
     :`<label for="e_prop">العقار (اختياري)</label><select id="e_prop"><option value="">— بدون عقار</option>${S.props.map(p=>`<option value="${p.id}" ${p.id===(UI.ent.prop||sel)?'selected':''}>${esc(p.name)} – ${esc(ctry(p.country))}</option>`).join('')}</select>`}
@@ -1256,6 +1258,7 @@ async function entSave(){
   if(T.t){const at=T.f?num($('#e_amt_to').value):num($('#e_amt_to').value);if(!(at>0))return E2('اكتب المبلغ');t.to={kind:T.t,id:$('#e_to_id').value,amt:at,cur:$('#e_cur_to').value}}
   if(T.f&&T.t){t.rate=num($('#e_rate').value)||1;if(T.f==='acct')t.fee=num($('#e_fee').value)}else if(T.f==='acct')t.fee=num($('#e_fee').value);
   if(k==='exp'||k==='inc'||k==='party_cr'){t.cat=norm($('#e_cat').value);if(t.cat)learn('cats',t.cat)}
+  if($('#e_trip')&&$('#e_trip').value)t.trip=$('#e_trip').value;
   if(k==='exp'&&$('#e_mem')&&$('#e_mem').value){t.mem=$('#e_mem').value;if(t.cat)learn('memCats',t.cat)}
   if(k==='rent'||k==='rent_p'){const l=lease($('#e_lease')&&$('#e_lease').value);if(!l)return E2('اختر عقد الإيجار');t.lease=l.id;t.prop=l.prop;t.cat='إيجار'}
   else if($('#e_prop')&&$('#e_prop').value)t.prop=$('#e_prop').value;
@@ -1278,8 +1281,8 @@ async function entSave(){
 }
 
 /* ========= الصفحات ========= */
-const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['assets','🏧 الودائع والأسهم'],['ss','🏛 الضمان والتقاعد'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
-const NAVG=[[null,['dash','entry','people','amana']],['الفلوس',['accounts','journal','recur','transfers','rates']],['العائلة والعلاقات',['family','occ','docs','emerg']],['الأملاك',['hb','props','assets','ss','projects']],['التحليل',['pl','bs','zakat','reports']],['sep',['archive','settings']]];
+const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['assets','🏧 الودائع والأسهم'],['ss','🏛 الضمان والتقاعد'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['trips','✈️ السفرات'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
+const NAVG=[[null,['dash','entry','people','amana']],['الفلوس',['accounts','journal','recur','transfers','rates']],['العائلة والعلاقات',['family','occ','trips','docs','emerg']],['الأملاك',['hb','props','assets','ss','projects']],['التحليل',['pl','bs','zakat','reports']],['sep',['archive','settings']]];
 function navBadge(p){try{
   if(p==='accounts'){const t=sum(S.accounts.filter(a=>inC(a.country)),a=>toAED(accBal(a),a.cur));return fmt(t,0)+' د'}
   if(p==='people')return S.people.length;
@@ -1318,6 +1321,7 @@ const ctryNote=()=>ST.ctry?`<div class="note">المعروض: <b>${esc(ctry(ST.c
 function getAlerts(){
   const al=[],c=cfgS(),A_=(lvl,msg,act)=>al.push({lvl,msg,act});
   S.docs.forEach(d=>{const n=daysTo(d.exp);if(n===null||n>90||!inC(d.country))return;const p=person(d.person);A_(n<0?'bad':'',`${d.type} – ${p?p.name:''} (${ctry(d.country)}) ${n<0?'منتهية من '+(-n)+' يوم':'تنتهي بعد '+n+' يوم'}`,"go('docs')")});
+  (S.trips||[]).forEach(tp=>{const n=daysTo(tp.from);if(n!==null&&n>=0&&n<=21)A_('',`✈️ سفرة «${tp.name||tp.dest}» بعد ${n} يوم`,"ST.trip='"+tp.id+"';go('trips')");if(n!==null&&n>=0&&n<=120)tripPassWarn(tp).forEach(w=>A_('bad','🛂 '+w+' (سفرة «'+(tp.name||tp.dest)+'»)',"go('docs')"))});
   S.deposits.forEach(d=>{const n=daysTo(d.end);if(n!==null&&n<=45&&inC(d.country))A_(n<0?'bad':'',`وديعة «${d.desc}» (${fmt(d.amt)} ${d.cur}) ${n<0?'انتهت من '+(-n)+' يوم':'تنتهي بعد '+n+' يوم'}`,"go('assets')")});
   S.accounts.filter(a=>inC(a.country)).forEach(a=>{const b=accBal(a);if(b<-0.5)A_('bad',`رصيد ${accLabel(a)} بالسالب (${fmt(b)} ${a.cur})`,"ST.acct='"+a.id+"';go('accounts')")});
   S.people.filter(p=>String(p.note||'').startsWith('راجع')&&inC(p.country)).slice(0,8).forEach(p=>A_('',`راجع «${p.name}»: ${p.note.slice(0,80)}`,"ST.person='"+p.id+"';go('people')"));
@@ -1604,7 +1608,7 @@ A.repHere=()=>{if(page==='people'&&ST.person)return A.repPerson(ST.person);if(pa
   ST.rp=Object.assign(ST.rp||{},{type:page==='docs'?'docs':page==='journal'?'journal':'summary'});go('reports')};
 
 /* --- ⚙️ الإعدادات --- */
-const LISTS={memCats:['بنود مصروف أفراد العائلة'],occTypes:['أنواع المناسبات'],occRoles:['طريقة المشاركة بالمناسبة'],currencies:['العملات (الأساسية AED)'],cats:['تصنيفات المصروف والإيراد'],docTypes:['أنواع الوثائق'],tags:['تصنيفات جهات التعامل'],rels:['صلات القرابة والعلاقة'],countries:['الدول']};
+const LISTS={tripCats:['بنود مصاريف السفر'],memCats:['بنود مصروف أفراد العائلة'],occTypes:['أنواع المناسبات'],occRoles:['طريقة المشاركة بالمناسبة'],currencies:['العملات (الأساسية AED)'],cats:['تصنيفات المصروف والإيراد'],docTypes:['أنواع الوثائق'],tags:['تصنيفات جهات التعامل'],rels:['صلات القرابة والعلاقة'],countries:['الدول']};
 const getL=k=>k==='countries'?Object.values(cfgS().countries):cfgS()[k];
 const useCount=(k,name)=>k==='currencies'?S.accounts.filter(a=>a.cur===name).length+S.tx.filter(t=>(t.frm&&t.frm.cur===name)||(t.to&&t.to.cur===name)).length
  :k==='memCats'?S.tx.filter(t=>t.mem&&t.cat===name).length:k==='occTypes'?S.occ.filter(o=>o.type===name).length:k==='occRoles'?S.occ.filter(o=>o.role===name).length:k==='cats'?S.tx.filter(t=>t.cat===name).length:k==='docTypes'?S.docs.filter(d=>d.type===name).length:k==='tags'?S.people.filter(p=>p.tag===name).length:k==='rels'?S.people.filter(p=>p.rel===name).length
@@ -1639,7 +1643,7 @@ R.settings=()=>{const c=cfgS(),T=ST.stab;
     <div class="dft" style="padding:0;margin-top:10px"><button class="btn sec sm" onclick="download()">⬇ نسخة احتياطية مشفّرة</button><button class="btn sec sm" onclick="persist()">حفظ الآن</button>${MODE==='dbx'?'<button class="btn sec sm" onclick="dbxReload(true)">↻ حمّل آخر نسخة</button><button class="btn red sm" onclick="dbxUnlink()">قطع ربط Dropbox</button>':'<button class="btn sm" onclick="A.toDbx()">☁️ انقل البيانات لـ Dropbox</button>'}</div></section></div>`;
   if(T==='data')return tabs+`<section class="panel"><h3>تصدير (غير مشفّر)</h3><div class="dft" style="padding:0"><button class="btn sec sm" onclick="A.csvTx()">السجل CSV</button><button class="btn sec sm" onclick="csv('people')">جهات التعامل CSV</button><button class="btn sec sm" onclick="csv('accounts')">الحسابات CSV</button></div><div class="note">ملفات CSV مش مشفّرة. احذفها بعد الاستخدام.</div></section>
    ${S.legacyHome?`<section class="panel" style="margin-top:12px"><h3>نسخة الحبايل القديمة</h3><div class="mut" style="font-size:13px;line-height:1.8">كان فيه نسخة منسوخة من بيانات الحبايل داخل هذا الملف (${(S.legacyHome.data.expenses||[]).length} مصروف). صارت محفوظة جانباً وما بتنعرض، لأن الحبايل إله تطبيقه وبياناته على Dropbox. بالمرحلة الجاية بينربط ملخصه مباشرة.</div><div class="dft" style="padding:0;margin-top:8px"><button class="btn red sm" onclick="A.dropLegacy()">حذف النسخة القديمة</button></div></section>`:''}`;
-  return tabs+banksPanel()+`<section class="panel"><div class="mut" style="font-size:12.5px;margin-bottom:6px">اكتب الاسم واضغط إضافة (أو Enter). اضغط على الاسم لتعديله (بيتعدّل بكل السجلات)، و✕ للحذف. الرقم الصغير = عدد مرات الاستخدام.</div><div class="grid2"><div>${chips('tags')}${chips('rels')}${chips('countries')}</div><div>${chips('currencies')}${chips('cats')}${chips('docTypes')}${chips('occTypes')}${chips('occRoles')}${chips('memCats')}</div></div></section>`};
+  return tabs+banksPanel()+`<section class="panel"><div class="mut" style="font-size:12.5px;margin-bottom:6px">اكتب الاسم واضغط إضافة (أو Enter). اضغط على الاسم لتعديله (بيتعدّل بكل السجلات)، و✕ للحذف. الرقم الصغير = عدد مرات الاستخدام.</div><div class="grid2"><div>${chips('tags')}${chips('rels')}${chips('countries')}</div><div>${chips('currencies')}${chips('cats')}${chips('docTypes')}${chips('occTypes')}${chips('occRoles')}${chips('memCats')}${(tripCats(),chips('tripCats'))}</div></div></section>`};
 A.saveSet=()=>{const c=cfgS();c.email=$('#s_em').value.trim();c.lockMin=num($('#s_lk').value)||10;save();toast('✓ انحفظ')};
 A.dropLegacy=async()=>{if(!(await ask('حذف نسخة الحبايل القديمة من هذا الملف؟ بيانات الحبايل الأصلية على Dropbox ما بتتأثر.',{title:'حذف',ok:'حذف',danger:true})))return;delete S.legacyHome;save();render();toast('انحذفت')};
 A.toDbx=async()=>{if(!dbxLinked())return info('افتح التطبيق من الرابط latayfeh.github.io/jourish/p.html واربط Dropbox من شاشة الدخول أول.');
@@ -2372,6 +2376,108 @@ A.repSS=id=>{const r=ssGet(id),s=ssStats(r),cur=r.cur||'JOD',ys=ssYears(r);
    '<h3>🧾 الدفعات</h3>'+rt([{l:'التاريخ',k:'date'},{l:'البيان',f:t=>esc(t.desc||'')},{l:'من',f:t=>esc(t.frm?legName(t.frm):'قيد تاريخي')},{l:'ملاحظة',f:t=>esc(t.note||'')},{l:'المبلغ',n:1,f:t=>fmt(t.to.amt)}],s.P))};
 A.attRefreshSS=A.attRefresh;A.attRefresh=(t,rid)=>{A.attRefreshSS(t,rid);if(t==='ss')render()};
 
+/* ========= ✈️ السفرات =========
+   كل سفرة: الوجهة، التواريخ، مين سافر، الهدف، الميزانية، أسعار صرف خاصة فيها.
+   المصاريف نوعين: (1) بنود السفرة (trip.items) = قيد بدون حساب بنكي، مناسبة للقديم والكاش؛
+   (2) مصروف من حساب (tx.trip) بينخصم من البنك. الملخص بيجمع الاثنين بالدرهم. */
+const TRIPS=()=>(S.trips=S.trips||[]);
+const trip=id=>TRIPS().find(t=>t.id===id);
+const TRIP_CATS=['طيران','فندق / سكن','أكل ومطاعم','مواصلات','تسوّق','هدايا','تأشيرات ورسوم','أنشطة وسياحة','اتصالات وإنترنت','متفرقات'];
+const tripCats=()=>{const c=cfgS();if(!Array.isArray(c.tripCats))c.tripCats=TRIP_CATS.slice();return c.tripCats};
+const TRIP_PURP=['سياحة','زيارة أهل','شغل','عمرة / حج','علاج','دراسة','متفرقات'];
+const tripDays=t=>t.from&&t.to?Math.max(1,Math.round((new Date(t.to)-new Date(t.from))/864e5)+1):0;
+/* سعر الصرف: من أسعار السفرة أولاً، وبعدها من أسعار البرنامج */
+const tripRate=(t,cur,date)=>cur==='AED'?1:+((t.rates||{})[cur])||(hasRate(cur)?rateAED(cur,date):0);
+function tripRows(t){const R=[];
+  (t.items||[]).forEach(i=>{const r=tripRate(t,i.cur,i.date),pp=i.pid&&person(i.pid);R.push({k:'item',id:i.id,date:i.date,desc:i.desc,cat:i.cat,amt:+i.amt,cur:i.cur,by:i.by||'',aed:i.aed!=null&&i.aed!==''?+i.aed:(r?i.amt*r:null),src:pp?'👤 '+pp.name+' (صارت إله)':i.by?i.by:'قيد (بدون حساب)'})});
+  S.tx.filter(x=>x.trip===t.id&&x.type==='exp'&&!x.tripItem).forEach(x=>{const l=x.frm||x.to;R.push({k:'tx',id:x.id,date:x.date,desc:x.desc,cat:x.cat,amt:+l.amt+(+x.fee||0),cur:l.cur,aed:toAED(+l.amt+(+x.fee||0),l.cur,x.date),src:l.kind==='acct'?accLabel(acct(l.id)):legName(l)})});
+  return R.sort((a,b)=>(a.date||'').localeCompare(b.date||''))}
+const tripOther=t=>S.tx.filter(x=>x.trip===t.id&&x.type!=='exp'&&!x.tripItem).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+function tripSum(t){const R=tripRows(t),byCat={},byCur={},aedCur={};let aed=0,miss=new Set();
+  R.forEach(r=>{byCur[r.cur]=(byCur[r.cur]||0)+r.amt;if(r.aed==null){miss.add(r.cur);return}aed+=r.aed;aedCur[r.cur]=(aedCur[r.cur]||0)+r.aed;const c=r.cat||'متفرقات';byCat[c]=(byCat[c]||0)+r.aed});
+  const d=tripDays(t),n=Math.max(1,(t.members||[]).length);return{R,aed,byCat,byCur,aedCur,miss:[...miss],perDay:d?aed/d:0,perPerson:aed/n,days:d,n}}
+const tripState=t=>{const td=today();if(t.from&&t.from>td)return 'soon';if(t.to&&t.to<td)return 'done';return t.from?'now':'done'};
+const tripBadge=t=>{const s=tripState(t);if(s==='soon'){const n=daysTo(t.from);return `<span class="pos">🗓 بعد ${n} يوم</span>`}return s==='now'?'<span class="neg">● مسافر هلأ</span>':''};
+const memNames=t=>(t.members||[]).map(id=>(person(id)||{}).name).filter(Boolean);
+/* جوازات أفراد السفرة اللي بتنتهي قبل/خلال السفرة */
+const tripPassWarn=t=>{if(!t.to||t.to<today())return[];const W=[];(t.members||[]).forEach(id=>{S.docs.filter(d=>d.person===id&&/جواز/.test(d.type||'')&&d.exp).forEach(d=>{if(d.exp<=addDays(t.to,180))W.push((person(id)||{}).name+': الجواز بينتهي '+d.exp)})});return W};
+
+R.trips=()=>{if(ST.trip&&trip(ST.trip))return tripPage(trip(ST.trip));ST.trip=null;
+  const L=TRIPS().slice().sort((a,b)=>(b.from||'').localeCompare(a.from||'')),y=today().slice(0,4),yrs=[...new Set(L.map(t=>(t.from||'').slice(0,4)).filter(Boolean))].sort().reverse();
+  const F=ST.tripY?L.filter(t=>(t.from||'').startsWith(ST.tripY)):L,S_=F.map(t=>({t,s:tripSum(t)}));
+  const tot=sum(S_,x=>x.s.aed),thisY=sum(L.filter(t=>(t.from||'').startsWith(y)).map(t=>tripSum(t)),s=>s.aed);
+  const byY={};L.forEach(t=>{const k=(t.from||'').slice(0,4);if(k)byY[k]=(byY[k]||0)+tripSum(t).aed});
+  return sumBox({l:'السفرات',v:F.length,s:ST.tripY?'سنة '+ST.tripY:'كل السنوات'},[{l:'المجموع بالدرهم',v:fmt(tot,0)},{l:'سفرات '+y,v:fmt(thisY,0)+' د'},{l:'معدّل السفرة',v:F.length?fmt(tot/F.length,0)+' د':'—'}],Object.keys(byY).length>1?[chipsRow('حسب السنة',Object.keys(byY).sort().reverse().map(k=>[k,byY[k]]))]:[])+
+   `<div class="tool"><button class="btn" onclick="A.tripEdit()">＋ سفرة جديدة</button><select onchange="ST.tripY=this.value;render()"><option value="">كل السنوات</option>${yrs.map(x=>`<option ${x===ST.tripY?'selected':''}>${x}</option>`).join('')}</select></div>
+   <div class="trips">${S_.map(({t,s})=>`<button type="button" class="tripc" onclick="ST.trip='${t.id}';render()"><div class="tt"><b>✈️ ${esc(t.name||t.dest||'سفرة')}</b>${tripBadge(t)}</div>
+     <div class="mut">${esc([t.dest,ctry(t.country)].filter(Boolean).join(' · '))}</div><div class="mut">${esc(t.from||'')}${t.to?' ← '+esc(t.to):''}${s.days?' · '+s.days+' يوم':''}</div>
+     <div class="ta"><b>${fmt(s.aed,0)} د</b>${s.miss.length?` <span class="neg" title="ناقص سعر صرف">⚠ ${s.miss.join('، ')}</span>`:''}</div>
+     ${memNames(t).length?`<div class="tm">${memNames(t).map(n=>`<span>${esc(n)}</span>`).join('')}</div>`:''}</button>`).join('')||'<section class="panel mut">ما فيه سفرات بعد. اضغط «＋ سفرة جديدة».</section>'}</div>`};
+
+function tripPage(t){const s=tripSum(t),cats=Object.keys(s.byCat).sort((a,b)=>s.byCat[b]-s.byCat[a]),mx=cats.length?s.byCat[cats[0]]:1,W=tripPassWarn(t);
+  const bud=+t.budget?(+t.budget)*(tripRate(t,t.budCur||'AED',t.from||today())||1):0;
+  return `<div class="tool"><button class="btn sec sm" onclick="ST.trip=null;render()">↩ كل السفرات</button><span style="flex:1"></span><button class="btn sm" onclick="A.tripItem('${t.id}')">＋ مصروف (بدون حساب)</button><button class="btn sec sm" onclick="A.tripTx('${t.id}')">＋ مصروف من حساب</button><button class="btn sec sm" onclick="A.tripParty('${t.id}')">🤝 حركة مع شخص</button><button class="btn sec sm" onclick="A.tripRates('${t.id}')">💱 أسعار الصرف</button><button class="btn sec sm" onclick="A.repTrip('${t.id}')">🖨 تقرير</button><button class="btn sec sm" onclick="A.tripEdit('${t.id}')">✏️ تعديل</button><button class="btn red sm" onclick="A.tripDel('${t.id}')">حذف</button></div>
+  <section class="panel"><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1;min-width:220px"><h3 style="margin:0">✈️ ${esc(t.name||t.dest||'سفرة')} ${tripBadge(t)}</h3><div class="mut" style="margin-top:4px">${esc([t.dest,ctry(t.country),t.purpose].filter(Boolean).join(' · '))}</div><div class="mut">${esc(t.from||'')}${t.to?' ← '+esc(t.to):''}${s.days?' · <b>'+s.days+' يوم</b>':''}</div>
+   ${memNames(t).length?`<div class="tm" style="margin-top:8px">${memNames(t).map(n=>`<span>${esc(n)}</span>`).join('')}</div>`:''}</div>
+   <div class="sumlist" style="min-width:240px"><div><span>💰 التكلفة</span><b>${fmt(s.aed)} د</b></div><div><span>📅 لليوم</span><b>${s.days?fmt(s.perDay)+' د':'—'}</b></div><div><span>👤 للشخص</span><b>${fmt(s.perPerson)} د</b></div>${bud?`<div><span>🎯 الميزانية</span><b class="${s.aed>bud?'neg':'pos'}">${fmt(bud,0)} د (${fmt(s.aed/bud*100,0)}%)</b></div>`:''}</div></div>
+   ${s.miss.length?`<div class="note">⚠ ناقص سعر صرف لـ <b>${s.miss.join('، ')}</b>، فهالمبالغ مش محسوبة بالمجموع. اضغط «💱 أسعار الصرف».</div>`:''}
+   ${W.length?`<div class="note">🛂 ${W.map(esc).join(' · ')}</div>`:''}${t.note?`<div class="note">${esc(t.note)}</div>`:''}</section>
+  <div class="grid2"><section class="panel"><h3>📊 حسب البند</h3>${cats.map(c=>`<div style="display:grid;grid-template-columns:minmax(90px,140px) 1fr 90px;gap:8px;align-items:center;margin:6px 0"><span>${esc(c)}</span><div class="bar"><i style="width:${s.byCat[c]/mx*100}%"></i></div><span class="n" style="text-align:left">${fmt(s.byCat[c],0)} د</span></div>`).join('')||'<span class="mut">ما فيه مصاريف</span>'}</section>
+   <section class="panel"><h3>💱 حسب العملة</h3>${Object.keys(s.byCur).map(c=>`<div class="sumlist"><div><span>${esc(c)}${c!=='AED'?' <small class="mut">(1 = '+(s.aedCur[c]&&s.byCur[c]?fmt(s.aedCur[c]/s.byCur[c],4)+' د':'؟')+')</small>':''}</span><b>${fmt(s.byCur[c])}${c!=='AED'&&s.aedCur[c]?' <small class="mut">≈ '+fmt(s.aedCur[c],0)+' د</small>':''}</b></div></div>`).join('')||'<span class="mut">—</span>'}</section></div>
+  <section class="panel"><h3>🧾 المصاريف (${s.R.length})</h3>${s.R.length?table([{l:'التاريخ',f:r=>esc(r.date||'')},{l:'البيان',f:r=>esc(r.desc||'')},{l:'البند',f:r=>esc(r.cat||'')},{l:'المبلغ',n:1,f:r=>fmt(r.amt)+' '+esc(r.cur)},{l:'بالدرهم',n:1,f:r=>r.aed==null?'<span class="neg">؟</span>':fmt(r.aed)},{l:'الدفع',f:r=>`<span class="mut">${esc(r.src)}</span>`},{l:'',f:r=>r.k==='item'?`<button class="btn sec sm" onclick="event.stopPropagation();A.tripItem('${t.id}','${r.id}')">تعديل</button>`:`<button class="btn sec sm" onclick="event.stopPropagation();openEntry(S.tx.find(x=>x.id==='${r.id}'))">تعديل</button>`}],s.R.slice().reverse()):'<span class="mut">ما فيه مصاريف. «＋ مصروف (بدون حساب)» للمصاريف القديمة أو الكاش، و«＋ مصروف من حساب» لما تدفع من البنك.</span>'}</section>
+  ${(()=>{const O=tripOther(t);return O.length?`<section class="panel"><h3>🤝 حركات مع أشخاص خلال السفرة (${O.length}) <span class="mut" style="font-weight:400;font-size:12.5px">· مش محسوبة من تكلفة السفرة، ومسجّلة على حساباتهم</span></h3>${table(txCols(),O.slice().reverse(),{tab:'tx'})}</section>`:''})()}
+  <section class="panel">${attBoxHTML('trips',t.id)}</section>`}
+
+/* إضافة / تعديل سفرة (مع اختيار المسافرين) */
+A.tripEdit=id=>{const t=id?trip(id):{members:[],purpose:'سياحة'},M=members(),others=S.people.filter(p=>!p.fam&&p.kind!=='item'&&(t.members||[]).includes(p.id));
+  UI.res=null;dlg(`<div class="dhd"><h3>${id?'✏️ تعديل السفرة':'✈️ سفرة جديدة'}</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <div class="fgrid"><div class="fw"><label for="tp_name">اسم السفرة</label><input id="tp_name" value="${esc(t.name||'')}" placeholder="مثلاً: صيف تركيا 2025"></div>
+   <div><label for="tp_dest">الوجهة (المدينة)</label><input id="tp_dest" value="${esc(t.dest||'')}"></div><div><label for="tp_ctry">البلد</label>${addWrap(`<select id="tp_ctry"><option value="">—</option>${countryOpts().map(o=>`<option value="${esc(o.v)}" ${o.v===t.country?'selected':''}>${esc(o.l)}</option>`).join('')}</select>`,'tp_ctry','countries')}</div>
+   <div><label for="tp_from">من تاريخ</label><input type="date" id="tp_from" value="${esc(t.from||'')}"></div><div><label for="tp_to">لتاريخ</label><input type="date" id="tp_to" value="${esc(t.to||'')}"></div>
+   <div><label for="tp_purp">الهدف</label><select id="tp_purp">${TRIP_PURP.map(x=>`<option ${x===t.purpose?'selected':''}>${x}</option>`).join('')}</select></div>
+   <div><label for="tp_bud">الميزانية (اختياري)</label><div style="display:flex;gap:6px"><input type="number" step="any" id="tp_bud" value="${esc(t.budget||'')}" style="flex:1"><select id="tp_bcur" style="width:auto">${cfgS().currencies.map(c=>`<option ${c===(t.budCur||'AED')?'selected':''}>${c}</option>`).join('')}</select></div></div>
+   <div class="fw"><label>👨‍👩‍👧 مين سافر؟</label><div class="tmsel">${M.map(p=>`<label><input type="checkbox" value="${p.id}" ${(t.members||[]).includes(p.id)?'checked':''}> ${esc(p.name)}</label>`).join('')}${others.map(p=>`<label><input type="checkbox" value="${p.id}" checked> ${esc(p.name)}</label>`).join('')}${M.length?'':'<span class="mut">ضيف أفراد العائلة من صفحة «العائلة» عشان يطلعوا هون.</span>'}</div></div>
+   <div class="fw"><label for="tp_note">ملاحظات</label><input id="tp_note" value="${esc(t.note||'')}"></div></div>
+   <div class="err" id="tperr"></div><div class="dft"><button class="btn" type="button" onclick="A.tripSave('${id||''}')">حفظ</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div>`);
+  $('#dlg .mod>div').style.maxWidth='680px'};
+A.tripSave=id=>{const v=k=>norm($('#tp_'+k).value),from=$('#tp_from').value,to=$('#tp_to').value;
+  if(!v('name')&&!v('dest'))return $('#tperr').textContent='اكتب اسم السفرة أو الوجهة';if(from&&to&&to<from)return $('#tperr').textContent='تاريخ الرجعة قبل السفر';
+  const o={name:v('name')||v('dest'),dest:v('dest'),country:$('#tp_ctry').value,from,to,purpose:$('#tp_purp').value,budget:num($('#tp_bud').value),budCur:$('#tp_bcur').value,note:v('note'),members:[...document.querySelectorAll('.tmsel input:checked')].map(x=>x.value)};
+  let t=id&&trip(id);if(t)Object.assign(t,o);else{t={id:uid(),items:[],rates:{},created:today(),...o};TRIPS().push(t);ST.trip=t.id}
+  dlgClose();save();go('trips');render();toast('✓ انحفظت السفرة')};
+A.tripDel=async id=>{const t=trip(id),n=(t.items||[]).length,m=S.tx.filter(x=>x.trip===id).length;
+  if(!(await ask(`حذف السفرة «${t.name}»؟ ${n?'بينحذف معها '+n+' بند. ':''}${m?m+' مصروف من حساب بيضلّوا بالسجل بدون ربط.':''}`,{title:'حذف سفرة',ok:'حذف',danger:true})))return;
+  const snap=JSON.stringify({t,tx:S.tx.filter(x=>x.trip===id).map(x=>x.id)});S.trips=TRIPS().filter(x=>x.id!==id);S.tx.forEach(x=>{if(x.trip===id)delete x.trip});ST.trip=null;save();render();
+  toast('انحذفت',()=>{const o=JSON.parse(snap);TRIPS().push(o.t);S.tx.forEach(x=>{if(o.tx.includes(x.id))x.trip=o.t.id});save();render()})};
+/* بند سفرة بدون حساب بنكي */
+A.tripItem=async(tid,iid)=>{const t=trip(tid),it=iid?(t.items||[]).find(x=>x.id===iid):null,last=(t.items||[]).slice(-1)[0]||{};
+  const r=await askForm(it?'✏️ تعديل مصروف السفرة':'＋ مصروف للسفرة',[{k:'date',l:'التاريخ',t:'date',v:it?it.date:(last.date||t.from||today()),req:1},{k:'cat',l:'البند',t:'select',addL:'tripCats',o:tripCats(),v:it?it.cat:(last.cat||tripCats()[0])},{k:'desc',l:'البيان',v:it?it.desc:'',wide:1},{k:'amt',l:'المبلغ',t:'number',v:it?it.amt:'',req:1},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:cfgS().currencies,v:it?it.cur:(last.cur||'AED')},{k:'aed',l:'المبلغ بالدرهم (اختياري)',t:'number',v:it&&it.aed!=null?it.aed:'',ph:'إذا فاضي بيتحسب من سعر الصرف'},
+    {k:'by',l:'كيف ندفعت؟',t:'select',o:[{v:'',l:'—'},{v:'كاش',l:'💵 كاش'},...[...new Set((t.items||[]).map(x=>x.by).filter(x=>x&&x!=='كاش'))].map(x=>({v:x,l:x})),{v:'+',l:'✍️ طريقة ثانية (بطاقة…)'}],v:it?(it.pid?'':it.by||''):(last.pid?'':last.by||'')},
+    {k:'pid',l:'👤 دفعها شخص عنّي؟ (بتصير إله بحسابه)',t:'select',o:[{v:'',l:'— لا'},...S.people.filter(p=>p.kind!=='item').sort(byName).map(p=>({v:p.id,l:p.name}))],v:it?it.pid||'':''}],
+    {ok:it?'حفظ':'إضافة',note:it?'<button type="button" class="btn red sm" onclick="dlgCancel();A.tripItemDel(\''+tid+'\',\''+iid+'\')">حذف هالمصروف</button>':'هاد قيد للسفرة <b>ما بينخصم من البنوك</b> (مناسب للمصاريف القديمة أو الكاش). للدفع من حساب استعمل «＋ مصروف من حساب».',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});
+  if(!r)return;let by=r.by;if(by==='+'){const x=await askForm('طريقة الدفع',[{k:'n',l:'مثلاً: بطاقة citi',req:1}],{ok:'تم'});by=x?norm(x.n):''}
+  const o={date:r.date,cat:r.cat,desc:r.desc,amt:num(r.amt),cur:r.cur,aed:r.aed!==''&&num(r.aed)>0?num(r.aed):null,by:r.pid?'':by,pid:r.pid||''};t.items=t.items||[];let row=it;if(it)Object.assign(it,o);else{row={id:uid(),...o};t.items.push(row)}tripItemSync(t,row);
+  if(r.cur!=='AED'&&!tripRate(t,r.cur,r.date))setTimeout(()=>A.tripRates(tid),300);save();render();toast(it?'✓ تعدّل':'✓ انضاف')};
+/* بند دفعه شخص عنّي: قيد «إله» على حسابه مربوط بالبند */
+function tripItemSync(t,i){const k=S.tx.findIndex(x=>x.tripItem===i.id);if(!i.pid){if(k>=0)S.tx.splice(k,1);return}
+  const o={type:'party_cr',date:i.date,desc:(i.desc||i.cat||'مصروف')+' – سفرة '+(t.name||t.dest),note:'دفعها عني بالسفرة',frm:{kind:'party',id:i.pid,amt:+i.amt,cur:i.cur},trip:t.id,tripItem:i.id,rate:1,fee:0,cat:'',aed:i.aed!=null?+i.aed:Math.round(toAED(+i.amt,i.cur,i.date)*100)/100};
+  if(k>=0)Object.assign(S.tx[k],o);else S.tx.push({id:uid(),...o})}
+A.tripItemDel=(tid,iid)=>{const t=trip(tid),i=t.items.findIndex(x=>x.id===iid);if(i<0)return;const [row]=t.items.splice(i,1),lk=S.tx.find(x=>x.tripItem===iid);if(lk)S.tx=S.tx.filter(x=>x!==lk);save();render();toast('انحذف',()=>{t.items.splice(i,0,row);if(lk)S.tx.push(lk);save();render()})};
+A.tripParty=tid=>{const t=trip(tid);openEntry(null,{type:'t_pay',date:t.to&&t.to<today()?t.from:today(),trip:tid});UI.ent.trip=tid;setTimeout(()=>{if($('#e_trip'))$('#e_trip').value=tid},0)};
+A.tripTx=tid=>{const t=trip(tid);openEntry(null,{type:'exp',date:t.from&&t.from<=today()?(t.to&&t.to<today()?t.to:today()):today(),trip:tid});UI.ent.trip=tid;setTimeout(()=>{if($('#e_trip'))$('#e_trip').value=tid},0)};
+/* أسعار صرف خاصة بالسفرة (درهم لكل وحدة) */
+A.tripRates=async tid=>{const t=trip(tid),cs=[...new Set(tripRows(t).map(r=>r.cur).concat(Object.keys(t.rates||{})))].filter(c=>c!=='AED');
+  if(!cs.length)return info('كل مصاريف السفرة بالدرهم، ما فيه حاجة لأسعار صرف.');
+  const r=await askForm('💱 أسعار الصرف للسفرة',cs.map(c=>({k:c,l:'1 '+c+' = كم درهم؟',t:'number',v:(t.rates||{})[c]||(hasRate(c)?+rateAED(c,t.from).toFixed(4):'')})),{ok:'حفظ',note:'السعر اللي صرّفت فيه وقت السفرة. إذا تركته بنفس سعر البرنامج بيمشي عليه.'});
+  if(!r)return;t.rates=t.rates||{};cs.forEach(c=>{if(num(r[c])>0)t.rates[c]=num(r[c]);else delete t.rates[c]});save();render();toast('✓ انحفظت الأسعار')};
+A.repTrip=tid=>{const t=trip(tid),s=tripSum(t),cats=Object.keys(s.byCat).sort((a,b)=>s.byCat[b]-s.byCat[a]);
+  repWin('كشف سفرة – '+(t.name||t.dest),[t.dest,ctry(t.country),(t.from||'')+(t.to?' ← '+t.to:''),memNames(t).join('، ')].filter(Boolean).join(' | '),
+   kp([['التكلفة (درهم)',fmt(s.aed)],['عدد الأيام',s.days||'—'],['لليوم',s.days?fmt(s.perDay):'—'],['للشخص',fmt(s.perPerson)]].concat(Object.keys(s.byCur).map(c=>['بـ '+c,fmt(s.byCur[c])])))+
+   '<h3>📊 حسب البند</h3>'+rt([{l:'البند',k:'c'},{l:'بالدرهم',n:1,f:x=>fmt(x.v)},{l:'النسبة',n:1,f:x=>s.aed?fmt(x.v/s.aed*100,1)+'%':''}],cats.map(c=>({c,v:s.byCat[c]})))+
+   '<h3>🧾 المصاريف</h3>'+rt([{l:'التاريخ',k:'date'},{l:'البيان',f:r=>esc(r.desc||'')},{l:'البند',f:r=>esc(r.cat||'')},{l:'المبلغ',n:1,f:r=>fmt(r.amt)+' '+r.cur},{l:'بالدرهم',n:1,f:r=>r.aed==null?'؟':fmt(r.aed)},{l:'الدفع',f:r=>esc(r.src)}],s.R))};
+A.attRefreshTrip=A.attRefresh;A.attRefresh=(t,rid)=>{A.attRefreshTrip(t,rid);if(t==='trips')render()};
+document.head.insertAdjacentHTML('beforeend','<style>.trips{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.tripc{text-align:right;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:4px;font:inherit;color:inherit;transition:transform .12s,box-shadow .12s}.tripc:hover{transform:translateY(-2px);box-shadow:var(--shadow)}.tripc .tt{display:flex;justify-content:space-between;gap:8px;align-items:center}.tripc .mut{font-size:12.5px}.tripc .ta{font-size:18px;font-family:var(--fh);margin-top:4px}.tm{display:flex;gap:4px;flex-wrap:wrap}.tm span{background:var(--pri2);color:var(--pri);border-radius:12px;padding:2px 9px;font-size:12px}.tmsel{display:flex;flex-wrap:wrap;gap:6px 14px}.tmsel label{display:flex;gap:6px;align-items:center;margin:0;cursor:pointer;color:var(--ink)}.tmsel input{width:auto;min-height:0}</style>');
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -2418,7 +2524,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L32';
+const APP_VER='L34';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
