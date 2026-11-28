@@ -401,7 +401,7 @@ let S=null,DEK=null,FILE=null,FH=null,dirty=false,saveT=null,idleT=null,page='da
 /* الخزنة الشخصية: مفتاح مستقل (VDEK) وكلمة مرور ثانية – ما تنفتح بكلمة مرور الحسابات */
 let V=null,VDEK=null,vT=null;const VLOCK_MIN=3;
 const FSA=!!(window.showOpenFilePicker&&window.showSaveFilePicker);
-function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('jourish',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+let IDB_=null;function idb(){if(IDB_)return Promise.resolve(IDB_);return new Promise((res,rej)=>{let done=0;const to=setTimeout(()=>{if(!done){done=1;rej(new Error('idb timeout'))}},2500);try{const r=indexedDB.open('jourish',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>{clearTimeout(to);if(done)return;done=1;IDB_=r.result;IDB_.onclose=()=>{IDB_=null};res(IDB_)};r.onerror=()=>{clearTimeout(to);if(!done){done=1;rej(r.error)}};r.onblocked=()=>{}}catch(e){clearTimeout(to);done=1;rej(e)}})}
 async function idbGet(k){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
 async function idbSet(k,v){try{const d=await idb();d.transaction('k','readwrite').objectStore('k').put(v,k)}catch(e){}}
 function emptyState(){return{v:1,expenses:[],custody:[],vendors:[],vledger:[],transfers:[],rent:[],rentPays:[],land:[],budget:[],bank:[],
@@ -2197,7 +2197,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v33';
+const APP_VER='v34';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
@@ -2209,7 +2209,13 @@ async function updCheck(){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updCheck()});
 setTimeout(updCheck,4000);setInterval(updCheck,15*60000);
-boot();
+/* حماية الإقلاع: أي خطأ أو تعليق بيطلع على الشاشة بدل صفحة فاضية */
+function bootFallback(why){const b=$('#lbox');if(!b||b.textContent.trim())return;try{if(MODE==='dbx'&&dbxLinked())screenLogin();else screenWelcome()}catch(e){b.innerHTML='<h1>Jourish</h1><p>صار خطأ بالتشغيل.</p>'}
+  if(why){const e=$('#err');if(e)e.textContent='ملاحظة تقنية: '+why}}
+window.addEventListener('error',ev=>{setTimeout(()=>bootFallback(String(ev.message||'').slice(0,120)),50)});
+window.addEventListener('unhandledrejection',ev=>{setTimeout(()=>bootFallback(String((ev.reason&&ev.reason.message)||ev.reason||'').slice(0,120)),50)});
+setTimeout(()=>bootFallback(''),6000);
+boot().catch(e=>bootFallback(String(e&&e.message||e).slice(0,120)));
 </script>
 </body>
 </html>
