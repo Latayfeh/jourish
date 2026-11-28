@@ -765,7 +765,7 @@ function table(cols,rows,{tab,foot,actions=true,extra}={}){
   return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="mut">لا يوجد بيانات</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
 }
 /* ========= 📎 المرفقات: كل ملف يتشفّر بمفتاح الحسابات وينحفظ في Dropbox (مجلد att) ========= */
-const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips','edu','cars','herLand','herDeed','herFam','herEstate','diwan'];
+const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips','edu','cars','herLand','herDeed','herFam','herEstate','diwan','tree'];
 const attsOf=(t,id)=>(S.atts||[]).filter(a=>a.t===t&&a.rid===id);
 const attIcon=a=>/^image\//.test(a.type)?'🖼':/pdf/.test(a.type)?'📄':/^audio\//.test(a.type)?'🎧':/^video\//.test(a.type)?'🎬':'📎';
 /* نوع الملف من امتداده (ملفات واتساب الصوتية مثلاً بتيجي بدون نوع) */
@@ -1293,8 +1293,8 @@ async function entSave(){
 }
 
 /* ========= الصفحات ========= */
-const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['heritage','🌳 إرث العائلة'],['cars','🚗 السيارات'],['assets','🏧 الودائع والأسهم'],['ss','🏛 الضمان والتقاعد'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['diwan','🏛 ديوان العائلة'],['trips','✈️ السفرات'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
-const NAVG=[[null,['dash','entry']],['👥 الناس والأمانات',['people','amana'],'#4f8cff'],['💰 الفلوس والحسابات',['accounts','journal','recur','transfers','rates'],'#22a565'],['👨‍👩‍👧 العائلة والحياة',['family','occ','diwan','trips','docs','emerg'],'#e0609a'],['🏘 الأملاك والاستثمار',['hb','props','heritage','cars','assets','ss','projects'],'#e6a23c'],['📊 التحليل والتقارير',['pl','bs','zakat','reports'],'#9b7bf0'],['⚙️ النظام',['archive','settings'],'#8a94a6']];
+const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['heritage','🌳 إرث العائلة'],['tree','🌲 شجرة العائلة'],['cars','🚗 السيارات'],['assets','🏧 الودائع والأسهم'],['ss','🏛 الضمان والتقاعد'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['diwan','🏛 ديوان العائلة'],['trips','✈️ السفرات'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
+const NAVG=[[null,['dash','entry']],['👥 الناس والأمانات',['people','amana'],'#4f8cff'],['💰 الفلوس والحسابات',['accounts','journal','recur','transfers','rates'],'#22a565'],['👨‍👩‍👧 العائلة والحياة',['family','tree','occ','diwan','trips','docs','emerg'],'#e0609a'],['🏘 الأملاك والاستثمار',['hb','props','heritage','cars','assets','ss','projects'],'#e6a23c'],['📊 التحليل والتقارير',['pl','bs','zakat','reports'],'#9b7bf0'],['⚙️ النظام',['archive','settings'],'#8a94a6']];
 const navGroupOf=p=>(NAVG.find(x=>x[0]&&x[1].includes(p))||[])[0]||null;
 function navBadge(p){try{
   if(p==='accounts'){const t=sum(S.accounts.filter(a=>inC(a.country)),a=>toAED(accBal(a),a.cur));return fmt(t,0)+' د'}
@@ -1313,7 +1313,7 @@ function buildNav(){
 }
 const PSUB=()=>{if(page==='family'&&ST.mem)return (person(ST.mem)||{}).name||'';if(page==='props'&&ST.prop)return (prop(ST.prop)||{}).name||'';if(page==='people'&&ST.person)return (person(ST.person)||{}).name||'';if(page==='accounts'&&ST.acct)return accLabel(acct(ST.acct));return ''};
 function go(p){if(!PAGES.find(x=>x[0]===p))p='dash';UI.navOpen=undefined;$('#nav').classList.remove('open');if(location.hash.slice(1)!==p)location.hash=p;else showPage(p)}
-function showPage(p){if(UI.sel){UI.sel.clear();selBar()}if(page==='emerg'&&p!=='emerg')ST.emOpen=null;if(page==='heritage'&&p!=='heritage')ST.herOpen=null;page=p;closeM(true);window.scrollTo(0,0);render()}
+function showPage(p){if(UI.sel){UI.sel.clear();selBar()}if(page==='emerg'&&p!=='emerg')ST.emOpen=null;if(page==='heritage'&&p!=='heritage')ST.herOpen=null;if(page==='tree'&&p!=='tree'){ST.treeOpen=null;ST.tp=null}page=p;closeM(true);window.scrollTo(0,0);render()}
 window.addEventListener('hashchange',()=>{if(!S)return;const p=location.hash.slice(1);showPage(PAGES.find(x=>x[0]===p)?p:'dash')});
 function render(){setTimeout(mbarRender,0);if(S&&S.people)pNos();
   if(!S)return;buildNav();
@@ -3024,6 +3024,159 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .etr{display:flex;flex-direction:column;gap:8px}.et{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px}.et b{font-family:var(--fh);font-size:16px;margin-inline-start:auto}.ea{color:var(--mut);font-size:12px}
 </style>`);
 
+/* ========= 🌲 شجرة العائلة (المرحلة 1) =========
+   S.tree={p:[{id,name,full,nameEn,g:'m'|'f',nick,dob,dobA,dod,dodA,pob,burial,fa,mo,famId,pid,photo,ord,job,country,note}],
+           m:[{id,a,b,date,end,endT}]}   a,b = أزواج · fa/mo = أب/أم · famId = ربط بإرث العائلة · pid = ربط بجهة تعامل
+   محمي بباسورد البرنامج زي إرث العائلة، وبينقفل لما تطلع من الصفحة. */
+const TR=()=>{S.tree=S.tree||{};S.tree.p=S.tree.p||[];S.tree.m=S.tree.m||[];return S.tree};
+const tp=id=>TR().p.find(x=>x.id===id);
+const tFam=x=>x&&x.famId&&S.her&&(S.her.fam||[]).find(f=>f.id===x.famId);
+const tPerson=x=>{if(!x)return null;if(x.pid&&person(x.pid))return person(x.pid);const f=tFam(x);return f&&f.pid&&person(f.pid)||null};
+const tPhoto=x=>{if(!x)return '';if(x.photo)return x.photo;const p=tPerson(x);if(p&&p.photo)return p.photo;const f=tFam(x);return f&&f.photo||''};
+const tFem=x=>x&&x.g==='f';
+const tYears=x=>{const y=d=>d?String(d).slice(0,4):'';const a=y(x.dob),b=y(x.dod);return x.dod?`${x.dobA?'~':''}${a||'؟'} – ${x.dodA?'~':''}${b}`:(a?(x.dobA?'~':'')+a:'')};
+const tParents=x=>[tp(x.fa),tp(x.mo)].filter(Boolean);
+const tKids=x=>TR().p.filter(c=>c.fa===x.id||c.mo===x.id).sort((a,b)=>(+a.ord||0)-(+b.ord||0)||String(a.dob||'9').localeCompare(String(b.dob||'9')));
+const tSpouses=x=>TR().m.filter(m=>m.a===x.id||m.b===x.id).map(m=>({m,s:tp(m.a===x.id?m.b:m.a)})).filter(o=>o.s);
+const tSibs=x=>TR().p.filter(o=>o.id!==x.id&&((x.fa&&o.fa===x.fa)||(x.mo&&o.mo===x.mo))).sort((a,b)=>(+a.ord||0)-(+b.ord||0)||String(a.dob||'9').localeCompare(String(b.dob||'9')));
+function tDesc(x,seen=new Set()){if(seen.has(x.id))return 0;seen.add(x.id);return tKids(x).reduce((s,k)=>s+1+tDesc(k,seen),0)}
+function tRootDefault(){const L=TR().p.filter(x=>!x.fa&&!x.mo);if(!L.length)return TR().p[0];
+  const sp=new Set();TR().m.forEach(m=>{const a=tp(m.a),b=tp(m.b);if(a&&b){if(a.fa||a.mo)sp.add(b.id);if(b.fa||b.mo)sp.add(a.id)}});
+  return L.filter(x=>!sp.has(x.id)).sort((a,b)=>tDesc(b)-tDesc(a)||(a.g==='m'?-1:1))[0]||L[0]}
+const tRoot=()=>(ST.tRoot&&tp(ST.tRoot))||tRootDefault();
+const tAgeTxt=x=>{if(!x.dob)return '';const g=herAge(x.dob,x.dod);if(!g)return '';return x.dod?`${tFem(x)?'رحمها الله':'رحمه الله'} · ${tFem(x)?'عمرها':'عمره'} ${ageTxt(g)}`:'العمر '+ageTxt(g)};
+const tSince=x=>x.dod?`🕊 ${tFem(x)?'توفّيت':'توفّي'} من ${ageTxt(herAge(x.dod))}`:'';
+const tAv=(x,sz)=>{const ph=tPhoto(x);return ph?`<img class="tav" src="${ph}" alt="" style="width:${sz}px;height:${sz}px">`:`<span class="tav" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.42)}px">${esc((x.name||'?').trim().slice(0,1))}</span>`};
+const tChip=x=>x?`<button type="button" class="tchip ${x.g==='f'?'f':'m'} ${x.dod?'dead':''}" onclick="event.stopPropagation();ST.tp='${x.id}';render()">${tAv(x,26)}<span>${x.dod?'🕊 ':''}${esc(x.name||'—')}</span></button>`:'';
+/* 🔒 القفل */
+A.treeUnlock=async()=>{const pw=$('#tr_pw').value;if(!pw)return;$('#tr_err').textContent='جاري التحقق…';
+  try{await unwrap(pw,FILE.pw);ST.treeOpen=DEK;render()}catch(e){await new Promise(r=>setTimeout(r,800));$('#tr_err').textContent='الباسورد خطأ';$('#tr_pw').select()}};
+A.treeLock=()=>{ST.treeOpen=null;ST.tp=null;render();toast('🔒 انقفلت شجرة العائلة')};
+/* 🌲 الصفحة */
+R.tree=()=>{if(!ST.treeOpen||ST.treeOpen!==DEK)return `<section class="panel hlock"><div class="hli">🌲🔒</div><h3>شجرة العائلة محمية</h3><div class="mut" style="font-size:13px;line-height:1.8">فيها أفراد العائلة، الأحياء والمتوفين، وصورهم وتواريخهم. اكتب باسورد البرنامج لفتحها، وبتنقفل لحالها لما تطلع من الصفحة.</div>
+    <input type="password" id="tr_pw" style="margin-top:12px" onkeydown="if(event.key==='Enter')A.treeUnlock()" aria-label="الباسورد" autocomplete="current-password"><div class="err" id="tr_err"></div><button class="btn full" onclick="A.treeUnlock()">فتح</button></section>`;
+  if(ST.tp&&tp(ST.tp))return tPage(tp(ST.tp));ST.tp=null;
+  const T=TR(),L=T.p,alive=L.filter(x=>!x.dod).length,narrow=innerWidth<700,tab=ST.tTab||(narrow?'gen':'tree');
+  const tabs=`<div class="tabs">${[['tree','🌲 الشجرة'],['gen','🧬 الأجيال'],['ppl','👥 الأفراد ('+L.length+')']].map(t=>`<span class="tab ${t[0]===tab?'on':''}" onclick="ST.tTab='${t[0]}';render()">${t[1]}</span>`).join('')}</div>`;
+  const tool=`<div class="tool"><button class="btn" onclick="A.tEdit()">＋ فرد</button><button class="btn sec" onclick="A.tLine()" title="مثال: خالد بن جمال بن حسن">⚡ سطر النسب</button>${S.her&&(S.her.fam||[]).some(f=>!L.some(x=>x.famId===f.id))?'<button class="btn sec" onclick="A.tImport()">⬇ استيراد من إرث العائلة</button>':''}<span style="flex:1"></span><button class="btn sec sm" onclick="A.tRep()">🖨 تقرير</button><button class="btn sec sm" onclick="A.treeLock()">🔒 قفل</button></div>`;
+  const kp=`<div class="hkpi"><div><small>👨‍👩‍👧‍👦 أفراد الشجرة</small><b>${L.length}</b><span>${alive} أحياء · ${L.length-alive} رحمهم الله</span></div><div><small>🧬 الأجيال</small><b>${L.length?tGens().length:0}</b><span>من ${esc((tRoot()||{}).name||'—')}</span></div><div><small>💍 الزيجات</small><b>${T.m.length}</b><span>&nbsp;</span></div><div><small>📷 بصور</small><b>${L.filter(tPhoto).length}</b><span>من ${L.length}</span></div></div>`;
+  if(!L.length)return kp+tool+`<section class="panel mut" style="line-height:2">الشجرة فاضية. ابدأ بـ <b>«⬇ استيراد من إرث العائلة»</b> (الأب والأم والإخوة بضغطة)، أو بـ <b>«⚡ سطر النسب»</b>: اكتب «خالد بن جمال بن حسن» وبتنبني السلسلة لحالها.</section>`;
+  let body='';
+  if(tab==='tree'){const r=tRoot();body=`<section class="panel"><div class="tool" style="margin:0 0 8px"><label style="margin:0">ابدأ الشجرة من:</label><select onchange="ST.tRoot=this.value;render()" style="max-width:260px">${L.slice().sort((a,b)=>tDesc(b)-tDesc(a)).map(x=>`<option value="${x.id}" ${x.id===r.id?'selected':''}>${esc(x.full||x.name)} (${tDesc(x)} من الذرية)</option>`).join('')}</select><span style="flex:1"></span><button class="btn sec sm" onclick="const w=$('#ftw');w.classList.toggle('zoom')">🔍 تكبير / تصغير</button></div>
+     <div class="ftw" id="ftw"><div class="ftree"><ul>${tNode(r,new Set())}</ul></div></div><div class="mut" style="font-size:12px;margin-top:6px">اسحب يمين ويسار لتشوف كل الشجرة. اضغط على أي شخص لتفتح بطاقته.</div></section>`;
+    setTimeout(()=>{const w=$('#ftw');if(w&&w.scrollWidth>w.clientWidth)w.scrollLeft=-(w.scrollWidth-w.clientWidth)/2},30)}
+  else if(tab==='gen'){body=tGens().map((G,i)=>`<section class="panel"><h3>🧬 الجيل ${i+1} <span class="mut" style="font-weight:400;font-size:13px">(${G.length})</span></h3><div class="tgrid">${G.map(o=>tCard(o.x,o.sp)).join('')}</div></section>`).join('');
+    const out=L.filter(x=>!tGens().some(G=>G.some(o=>o.x.id===x.id)));if(out.length)body+=`<section class="panel"><h3>👥 مش مربوطين بالشجرة الرئيسية (${out.length})</h3><div class="tgrid">${out.map(x=>tCard(x)).join('')}</div></section>`}
+  else{const q=nz(ST.tq||'');const F=L.filter(x=>!q||nz([x.name,x.full,x.nameEn,x.nick].join(' ')).includes(q)).sort((a,b)=>String(a.dob||'9').localeCompare(String(b.dob||'9')));
+    body=`<section class="panel"><input id="tq" placeholder="🔍 بحث بالاسم…" value="${esc(ST.tq||'')}" oninput="ST.tq=this.value;render();const e=$('#tq');e.focus();e.setSelectionRange(e.value.length,e.value.length)"><div class="tgrid" style="margin-top:10px">${F.map(x=>tCard(x)).join('')||'<span class="mut">ما في نتائج</span>'}</div></section>`}
+  return kp+tool+tabs+body};
+function tGens(){const r=tRoot();if(!r)return[];const G=[],seen=new Set();let cur=[r];
+  while(cur.length&&G.length<30){const row=[];const nxt=[];cur.forEach(x=>{if(seen.has(x.id))return;seen.add(x.id);row.push({x});tSpouses(x).forEach(o=>{if(!seen.has(o.s.id)&&!o.s.fa&&!o.s.mo){seen.add(o.s.id);row.push({x:o.s,sp:x})}});tKids(x).forEach(k=>nxt.push(k))});if(row.length)G.push(row);cur=nxt}
+  return G}
+function tNode(x,seen){if(seen.has(x.id))return '';seen.add(x.id);const sp=tSpouses(x).map(o=>o.s).filter(s=>!seen.has(s.id));sp.forEach(s=>seen.add(s.id));
+  const K=[];tKids(x).forEach(k=>{if(!K.includes(k))K.push(k)});sp.forEach(s=>tKids(s).forEach(k=>{if(!K.includes(k))K.push(k)}));
+  return `<li><div class="tcp">${tBox(x)}${sp.map(s=>'<i class="tring">💍</i>'+tBox(s)).join('')}</div>${K.length?`<ul>${K.map(k=>tNode(k,seen)).join('')}</ul>`:''}</li>`}
+const tBox=x=>`<button type="button" class="tbox ${x.g==='f'?'f':'m'} ${x.dod?'dead':''}" onclick="ST.tp='${x.id}';render()">${tAv(x,46)}<b>${x.dod?'🕊 ':''}${esc(x.name||'—')}</b><small>${esc(tYears(x))}</small></button>`;
+const tCard=(x,sp)=>`<article class="tcard ${x.g==='f'?'f':'m'} ${x.dod?'dead':''}" onclick="ST.tp='${x.id}';render()">${tAv(x,52)}<div style="min-width:0"><b>${x.dod?'🕊 ':''}${esc(x.full||x.name)}</b>${sp?`<small class="mut">${tFem(x)?'زوجة':'زوج'} ${esc(sp.name)}</small>`:''}<small>${esc(tYears(x))}${x.dob?' · '+esc(tAgeTxt(x)):''}</small>${x.dod?`<small class="mut">${tSince(x)}</small>`:''}</div></article>`;
+/* 👤 بطاقة الشخص */
+function tPage(x){const P=tParents(x),S_=tSpouses(x),K=tKids(x),B=tSibs(x),pr=tPerson(x);
+  const rel=(t,arr,btns)=>`<div class="trel"><small>${t}</small><div>${arr.map(tChip).join('')||'<span class="mut">—</span>'}${btns||''}</div></div>`;
+  const add=(k,l)=>`<button type="button" class="tadd" onclick="A.tAdd('${k}','${x.id}')">＋ ${l}</button>`;
+  const info=[['الاسم الكامل',x.full],['بالإنجليزي',x.nameEn&&`<span dir="ltr">${esc(x.nameEn)}</span>`,1],['اللقب / الكنية',x.nick],['الميلاد',x.dob&&((x.dobA?'حوالي ':'')+x.dob+(x.pob?' · '+x.pob:''))],['الوفاة',x.dod&&((x.dodA?'حوالي ':'')+x.dod)],['مكان الدفن',x.burial],['المهنة',x.job],['الجنسية / البلد',x.country]].filter(i=>i[1]);
+  return `<div class="tool"><button class="btn sec sm" onclick="ST.tp=null;render()">↩ الشجرة</button><span style="flex:1"></span><button class="btn sec sm" onclick="ST.tRoot='${x.id}';ST.tTab='tree';ST.tp=null;render()">🌲 شجرته من هون</button><button class="btn sec sm" onclick="A.tRepP('${x.id}')">🖨 بطاقة</button><button class="btn sec sm" onclick="A.tEdit('${x.id}')">✏️ تعديل</button><button class="btn red sm" onclick="A.tDel('${x.id}')">حذف</button></div>
+  <section class="panel tph ${x.g==='f'?'f':'m'} ${x.dod?'dead':''}"><span onclick="A.tPhoto('${x.id}')" title="📷 إضافة / تغيير الصورة" style="cursor:pointer;position:relative;flex:none">${tAv(x,96)}<small class="hcam">📷</small></span>
+   <div style="flex:1;min-width:220px"><h2 style="margin:0">${x.dod?'🕊 ':''}${esc(x.name||'')}</h2>${x.full&&x.full!==x.name?`<div>${esc(x.full)}</div>`:''}<div class="mut">${esc(tYears(x))}${x.dob?' · '+esc(tAgeTxt(x)):''}</div>${x.dod?`<div class="hago">${tSince(x)}</div>`:''}
+   ${pr?`<div style="margin-top:6px"><a class="lnk" onclick="ST.person='${pr.id}';go('people')">👤 جهة التعامل #${pr.no||''} ←</a></div>`:''}</div></section>
+  ${info.length?`<section class="panel"><div class="cinfo">${info.map(i=>`<div><small>${i[0]}</small><b>${i[2]?i[1]:esc(String(i[1]))}</b></div>`).join('')}</div>${x.note?`<div class="note">${esc(x.note)}</div>`:''}</section>`:''}
+  <section class="panel"><h3>🔗 العائلة</h3>
+   ${rel('الأب والأم',P,(x.fa?'':add('fa','أب'))+(x.mo?'':add('mo','أم')))}
+   ${rel(tFem(x)?'الزوج':'الزوجة / الزوجات',S_.map(o=>o.s),add('sp',tFem(x)?'زوج':'زوجة'))}
+   ${rel('الأبناء ('+K.length+')',K,add('son','ابن')+add('dau','بنت'))}
+   ${rel('الإخوة والأخوات ('+B.length+')',B,x.fa||x.mo?add('sib','أخ / أخت'):'')}</section>
+  <section class="panel">${attBoxHTML('tree',x.id)}</section>`}
+/* ✏️ الإضافة والتعديل */
+const T_F=[{k:'name',l:'الاسم (المختصر)',t:'text',req:1},{k:'full',l:'الاسم الكامل',t:'text'},{k:'g',l:'الجنس',t:'select',o:()=>[{v:'m',l:'ذكر'},{v:'f',l:'أنثى'}]},
+  {k:'dob',l:'تاريخ الميلاد',t:'date'},{k:'dobA',l:'الميلاد تقريبي؟',t:'select',o:()=>[{v:'',l:'لا، دقيق'},{v:'1',l:'آه، تقريبي'}]},{k:'dod',l:'تاريخ الوفاة (إذا متوفى)',t:'date'},{k:'dodA',l:'الوفاة تقريبية؟',t:'select',o:()=>[{v:'',l:'لا، دقيق'},{v:'1',l:'آه، تقريبي'}]},
+  {k:'nameEn',l:'الاسم بالإنجليزي',t:'text',more:1},{k:'nick',l:'اللقب / الكنية',t:'text',more:1},{k:'pob',l:'مكان الميلاد',t:'text',more:1},{k:'burial',l:'مكان الدفن',t:'text',more:1},{k:'job',l:'المهنة',t:'text',more:1},{k:'country',l:'البلد',t:'text',more:1},{k:'ord',l:'الترتيب بين إخوته',t:'number',more:1},{k:'note',l:'نبذة / ملاحظات',t:'textarea',more:1}];
+A.tEdit=(id,pre,after)=>{const x=id?tp(id):null;openForm(x?'✏️ '+x.name:'🌲 فرد جديد',T_F,x?{...x}:Object.assign({g:'m'},pre||{}),o=>{o.ord=num(o.ord)||'';
+  if(x)Object.assign(x,o);else{const n={id:uid(),...o};TR().p.push(n);if(after)after(n);else ST.tp=n.id}})};
+A.tAdd=async(k,id)=>{const x=tp(id);if(!x)return;
+  const pick=TR().p.filter(o=>o.id!==id),g=k==='fa'||k==='son'?'m':k==='mo'||k==='dau'?'f':k==='sp'?(x.g==='f'?'m':'f'):'';
+  const lbl={fa:'أب',mo:'أم',sp:x.g==='f'?'زوج':'زوجة',son:'ابن',dau:'بنت',sib:'أخ / أخت'}[k];
+  const sps=tSpouses(x).map(o=>o.s);
+  const r=await askForm('＋ '+lbl+' لـ '+x.name,[{k:'ex',l:'شخص موجود بالشجرة؟',t:'select',o:[{v:'',l:'— لا، شخص جديد'},...pick.filter(o=>!g||o.g===g).map(o=>({v:o.id,l:(o.full||o.name)+(o.dob?' · '+String(o.dob).slice(0,4):'')}))]},
+    ...(k==='son'||k==='dau')&&sps.length>1?[{k:'other',l:'من '+(x.g==='f'?'الزوج':'الزوجة'),t:'select',o:[{v:'',l:'—'},...sps.map(s=>({v:s.id,l:s.name}))]}]:[]],{ok:'متابعة',note:'اختار شخص موجود لتربطه، أو خليها «شخص جديد» وبيفتحلك نموذج تعبّيه.'});
+  if(!r)return;const other=r.other||(sps.length===1?sps[0].id:'');
+  const link=n=>{if(k==='fa'){x.fa=n.id;if(x.mo&&!TR().m.some(m=>(m.a===n.id&&m.b===x.mo)||(m.b===n.id&&m.a===x.mo)))TR().m.push({id:uid(),a:n.id,b:x.mo})}
+    else if(k==='mo'){x.mo=n.id;if(x.fa&&!TR().m.some(m=>(m.a===x.fa&&m.b===n.id)||(m.b===x.fa&&m.a===n.id)))TR().m.push({id:uid(),a:x.fa,b:n.id})}
+    else if(k==='sp'){if(!TR().m.some(m=>(m.a===x.id&&m.b===n.id)||(m.b===x.id&&m.a===n.id)))TR().m.push({id:uid(),a:x.g==='f'?n.id:x.id,b:x.g==='f'?x.id:n.id})}
+    else if(k==='son'||k==='dau'){if(x.g==='f'){n.mo=x.id;if(other)n.fa=other}else{n.fa=x.id;if(other)n.mo=other}}
+    else if(k==='sib'){n.fa=x.fa||n.fa;n.mo=x.mo||n.mo}};
+  if(r.ex){link(tp(r.ex));save();render();toast('✓ انربط');return}
+  const pre={g:g||'m'};if(k==='son'||k==='dau'||k==='sib'){const fa=k==='sib'?tp(x.fa):x.g==='m'?x:tp(other);if(fa)pre.full=fa.full||fa.name}
+  A.tEdit(null,pre,n=>{link(n);ST.tp=x.id})};
+A.tDel=async id=>{const x=tp(id);if(!(await ask(`حذف «${x.name}» من الشجرة؟ علاقاته (أبناؤه، زواجه) بتنفك، والأشخاص التانيين بيضلّوا.`,{title:'حذف من الشجرة',ok:'حذف',danger:true})))return;
+  const T=TR(),snap=JSON.stringify(T);T.p=T.p.filter(o=>o.id!==id);T.p.forEach(o=>{if(o.fa===id)o.fa='';if(o.mo===id)o.mo=''});T.m=T.m.filter(m=>m.a!==id&&m.b!==id);ST.tp=null;save();render();
+  toast('انحذف',()=>{S.tree=JSON.parse(snap);save();render()})};
+A.tPhoto=id=>{const x=tp(id);const pr=tPerson(x);if(!x.photo&&pr)return A.pPhoto(pr.id);const f=tFam(x);if(!x.photo&&f&&!f.pid)return A.herPhoto(f.id);
+  const set=u=>{x.photo=u;save();render();toast(u?'✓ انحفظت الصورة':'انشالت الصورة')};if(x.photo)photoAsk('📷 صورة '+x.name,()=>pickPhoto(256,set),()=>set(''));else pickPhoto(256,set)};
+/* ⚡ سطر النسب: «خالد بن جمال بن حسن بن إبراهيم» */
+A.tLine=async()=>{const r=await askForm('⚡ سطر النسب',[{k:'q',l:'اكتب النسب',t:'text',req:1}],{ok:'بناء',note:'مثال: <b>خالد بن جمال بن حسن بن إبراهيم</b> أو <b>سارة بنت خالد بن جمال</b>. بيربط بالموجودين إذا الاسم والأب نفسهم، وبيضيف الناقص.'});if(!r)return;
+  const parts=r.q.trim().split(/\s+(?:بن|ابن|بنت|ابنة)\s+/).map(s=>s.trim()).filter(Boolean);if(parts.length<2)return info('اكتب على الأقل اسمين بينهم «بن» أو «بنت».');
+  const firstF=/\s(بنت|ابنة)\s/.test(' '+r.q+' ')&&r.q.trim().split(/\s+/)[1]&&/^(بنت|ابنة)$/.test(r.q.trim().split(/\s+/)[1]);
+  let fa=null,made=0;for(let i=parts.length-1;i>=0;i--){const nm=parts[i],k=nz(nm);
+    let ex=TR().p.find(o=>(nz(o.name)===k||nz((o.full||'').split(' ')[0])===k)&&(fa?o.fa===fa.id:!o.fa));
+    if(!ex&&!fa)ex=TR().p.find(o=>nz(o.name)===k&&!o.fa);
+    if(!ex){ex={id:uid(),name:nm,g:i===0&&firstF?'f':'m',fa:fa?fa.id:''};ex.full=parts.slice(i).join(' ');TR().p.push(ex);made++}
+    else if(fa&&!ex.fa)ex.fa=fa.id;fa=ex}
+  save();ST.tp=fa.id;render();toast(made?'✓ انضاف '+made+' شخص':'✓ كلهم موجودين وانربطوا')};
+/* ⬇ استيراد من إرث العائلة + أفراد العائلة بجهات التعامل */
+A.tImport=async()=>{const F=((S.her&&S.her.fam)||[]).filter(f=>f&&f.id&&(f.short||f.name)).slice().sort((a,b)=>(+a.order||0)-(+b.order||0)),T=TR();
+  const mk=f=>{let x=T.p.find(o=>o.famId===f.id);if(x)return x;x={id:uid(),name:f.short||String(f.name||'').split(' ')[0],full:f.name||'',nameEn:f.nameEn||'',g:/^(أم|ام)$|أخت|اخت|بنت|ابنة|زوجة|جدة|عمة|خالة|والدة/.test(String(f.role||'').trim())?'f':'m',dob:f.dob||'',dod:f.dod||'',famId:f.id,pid:f.pid||'',ord:f.order||'',country:f.nat||'',note:f.note||''};T.p.push(x);return x};
+  const dad=F.find(f=>/^(أب|الأب|الوالد)$/.test(String(f.role||'').trim())),mom=F.find(f=>/^(أم|الأم|الوالدة)$/.test(String(f.role||'').trim()));
+  const D=dad&&mk(dad),M=mom&&mk(mom);if(D&&M&&!T.m.some(m=>m.a===D.id&&m.b===M.id))T.m.push({id:uid(),a:D.id,b:M.id});
+  let me=null;F.filter(f=>f!==dad&&f!==mom).forEach(f=>{const x=mk(f);if(/^(أخ|أخت|اخ|اخت|أنا|انا)$/.test(String(f.role||'').trim())){if(D&&!x.fa)x.fa=D.id;if(M&&!x.mo)x.mo=M.id}if(/^(أنا|انا)$/.test(String(f.role||'').trim()))me=x});
+  let extra=0;if(me){const fam=S.people.filter(p=>p.fam);const wife=fam.find(p=>/زوج/.test(p.rel||''));let W=null;
+    if(wife){W=T.p.find(o=>o.pid===wife.id);if(!W){W={id:uid(),name:String(wife.name||'').split(' ')[0],full:wife.name,g:'f',pid:wife.id};T.p.push(W);extra++}if(!T.m.some(m=>m.a===me.id&&m.b===W.id))T.m.push({id:uid(),a:me.id,b:W.id})}
+    fam.filter(p=>/^(ابن|ابنة|بنت)$/.test(p.rel||'')).forEach(p=>{let k=T.p.find(o=>o.pid===p.id);if(!k){k={id:uid(),name:String(p.name||'').split(' ')[0],full:p.name,g:p.rel==='ابن'?'m':'f',pid:p.id};T.p.push(k);extra++}if(!k.fa)k.fa=me.id;if(W&&!k.mo)k.mo=W.id})}
+  save();ST.tTab='tree';ST.tp=null;render();toast(`✓ انضاف ${F.length+extra} فرد للشجرة`)};
+/* 🖨 تقارير بسيطة (المرحلة 1) */
+A.tRep=()=>{const G=tGens(),L=TR().p;repWin('🌲 شجرة العائلة',`${L.length} فرد · ${L.filter(x=>!x.dod).length} أحياء · ${L.filter(x=>x.dod).length} رحمهم الله`,
+  G.map((g,i)=>`<h3>الجيل ${i+1}</h3>`+rt([{l:'الاسم',f:o=>esc((o.x.dod?'🕊 ':'')+(o.x.full||o.x.name))+(o.sp?' <small>('+(tFem(o.x)?'زوجة':'زوج')+' '+esc(o.sp.name)+')</small>':'')},{l:'الميلاد',f:o=>esc((o.x.dobA?'~':'')+(o.x.dob||''))},{l:'الوفاة',f:o=>esc((o.x.dodA?'~':'')+(o.x.dod||''))},{l:'العمر',f:o=>o.x.dob?ageTxt(herAge(o.x.dob,o.x.dod)):''},{l:'الأب',f:o=>esc((tp(o.x.fa)||{}).name||'')},{l:'الأم',f:o=>esc((tp(o.x.mo)||{}).name||'')}],g)).join(''))};
+A.tRepP=id=>{const x=tp(id),nm=a=>a.map(o=>o.name).join('، ')||'—';repWin('بطاقة: '+(x.full||x.name),tYears(x),
+  (tPhoto(x)?`<img src="${tPhoto(x)}" style="width:120px;height:120px;border-radius:50%;object-fit:cover;float:left">`:'')+kp([['الاسم الكامل',esc(x.full||x.name)],['الميلاد',esc((x.dobA?'حوالي ':'')+(x.dob||'—'))],['الوفاة',esc(x.dod?(x.dodA?'حوالي ':'')+x.dod:'—')],['العمر',x.dob?ageTxt(herAge(x.dob,x.dod)):'—']])+
+  rt([{l:'العلاقة',k:'a'},{l:'الأسماء',k:'b'}],[{a:'الأب والأم',b:nm(tParents(x))},{a:'الزوج/ة',b:nm(tSpouses(x).map(o=>o.s))},{a:'الأبناء',b:nm(tKids(x))},{a:'الإخوة',b:nm(tSibs(x))}])+(x.note?'<p>'+esc(x.note)+'</p>':''))};
+document.head.insertAdjacentHTML('beforeend',`<style>
+.ftw{overflow:auto;padding:6px 0 14px;border-radius:12px;background:var(--sunk)}.ftw.zoom .ftree{zoom:.6}
+.ftree{display:inline-block;min-width:100%;padding:8px 12px}
+.ftree ul{position:relative;display:flex;justify-content:center;padding:18px 0 0;margin:0}
+.ftree>ul{padding-top:0}
+.ftree li{list-style:none;position:relative;padding:18px 5px 0;display:flex;flex-direction:column;align-items:center}
+.ftree li::before,.ftree li::after{content:'';position:absolute;top:0;width:50%;height:18px;border-top:2px solid var(--mut);opacity:.55}
+.ftree li::before{right:50%}.ftree li::after{left:50%}
+.ftree li:first-child::after{border-top:0}.ftree li:last-child::before{border-top:0}
+.ftree li:only-child::before,.ftree li:only-child::after{border-top:0}
+.ftree li>.tcp::before{content:'';position:absolute;top:-18px;left:50%;height:18px;border-left:2px solid var(--mut);opacity:.55}
+.ftree ul ul::before{content:'';position:absolute;top:0;left:50%;height:18px;border-left:2px solid var(--mut);opacity:.55}
+.ftree>ul>li{padding-top:0}.ftree>ul>li::before,.ftree>ul>li::after,.ftree>ul>li>.tcp::before{display:none}
+.tcp{position:relative;display:flex;align-items:center;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px}
+.tring{font-style:normal;font-size:12px}
+.tbox{display:flex;flex-direction:column;align-items:center;gap:2px;width:96px;padding:6px 4px;border:0;background:none;border-radius:10px;cursor:pointer;font:inherit;color:var(--ink)}
+.tbox:hover{background:var(--sunk)}.tbox b{font-size:13px;line-height:1.3}.tbox small{font-size:11px;color:var(--mut)}
+.tav{border-radius:50%;object-fit:cover;display:inline-grid;place-items:center;flex:none;font-weight:700;color:#fff;background:#5b7fbf;border:2.5px solid #5b7fbf}
+.f .tav,.tbox.f .tav,.tchip.f .tav{background:#c2417a;border-color:#c2417a}img.tav{background:var(--sunk)}
+.dead .tav{filter:grayscale(.85);border-color:#9aa0a8!important}.tbox.dead b,.tcard.dead b{color:var(--mut)}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.tcard{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer;border-inline-start:4px solid #5b7fbf}
+.tcard.f{border-inline-start-color:#c2417a}.tcard.dead{border-inline-start-color:#9aa0a8;background:color-mix(in srgb,var(--sunk) 55%,var(--card))}
+.tcard b{display:block;font-size:14px}.tcard small{display:block;font-size:12px}
+.tph{display:flex;gap:16px;align-items:center;flex-wrap:wrap;border-inline-start:5px solid #5b7fbf}.tph.f{border-inline-start-color:#c2417a}.tph.dead{border-inline-start-color:#9aa0a8}
+.trel{display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:start;padding:8px 0;border-bottom:1px dashed var(--line)}.trel:last-child{border:0}.trel>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tchip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 4px;border:1px solid var(--line);border-radius:20px;background:var(--card);cursor:pointer;font:inherit;font-size:13px;color:var(--ink)}
+.tadd{border:1px dashed var(--mut);background:none;border-radius:20px;padding:4px 10px;cursor:pointer;font:inherit;font-size:12.5px;color:var(--mut)}.tadd:hover{color:var(--pri);border-color:var(--pri)}
+@media(max-width:600px){.trel{grid-template-columns:1fr}.tbox{width:82px}}
+</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -3124,7 +3277,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L53';
+const APP_VER='L54';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
