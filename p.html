@@ -2770,11 +2770,12 @@ function estCalc(){const e=EST(),cur='JOD',total=sum(e.assets,a=>+a.amt||0),will
   const pos=H.filter(x=>x.bal>0.005).map(x=>({n:x.n,v:x.bal})),neg=H.filter(x=>x.bal<-0.005).map(x=>({n:x.n,v:-x.bal})),tr=[];
   for(const p of pos)for(const q of neg){if(p.v<0.005)break;if(q.v<0.005)continue;const v=r2(Math.min(p.v,q.v));tr.push({from:p.n,to:q.n,v});p.v=r2(p.v-v);q.v=r2(q.v-v)}
   const paidTo=n=>sum(e.payments.filter(p=>p.type==='share'&&p.to===n),p=>+p.amt||0),willSpent=sum(e.payments.filter(p=>p.type==='will'),p=>+p.amt||0),settled=(a,b)=>sum(e.payments.filter(p=>p.type==='settle'&&p.from===a&&p.to===b),p=>+p.amt||0);
+  H.forEach(x=>{x.now=r2(x.bal-sum(e.payments.filter(p=>p.type==='settle'&&p.from===x.n),p=>+p.amt||0)+sum(e.payments.filter(p=>p.type==='settle'&&p.to===x.n),p=>+p.amt||0))});
   return{e,cur,total,will,ded,dist,units,unit,share,H,tr,paidTo,willSpent,willLeft:r2(will-willSpent),settled}}
 function herEstate(){const c=estCalc(),e=c.e,C=c.cur;
   if(!e.assets.length&&!e.heirs.length)return `<section class="panel"><h3>⚖️ التركة والوصية</h3><p class="mut">سجّل الأصول (مين ماسك شو)، ونسبة الوصية، والورثة، وبيتحسب التوزيع والتسويات لحالهم.</p><div class="tool"><button class="btn" onclick="A.estAsset()">＋ أصل</button><button class="btn sec" onclick="A.estHeir()">＋ وارث</button><button class="btn sec" onclick="A.estSet()">⚙️ الوصية</button></div></section>`;
   const kpi=`<div class="hkpi"><div><small>💰 إجمالي التركة</small><b>${fmt(c.total)} ${C}</b><span>${e.assets.length} أصل</span></div><div><small>📜 الوصية ${+e.willPct||0}%</small><b>${fmt(c.will)}</b><span>لدى ${esc(e.willHolder||'—')} · باقي ${fmt(c.willLeft)}</span></div><div><small>➖ خصومات</small><b>${fmt(c.ded)}</b><span>${e.deductions.map(d=>esc(d.desc)).join('، ')||'—'}</span></div><div><small>⚖️ الباقي للتوزيع</small><b>${fmt(c.dist)}</b><span>${c.units} حصة · الحصة ${fmt(c.unit)}</span></div><div class="hsx"><small>👨 نصيب الذكر</small><b>${fmt(c.unit*2)}</b><span>👩 نصيب الأنثى ${fmt(c.unit)}</span></div></div>`;
-  const holders=`<div class="eholders">${c.H.map(x=>{const st=x.bal>0.005?`<span class="ebal pos">💼 باقي عنده ${fmt(x.bal)}</span>`:x.bal<-0.005?`<span class="ebal neg">⬅ إله ${fmt(-x.bal)}</span>`:'<span class="ebal ok">✓ مسكّر</span>';
+  const holders=`<div class="eholders">${c.H.map(x=>{const st=x.now>0.01?`<span class="ebal pos">💼 باقي عنده ${fmt(x.now)}</span>`:x.now<-0.01?`<span class="ebal neg">⬅ إله ${fmt(-x.now)}</span>`:`<span class="ebal ok">✓ مسكّر${Math.abs(x.bal)>0.01?' (بعد التسوية)':''}</span>`;
     return `<article class="eh" style="--hc:${herColor(x.n)}"><header><span class="hav" style="--hc:${herColor(x.n)}">${esc(x.n)}</span>${st}</header>
      <div class="erows">${e.assets.filter(a=>a.holder===x.n).map(a=>`<div class="er" onclick="A.estAsset('${a.id}')"><span>📥 ${esc(a.desc)}${+a.usd?` <small class="mut">(${fmt(a.usd)} $)</small>`:''}</span><b>${fmt(a.amt)}</b></div>`).join('')}
       ${x.will?`<div class="er neg"><span>📜 الوصية ${+e.willPct}% (بتضل عنده)</span><b>−${fmt(x.will)}</b></div>`:''}${e.deductions.filter(d=>d.by===x.n).map(d=>`<div class="er neg" onclick="A.estDed('${d.id}')"><span>➖ ${esc(d.desc)}</span><b>−${fmt(d.amt)}</b></div>`).join('')}
@@ -2877,7 +2878,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L44';
+const APP_VER='L45';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
