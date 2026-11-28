@@ -759,7 +759,7 @@ function table(cols,rows,{tab,foot,actions=true,extra}={}){
   return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="mut">لا يوجد بيانات</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
 }
 /* ========= 📎 المرفقات: كل ملف يتشفّر بمفتاح الحسابات وينحفظ في Dropbox (مجلد att) ========= */
-const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips','edu','cars'];
+const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips','edu','cars','herLand','herDeed','herFam'];
 const attsOf=(t,id)=>(S.atts||[]).filter(a=>a.t===t&&a.rid===id);
 const attIcon=a=>/^image\//.test(a.type)?'🖼':/pdf/.test(a.type)?'📄':'📎';
 const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
@@ -1284,8 +1284,8 @@ async function entSave(){
 }
 
 /* ========= الصفحات ========= */
-const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['cars','🚗 السيارات'],['assets','🏧 الودائع والأسهم'],['ss','🏛 الضمان والتقاعد'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['trips','✈️ السفرات'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
-const NAVG=[[null,['dash','entry']],['👥 الناس والأمانات',['people','amana'],'#4f8cff'],['💰 الفلوس والحسابات',['accounts','journal','recur','transfers','rates'],'#22a565'],['👨‍👩‍👧 العائلة والحياة',['family','occ','trips','docs','emerg'],'#e0609a'],['🏘 الأملاك والاستثمار',['hb','props','cars','assets','ss','projects'],'#e6a23c'],['📊 التحليل والتقارير',['pl','bs','zakat','reports'],'#9b7bf0'],['⚙️ النظام',['archive','settings'],'#8a94a6']];
+const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['heritage','🌳 إرث العائلة'],['cars','🚗 السيارات'],['assets','🏧 الودائع والأسهم'],['ss','🏛 الضمان والتقاعد'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['trips','✈️ السفرات'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
+const NAVG=[[null,['dash','entry']],['👥 الناس والأمانات',['people','amana'],'#4f8cff'],['💰 الفلوس والحسابات',['accounts','journal','recur','transfers','rates'],'#22a565'],['👨‍👩‍👧 العائلة والحياة',['family','occ','trips','docs','emerg'],'#e0609a'],['🏘 الأملاك والاستثمار',['hb','props','heritage','cars','assets','ss','projects'],'#e6a23c'],['📊 التحليل والتقارير',['pl','bs','zakat','reports'],'#9b7bf0'],['⚙️ النظام',['archive','settings'],'#8a94a6']];
 const navGroupOf=p=>(NAVG.find(x=>x[0]&&x[1].includes(p))||[])[0]||null;
 function navBadge(p){try{
   if(p==='accounts'){const t=sum(S.accounts.filter(a=>inC(a.country)),a=>toAED(accBal(a),a.cur));return fmt(t,0)+' د'}
@@ -2605,6 +2605,150 @@ A.repProp=pid=>{const p=prop(pid),s=pbSum(p),c=p.cur||'JOD',ys=Object.keys(s.byY
    '<h3>📅 حسب السنة</h3>'+rt([{l:'السنة',f:x=>x},{l:'إيجار',n:1,f:x=>fmt(s.byY[x].inc)},{l:'مصاريف',n:1,f:x=>fmt(s.byY[x].ops)},{l:'الصافي',n:1,f:x=>fmt(s.byY[x].inc-s.byY[x].ops)}],ys)+
    '<h3>🧾 القيود</h3>'+rt([{l:'التاريخ',k:'date'},{l:'البيان',k:'desc'},{l:'البند',k:'cat'},{l:'مصروف',n:1,f:r=>r.dir==='out'?fmt(r.amt):''},{l:'دخل',n:1,f:r=>r.dir==='in'?fmt(r.amt):''},{l:'ملاحظة',k:'src'}],s.R))};
 
+/* ========= 🌳 إرث العائلة =========
+   ثلاث تبويبات مربوطة ببعض:
+   🗺 الأراضي والقسمة: قطع الأرض (المساحة، الزيتون، الأسراب) وأصحاب الحصص 1–4 والحالة (على حاله، مرهونة، مباعة، تنازل، تبديل، شراء).
+   📜 الحجج: كل حجة، موقعها، صاحب العلاقة، وموجودة لدى مين، مع صورة الحجة كمرفق.
+   👨‍👩‍👧‍👦 العائلة: الوالدين والإخوة: الأسماء حسب الجواز، الجنسية، الميلاد والعمر، الوفاة، ووثائقهم من قسم الوثائق. */
+const HER=()=>{S.her=S.her||{};const h=S.her;h.lands=h.lands||[];h.deeds=h.deeds||[];h.fam=h.fam||[];h.extra=h.extra||[];return h};
+const HER_PAL=['#2f7ed8','#d9480f','#2b8a3e','#ae3ec9','#e8590c','#0c8599','#c2255c','#5f3dc4','#a07400','#1c7ed6','#d6336c','#37b24d','#7048e8','#f08c00','#495057'];
+/* لون ثابت لكل اسم: ترتيبه بأفراد العائلة، وإذا مش موجود من حروفه */
+function herColor(n){n=(n||'').trim();if(!n)return '#adb5bd';if(/الوالد/.test(n))return '#8d6e63';const F=HER().fam.slice().sort((a,b)=>(a.order||0)-(b.order||0)),i=F.findIndex(f=>f.short===n||(f.name||'').split(' ')[0]===n);if(i>=0)return HER_PAL[i%HER_PAL.length];let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;return HER_PAL[h%HER_PAL.length]}
+const herPill=(n,sm)=>n?`<span class="hp ${sm?'sm':''}" style="--hc:${herColor(n)}">${esc(n)}</span>`:'';
+const famShorts=()=>[...new Set(HER().fam.map(f=>f.short).filter(Boolean).concat(['الوالدة']))];
+/* حالة القطعة من النص: ممكن أكثر من حالة */
+const HER_ST=[['sold',/تم البيع\s*-?\s*نهائي|بيع نهائي/,'مباعة نهائياً','#e03131','⛔'],['mort',/مرهون/,'حصة مرهونة','#f08c00','🔒'],['ceded',/تنازل/,'تنازل','#9c36b5','🤝'],['swap',/تبديل|البدل|التبديل/,'تبديل','#1971c2','🔄'],['bought',/تم الشراء|تم شراء|البيع الى|شراء حصة/,'انشرت حصة','#0ca678','🛒']];
+function herStatus(l){const t=l.status||'',o=HER_ST.filter(s=>s[1].test(t)).map(s=>({k:s[0],l:s[2],c:s[3],i:s[4]}));return o.length?o:[{k:'ok',l:'على حاله',c:'#2b8a3e',i:'✅'}]}
+const herShares=l=>[l.s1,l.s2,l.s3,l.s4].map(x=>(x||'').trim()).filter(Boolean);
+const dunum=m=>fmt((+m||0)/1000,2)+' دونم';
+/* مجموع لكل شخص: المساحة والزيتون (القطعة بتنقسم على عدد الحصص) — المباعة نهائياً بتنحسب لحالها */
+function herPersonTotals(){const T={};HER().lands.forEach(l=>{const sh=herShares(l);if(!sh.length)return;const sold=herStatus(l).some(s=>s.k==='sold'),a=(+l.area||0)/sh.length,o=(+l.olive||0)/sh.length;
+  sh.forEach(n=>{const x=T[n]=T[n]||{n,area:0,olive:0,cnt:0,sold:0};if(sold){x.sold++;return}x.area+=a;x.olive+=o;x.cnt++})});return Object.values(T).sort((a,b)=>b.area-a.area)}
+R.heritage=()=>{const h=HER(),T=ST.herTab||'lands';
+  const tabs=`<div class="htabs">${[['lands','🗺','الأراضي والقسمة',h.lands.length],['deeds','📜','الحجج',h.deeds.length],['fam','👨‍👩‍👧‍👦','العائلة',h.fam.length]].map(t=>`<button type="button" class="${t[0]===T?'on':''}" onclick="ST.herTab='${t[0]}';ST.herP='';render()"><i>${t[1]}</i><span>${t[2]}</span><b>${t[3]}</b></button>`).join('')}</div>`;
+  return tabs+(T==='deeds'?herDeeds():T==='fam'?herFam():herLands())};
+function herLands(){const h=HER(),P=ST.herP||'',q=(ST.herQ||'').trim(),PT=herPersonTotals();
+  let L=h.lands.slice().sort((a,b)=>(a.no||0)-(b.no||0));if(P)L=L.filter(l=>herShares(l).includes(P));if(q)L=L.filter(l=>[l.loc,l.status,l.note,...herShares(l)].join(' ').includes(q));
+  const all=h.lands,live=all.filter(l=>!herStatus(l).some(s=>s.k==='sold')),area=sum(live,l=>+l.area||0),ol=sum(live,l=>+l.olive||0);
+  const cnt=k=>all.filter(l=>herStatus(l).some(s=>s.k===k)).length;
+  const kpis=`<div class="hkpi"><div><small>🗺 القطع</small><b>${all.length}</b><span>${live.length} قائمة · ${all.length-live.length} مباعة</span></div><div><small>📐 المساحة القائمة</small><b>${fmt(area,0)} م²</b><span>${dunum(area)}</span></div><div><small>🌳 الزيتون</small><b>${fmt(ol,0)}</b><span>شجرة بالقطع القائمة</span></div><div><small>🔒 حصص مرهونة</small><b>${cnt('mort')}</b><span>🔄 تبديل ${cnt('swap')} · 🤝 تنازل ${cnt('ceded')}</span></div></div>`;
+  const people=`<div class="hpeople"><button type="button" class="${!P?'on':''}" onclick="ST.herP='';render()"><span class="hav" style="--hc:#495057">الكل</span><small>${all.length} قطعة</small></button>${PT.map(x=>`<button type="button" class="${P===x.n?'on':''}" onclick="ST.herP='${esc(x.n)}';render()"><span class="hav" style="--hc:${herColor(x.n)}">${esc(x.n)}</span><small>${fmt(x.area,0)} م² · ${fmt(x.olive,1)} 🌳${x.sold?' · '+x.sold+' مباعة':''}</small></button>`).join('')}</div>`;
+  const card=l=>{const st=herStatus(l),sh=herShares(l),main=st[0];
+    return `<article class="hland" style="--sc:${main.c}" onclick="A.herLand('${l.id}')"><header><span class="hno">${l.no||''}</span><h4>${esc(l.loc||'')}</h4>${st.map(s=>`<span class="hst" style="--sc:${s.c}">${s.i} ${s.l}</span>`).join('')}</header>
+     <div class="hmet"><div><b>${fmt(+l.area||0,0)}</b><small>م²</small></div><div><b>${+l.olive||0}</b><small>🌳 زيتون</small></div><div><b>${+l.rows||0}</b><small>أسراب</small></div><div><b>${sh.length||'—'}</b><small>حصص</small></div></div>
+     <div class="hsh">${sh.length?sh.map((n,i)=>`<span class="hsi"><i>${i+1}</i>${herPill(n)}</span>`).join(''):'<span class="mut">ما فيه تقسيم</span>'}</div>
+     ${l.status?`<p class="hnote">${esc(l.status)}</p>`:''}${attsOf('herLand',l.id).length?`<span class="hatt">📎 ${attsOf('herLand',l.id).length}</span>`:''}</article>`};
+  const X=h.extra.filter(x=>!P||x.owner===P);
+  return kpis+people+`<div class="tool"><button class="btn" onclick="A.herLand()">＋ قطعة أرض</button><input id="herq" placeholder="بحث بالموقع أو الاسم أو الحالة…" value="${esc(ST.herQ||'')}" oninput="ST.herQ=this.value;render();const e=$('#herq');e.focus();e.setSelectionRange(99,99)" style="max-width:280px"><span style="flex:1"></span><button class="btn sec sm" onclick="A.repHer('lands')">🖨 تقرير القسمة</button></div>
+   <div class="hgrid">${L.map(card).join('')||'<section class="panel mut">ما فيه قطع.</section>'}</div>
+   ${X.length||P?`<section class="panel" style="margin-top:14px"><h3 style="display:flex;gap:8px;align-items:center">📋 تفصيل حصص إضافية ${P?herPill(P):''}<span style="flex:1"></span><button class="btn sec sm" onclick="A.herExtra()">＋ سطر</button></h3>${X.length?table([{l:'صاحب الحصة',f:x=>herPill(x.owner)},{l:'الموقع',f:x=>esc(x.loc||'')},{l:'المساحة',n:1,f:x=>x.area?fmt(x.area,0)+' م²':''},{l:'الزيتون',n:1,f:x=>x.olive||''},{l:'الشركاء',f:x=>(x.partners||[]).map(n=>herPill(n,1)).join(' ')},{l:'',f:x=>`<button class="btn sec sm" onclick="event.stopPropagation();A.herExtra('${x.id}')">تعديل</button>`}],X):'<span class="mut">ما فيه تفاصيل إضافية.</span>'}</section>`:''}`}
+function herDeeds(){const h=HER(),H=ST.herH||'',q=(ST.herQ||'').trim();let D=h.deeds.slice().sort((a,b)=>(a.no||0)-(b.no||0));
+  const holders=[...new Set(h.deeds.map(d=>d.holder||'— مش محدد'))];if(H)D=D.filter(d=>(d.holder||'— مش محدد')===H);if(q)D=D.filter(d=>[d.title,d.loc,d.rel,d.holder,d.note].join(' ').includes(q));
+  const hc=n=>h.deeds.filter(d=>(d.holder||'— مش محدد')===n).length;
+  return `<div class="hkpi"><div><small>📜 الحجج والأوراق</small><b>${h.deeds.length}</b><span>${h.deeds.filter(d=>attsOf('herDeed',d.id).length).length} مصوّرة</span></div>${holders.map(n=>`<div class="hhold ${H===n?'on':''}" onclick="ST.herH=ST.herH==='${esc(n)}'?'':'${esc(n)}';render()" style="cursor:pointer"><small>📍 موجودة لدى</small><b>${esc(n)}</b><span>${hc(n)} حجة</span></div>`).join('')}</div>
+   <div class="tool"><button class="btn" onclick="A.herDeed()">＋ حجة</button><input id="herq" placeholder="بحث بالحجة أو الموقع أو صاحب العلاقة…" value="${esc(ST.herQ||'')}" oninput="ST.herQ=this.value;render();const e=$('#herq');e.focus();e.setSelectionRange(99,99)" style="max-width:300px">${H?`<button class="btn sec sm" onclick="ST.herH='';render()">✕ ${esc(H)}</button>`:''}<span style="flex:1"></span><button class="btn sec sm" onclick="A.repHer('deeds')">🖨 قائمة الحجج</button></div>
+   <div class="hdeeds">${D.map(d=>`<article class="hdeed" onclick="A.herDeed('${d.id}')"><span class="hno">${d.no||''}</span><div class="hdm"><b>${esc(d.title||'')}</b><small>📍 ${esc(d.loc||'—')}${d.dateTxt?' · 📅 '+esc(d.dateTxt):''}</small></div>
+     <div class="hdr"><small>صاحب العلاقة</small><div>${(d.rel||'').split('/').map(x=>x.trim()).filter(Boolean).map(n=>herPill(n,1)).join(' ')||'<span class="mut">—</span>'}</div></div>
+     <div class="hdr"><small>موجودة لدى</small><span class="hholder">${esc(d.holder||'—')}</span></div>
+     <button type="button" class="btn sec sm" onclick="event.stopPropagation();A.herAtt('herDeed','${d.id}','${esc((d.title||'').replace(/'/g,''))}')">📎 ${attsOf('herDeed',d.id).length||'صورة'}</button></article>`).join('')||'<section class="panel mut">ما فيه حجج.</section>'}</div>`}
+/* العمر: سنين، أشهر، أيام */
+function herAge(a,b){if(!a)return null;const d1=new Date(a+'T00:00:00'),d2=new Date((b||today())+'T00:00:00');let y=d2.getFullYear()-d1.getFullYear(),m=d2.getMonth()-d1.getMonth(),d=d2.getDate()-d1.getDate();if(d<0){m--;d+=new Date(d2.getFullYear(),d2.getMonth(),0).getDate()}if(m<0){y--;m+=12}return{y,m,d}}
+const ageTxt=g=>g?`${g.y} سنة${g.m?' و'+g.m+' شهر':''}`:'—';
+function herFam(){const h=HER(),F=h.fam.slice().sort((a,b)=>(a.order||0)-(b.order||0)),par=F.filter(f=>/أب|أم/.test(f.role||'')),kids=F.filter(f=>!/أب|أم/.test(f.role||'')),alive=F.filter(f=>!f.dod).length;
+  const nat=n=>n?`<span class="hnat">${/أردن/.test(n)?'🇯🇴':/فلسط/.test(n)?'🇵🇸':'🌍'} ${esc(n)}</span>`:'';
+  const card=f=>{const g=herAge(f.dob,f.dod),p=f.pid&&person(f.pid),docs=f.pid?S.docs.filter(d=>d.person===f.pid):[],exp=docs.filter(d=>{const x=daysTo(d.exp);return x!==null&&x<=90});
+    return `<article class="hfam ${f.dod?'dead':''}" style="--hc:${herColor(f.short)}" onclick="A.herFam('${f.id}')"><div class="hfa">${esc((f.short||f.name||'?').slice(0,1))}</div>
+     <div class="hfm"><b>${esc(f.name||'')}</b>${f.role?`<small class="hrole">${esc(f.role)}</small>`:''}<div class="hen" dir="ltr">${esc(f.nameEn||'')}</div>
+      <div class="hfi">${nat(f.nat)}${f.dob?`<span>🎂 ${esc(f.dob)}</span>`:''}${f.dod?`<span>🕊 ${esc(f.dod)}</span>`:''}</div>
+      <div class="hage">${f.dod?'رحمه الله · عمره '+ageTxt(g):'العمر '+ageTxt(g)}</div>
+      <div class="hfd" onclick="event.stopPropagation()">${p?`<a class="lnk" data-a="person" data-id="${p.id}">👤 صفحته</a> · <span>🪪 ${docs.length} وثيقة${exp.length?' <b class="neg">⚠ '+exp.length+'</b>':''}</span> <button class="btn sec sm" onclick="ST.dp='${p.id}';C.docs.add()">＋ وثيقة</button>`:`<button class="btn sec sm" onclick="A.herLink('${f.id}')">🔗 اربطه بجهة تعامل</button>`}</div></div></article>`};
+  return `<div class="hkpi"><div><small>👨‍👩‍👧‍👦 أفراد العائلة</small><b>${F.length}</b><span>${alive} أحياء · ${F.length-alive} رحمهم الله</span></div><div><small>🇯🇴 أردني</small><b>${F.filter(f=>/أردن/.test(f.nat||'')).length}</b><span>حسب الجواز</span></div><div><small>🇵🇸 فلسطيني</small><b>${F.filter(f=>/فلسط/.test(f.nat||'')).length}</b><span>حسب الجواز</span></div><div><small>🪪 الوثائق</small><b>${sum(F.filter(f=>f.pid),f=>S.docs.filter(d=>d.person===f.pid).length)}</b><span>من قسم الوثائق</span></div></div>
+   <div class="tool"><button class="btn" onclick="A.herFam()">＋ فرد</button><span class="mut" style="font-size:12.5px">الأوراق الشخصية (جواز، هوية…) بتنضاف لكل واحد من «＋ وثيقة»، والبرنامج بينبّهك قبل ما تنتهي.</span><span style="flex:1"></span><button class="btn sec sm" onclick="A.repHer('fam')">🖨 بيانات العائلة</button></div>
+   ${par.length?`<h4 class="hsec">🌳 الوالدين</h4><div class="hfams par">${par.map(card).join('')}</div>`:''}<h4 class="hsec">👨‍👩‍👧‍👦 الإخوة والأخوات (حسب العمر)</h4><div class="hfams">${kids.map(card).join('')}</div>`}
+/* ===== النماذج ===== */
+const famList=()=>famShorts();
+A.herLand=id=>{const l=id?HER().lands.find(x=>x.id===id):null;
+  openForm(l?'✏️ '+(l.loc||'قطعة'):'🗺 قطعة أرض جديدة',[{k:'no',l:'الرقم',t:'number'},{k:'loc',l:'الموقع',t:'text',req:1},{k:'area',l:'المساحة (م²)',t:'number'},{k:'olive',l:'عدد الزيتون',t:'number'},{k:'rows',l:'عدد الأسراب',t:'number'},
+   {k:'s1',l:'الحصة 1',t:'list',o:famList},{k:'s2',l:'الحصة 2',t:'list',o:famList},{k:'s3',l:'الحصة 3',t:'list',o:famList},{k:'s4',l:'الحصة 4',t:'list',o:famList},{k:'status',l:'الحالة والتفاصيل',t:'textarea',wide:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}],
+   l||{no:(Math.max(0,...HER().lands.map(x=>+x.no||0))+1)},o=>{['no','area','olive','rows'].forEach(k=>o[k]=num(o[k]));if(l)Object.assign(l,o);else HER().lands.push({id:uid(),...o})});
+  if(l)setTimeout(()=>{const f=$('#fft');if(f)f.insertAdjacentHTML('beforeend',`<button class="btn sec sm" type="button" onclick="A.herAtt('herLand','${l.id}','${esc((l.loc||'').replace(/'/g,''))}')">📎 مرفقات</button><button class="btn red sm" type="button" onclick="A.herDel('lands','${l.id}')">حذف</button>`)},30)};
+A.herDeed=id=>{const d=id?HER().deeds.find(x=>x.id===id):null,holders=[...new Set(['فيصل','جمال / جوريش',...HER().deeds.map(x=>x.holder).filter(Boolean)])];
+  openForm(d?'✏️ حجة':'📜 حجة جديدة',[{k:'no',l:'الرقم',t:'number'},{k:'title',l:'تفاصيل الحجة',t:'text',req:1,wide:1},{k:'loc',l:'الموقع',t:'list',o:()=>[...new Set(HER().lands.map(x=>x.loc).concat(HER().deeds.map(x=>x.loc)).filter(Boolean))]},{k:'dateTxt',l:'التاريخ',t:'text'},
+   {k:'rel',l:'صاحب العلاقة (افصل بـ /)',t:'text'},{k:'holder',l:'موجودة لدى',t:'list',o:()=>holders},{k:'note',l:'ملاحظات',t:'textarea',more:1}],
+   d||{no:(Math.max(0,...HER().deeds.map(x=>+x.no||0))+1)},o=>{o.no=num(o.no);if(d)Object.assign(d,o);else HER().deeds.push({id:uid(),...o})});
+  if(d)setTimeout(()=>{const f=$('#fft');if(f)f.insertAdjacentHTML('beforeend',`<button class="btn sec sm" type="button" onclick="A.herAtt('herDeed','${d.id}','حجة')">📎 صورة الحجة</button><button class="btn red sm" type="button" onclick="A.herDel('deeds','${d.id}')">حذف</button>`)},30)};
+A.herFam=id=>{const f=id?HER().fam.find(x=>x.id===id):null;
+  openForm(f?'✏️ '+(f.short||f.name):'👤 فرد من العائلة',[{k:'short',l:'الاسم المختصر (بيظهر بالقسمة)',t:'text',req:1},{k:'role',l:'الصفة',t:'select',o:()=>['أب','أم','أخ','أخت','أنا','زوج / زوجة','ابن / بنت','آخر']},{k:'name',l:'الاسم بالعربي حسب الجواز',t:'text',wide:1},{k:'nameEn',l:'الاسم بالإنجليزي حسب الجواز',t:'text',wide:1},
+   {k:'nameP',l:'الاسم حسب الهوية الفلسطينية',t:'text',more:1},{k:'nat',l:'جنسية الجواز',t:'select',o:()=>['أردني','فلسطيني','إماراتي','أمريكي','آخر']},{k:'dob',l:'تاريخ الميلاد',t:'date'},{k:'dod',l:'تاريخ الوفاة (إذا متوفى)',t:'date'},{k:'order',l:'الترتيب',t:'number',more:1},
+   {k:'pid',l:'مربوط بجهة التعامل',t:'select',o:()=>[{v:'',l:'—'},...S.people.filter(p=>p.kind!=='item').sort(byName).map(p=>({v:p.id,l:p.name}))]},{k:'note',l:'ملاحظات',t:'textarea',more:1}],
+   f||{order:HER().fam.length+1,nat:'أردني'},o=>{o.order=num(o.order);if(f)Object.assign(f,o);else HER().fam.push({id:uid(),...o})});
+  if(f)setTimeout(()=>{const x=$('#fft');if(x)x.insertAdjacentHTML('beforeend',`<button class="btn sec sm" type="button" onclick="A.herAtt('herFam','${f.id}','${esc(f.short||'')}')">📎 مرفقات</button><button class="btn red sm" type="button" onclick="A.herDel('fam','${f.id}')">حذف</button>`)},30)};
+A.herExtra=id=>{const x=id?HER().extra.find(e=>e.id===id):null;
+  openForm(x?'✏️ تفصيل حصة':'📋 تفصيل حصة',[{k:'owner',l:'صاحب الحصة',t:'list',o:famList,req:1},{k:'loc',l:'الموقع',t:'text',req:1},{k:'area',l:'المساحة (م²)',t:'number'},{k:'olive',l:'الزيتون',t:'number'},{k:'partnersTxt',l:'الشركاء (افصل بـ ،)',t:'text'}],
+   x?{...x,partnersTxt:(x.partners||[]).join('، ')}:{owner:ST.herP||''},o=>{const r={owner:o.owner,loc:o.loc,area:num(o.area),olive:num(o.olive),partners:(o.partnersTxt||'').split(/[،,]/).map(s=>s.trim()).filter(Boolean)};if(x)Object.assign(x,r);else HER().extra.push({id:uid(),...r})})};
+A.herDel=async(k,id)=>{const L=HER()[k],i=L.findIndex(x=>x.id===id);if(i<0)return;if(!(await ask('حذف هالسطر؟',{title:'حذف',ok:'حذف',danger:true})))return;closeM(true);const [row]=L.splice(i,1);save();render();toast('انحذف',()=>{L.splice(i,0,row);save();render()})};
+A.herAtt=(t,id,title)=>{UI.res=null;dlg(`<div class="dhd"><h3>📎 ${esc(title||'مرفقات')}</h3><button type="button" class="x" onclick="dlgCancel();render()" aria-label="إغلاق">✕</button></div>${attBoxHTML(t,id)}<div class="dft"><button class="btn sec" type="button" onclick="dlgCancel();render()">تم</button></div>`)};
+A.herLink=async id=>{const f=HER().fam.find(x=>x.id===id),r=await askForm('🔗 ربط '+(f.short||f.name),[{k:'pid',l:'جهة التعامل',t:'select',o:[{v:'',l:'— اعمل جهة جديدة باسمه'},...S.people.filter(p=>p.kind!=='item').sort(byName).map(p=>({v:p.id,l:p.name}))]}],{ok:'ربط'});if(!r)return;
+  if(r.pid)f.pid=r.pid;else{const p={id:uid(),name:f.short+' لطايفة',tag:'قرابة',rel:f.role||'',country:/فلسط/.test(f.nat||'')?'Palestine':'Jordan',cur:'JOD',created:today()};S.people.push(p);f.pid=p.id}save();render();toast('✓ انربط')};
+/* ===== التقارير ===== */
+A.repHer=k=>{const h=HER();
+  if(k==='lands'){const PT=herPersonTotals(),L=h.lands.slice().sort((a,b)=>(a.no||0)-(b.no||0));
+    return repWin('قسمة الأرض – ورثة العائلة',today(),kp([['عدد القطع',L.length],['المساحة الكلية',fmt(sum(L,l=>+l.area||0),0)+' م²'],['الزيتون',fmt(sum(L,l=>+l.olive||0),0)]])+
+     rt([{l:'م',k:'no'},{l:'الموقع',k:'loc'},{l:'المساحة م²',n:1,f:l=>fmt(+l.area||0,0)},{l:'زيتون',n:1,f:l=>+l.olive||0},{l:'أسراب',n:1,f:l=>+l.rows||0},{l:'1',f:l=>esc(l.s1||'')},{l:'2',f:l=>esc(l.s2||'')},{l:'3',f:l=>esc(l.s3||'')},{l:'4',f:l=>esc(l.s4||'')},{l:'الحالة',f:l=>esc(l.status||'')}],L)+
+     '<h3>👥 لكل شخص (القطع القائمة)</h3>'+rt([{l:'الاسم',k:'n'},{l:'القطع',n:1,k:'cnt'},{l:'المساحة م²',n:1,f:x=>fmt(x.area,0)},{l:'الزيتون',n:1,f:x=>fmt(x.olive,1)},{l:'مباعة',n:1,k:'sold'}],PT))}
+  if(k==='deeds')return repWin('الحجج والأوراق العقارية',today(),kp([['عدد الحجج',h.deeds.length]].concat([...new Set(h.deeds.map(d=>d.holder||'—'))].map(n=>['لدى '+n,h.deeds.filter(d=>(d.holder||'—')===n).length])))+rt([{l:'م',k:'no'},{l:'التفاصيل',k:'title'},{l:'الموقع',k:'loc'},{l:'التاريخ',k:'dateTxt'},{l:'صاحب العلاقة',k:'rel'},{l:'موجودة لدى',k:'holder'}],h.deeds.slice().sort((a,b)=>(a.no||0)-(b.no||0))));
+  const F=h.fam.slice().sort((a,b)=>(a.order||0)-(b.order||0));
+  repWin('بيانات العائلة',today(),rt([{l:'م',k:'order'},{l:'الاسم',k:'short'},{l:'الاسم حسب الجواز',k:'name'},{l:'English',f:f=>`<span dir="ltr">${esc(f.nameEn||'')}</span>`},{l:'الجواز',k:'nat'},{l:'الميلاد',k:'dob'},{l:'العمر',f:f=>ageTxt(herAge(f.dob,f.dod))},{l:'الوفاة',k:'dod'}],F))};
+A.attRefreshHer=A.attRefresh;A.attRefresh=(t,rid)=>{A.attRefreshHer(t,rid)};
+document.head.insertAdjacentHTML('beforeend',`<style>
+.htabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.htabs button{display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;font:inherit;color:var(--ink);transition:all .15s}
+.htabs button i{font-style:normal;font-size:18px}.htabs button b{background:var(--sunk);border-radius:10px;padding:1px 8px;font-size:12px}
+.htabs button.on{background:linear-gradient(135deg,var(--pri),color-mix(in srgb,var(--pri) 70%,#000));color:#fff;border-color:transparent;box-shadow:var(--shadow)}.htabs button.on b{background:rgba(255,255,255,.22)}
+.hkpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.hkpi>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.hkpi small{color:var(--mut);font-size:12px}.hkpi b{font-family:var(--fh);font-size:20px}.hkpi span{color:var(--mut);font-size:11.5px}
+.hkpi>div:first-child{background:linear-gradient(135deg,color-mix(in srgb,var(--pri) 14%,var(--card)),var(--card));border-color:color-mix(in srgb,var(--pri) 30%,var(--line))}
+.hhold.on{outline:2px solid var(--pri)}
+.hpeople{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;margin-bottom:6px}
+.hpeople button{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;font:inherit;color:var(--ink);min-width:96px}
+.hpeople button.on{border-color:var(--pri);box-shadow:0 0 0 2px color-mix(in srgb,var(--pri) 30%,transparent)}
+.hpeople small{font-size:11px;color:var(--mut);white-space:nowrap}
+.hav{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:30px;padding:0 10px;border-radius:15px;background:color-mix(in srgb,var(--hc) 16%,var(--card));color:var(--hc);font-weight:700;border:1.5px solid color-mix(in srgb,var(--hc) 45%,transparent)}
+.hp{display:inline-flex;align-items:center;padding:2px 10px;border-radius:12px;background:color-mix(in srgb,var(--hc) 15%,var(--card));color:var(--hc);font-weight:600;font-size:12.5px;border:1px solid color-mix(in srgb,var(--hc) 40%,transparent)}.hp.sm{font-size:11.5px;padding:1px 8px}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.hland{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--sc);border-radius:14px;padding:12px 14px;cursor:pointer;position:relative;transition:transform .12s,box-shadow .12s}
+.hland:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.hland header{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.hland h4{margin:0;flex:1;min-width:120px;font-family:var(--fh);font-size:15px}
+.hno{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:8px;background:var(--sunk);font-size:12px;font-weight:700;color:var(--mut)}
+.hst{font-size:11.5px;padding:2px 8px;border-radius:10px;background:color-mix(in srgb,var(--sc) 14%,var(--card));color:var(--sc);font-weight:600;white-space:nowrap}
+.hmet{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0;background:var(--sunk);border-radius:10px;padding:8px}
+.hmet div{text-align:center}.hmet b{display:block;font-family:var(--fh);font-size:16px}.hmet small{color:var(--mut);font-size:11px}
+.hsh{display:flex;gap:6px;flex-wrap:wrap}.hsi{display:inline-flex;align-items:center;gap:3px}.hsi i{font-style:normal;font-size:10px;color:var(--mut)}
+.hnote{margin:8px 0 0;font-size:12.5px;color:var(--mut);line-height:1.6;border-top:1px dashed var(--line);padding-top:6px}
+.hatt{position:absolute;top:10px;left:12px;font-size:12px;color:var(--mut)}
+.hdeeds{display:flex;flex-direction:column;gap:8px}
+.hdeed{display:grid;grid-template-columns:34px minmax(0,2.2fr) minmax(0,1.2fr) minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;transition:background .12s}
+.hdeed:hover{background:color-mix(in srgb,var(--pri) 5%,var(--card))}
+.hdm b{display:block}.hdm small,.hdr small{color:var(--mut);font-size:11.5px;display:block}
+.hholder{display:inline-block;padding:3px 10px;border-radius:10px;background:var(--sunk);font-weight:600;font-size:12.5px}
+.hsec{margin:16px 2px 8px;font-family:var(--fh)}
+.hfams{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.hfams.par{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+.hfam{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;cursor:pointer;position:relative;overflow:hidden;transition:transform .12s,box-shadow .12s}
+.hfam:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.hfam::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--hc)}
+.hfam.dead{background:linear-gradient(135deg,var(--sunk),var(--card))}.hfam.dead::before{background:#868e96}
+.hfa{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-family:var(--fh);font-size:22px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--hc),color-mix(in srgb,var(--hc) 60%,#000))}
+.hfam.dead .hfa{background:linear-gradient(135deg,#868e96,#495057)}
+.hfm{flex:1;min-width:0}.hfm>b{font-family:var(--fh);font-size:15px}.hrole{margin-inline-start:6px;padding:1px 8px;border-radius:9px;background:var(--sunk);color:var(--mut)}
+.hen{font-size:12px;color:var(--mut);margin-top:2px;text-align:right}
+.hfi{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12px}.hfi span{background:var(--sunk);border-radius:8px;padding:2px 8px}
+.hnat{font-weight:600}
+.hage{margin-top:6px;font-weight:600;font-size:13px;color:var(--hc)}.hfam.dead .hage{color:var(--mut)}
+.hfd{margin-top:8px;font-size:12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+@media(max-width:700px){.hdeed{grid-template-columns:30px 1fr;}.hdeed .hdr,.hdeed>button{grid-column:2}.hmet{grid-template-columns:repeat(2,1fr)}}
+</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -2651,7 +2795,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L39';
+const APP_VER='L40';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
