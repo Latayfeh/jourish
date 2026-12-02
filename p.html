@@ -761,7 +761,7 @@ function table(cols,rows,{tab,foot,actions=true,extra}={}){
   const sel=actions&&tab&&rows.length&&rows.every(r=>r.id);UI.sel=UI.sel||new Set();
   const head=(sel?'<th class="sc"><input type="checkbox" aria-label="تحديد الكل" title="تحديد الكل" onclick="A.selAll(this)"></th>':'')+cols.map((c,i)=>`<th class="${c.n?'n':''} srt" data-a="sort" data-k="${esc(key)}" data-i="${i}" title="ترتيب">${c.l}${so&&so.i===i?(so.d>0?' ▲':' ▼'):''}</th>`).join('')+(actions?'<th></th>':'');
   if(actions&&tab){UI.tbl=UI.tbl||{};UI.tbl[tab]={cols,extra,rows:Object.fromEntries(rows.map(r=>[r.id,r]))}}
-  const body=rows.map(r=>{const pk=sel&&UI.sel.has(tab+'|'+r.id);return `<tr ${actions&&tab?`data-row="${tab}" data-id="${r.id}" tabindex="0"`:''} ${pk?'class="picked"':''}>${sel?`<td class="sc" data-l=""><input type="checkbox" class="sel" data-t="${tab}" data-id="${r.id}" ${pk?'checked':''} onclick="A.selOne(this)" aria-label="تحديد"></td>`:''}${cols.map(c=>`<td class="${c.n?'n':''}" data-l="${esc(strip(c.l))}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')}${actions?`<td style="white-space:nowrap" data-l="">${r.link?'<span class="pill" title="دفعة مربوطة: مصروف + حساب معلم + مصدر الدفع">🔗</span> ':''}${(()=>{const n=tab&&S.atts?attsOf(tab,r.id).length:0;return n?`<span class="pill" title="مرفقات">📎${n}</span> `:''})()}${extra?extra(r):''}</td>`:''}</tr>`}).join('');
+  const body=rows.map(r=>{const pk=sel&&UI.sel.has(tab+'|'+r.id);return `<tr ${actions&&tab?`data-row="${tab}" data-id="${r.id}" tabindex="0"`:''} ${pk?'class="picked"':''}>${sel?`<td class="sc" data-l=""><input type="checkbox" class="sel" data-t="${tab}" data-id="${r.id}" ${pk?'checked':''} onclick="A.selOne(this)" aria-label="تحديد"></td>`:''}${cols.map(c=>`<td class="${c.n?'n':''}" data-l="${esc(strip(c.l))}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')}${actions?`<td style="white-space:nowrap" data-l="">${r.link?'<span class="pill" title="دفعة مربوطة: مصروف + حساب معلم + مصدر الدفع">🔗</span> ':''}${(()=>{const n=tab&&S.atts?attsOf(tab,r.id).length:0;return n&&!cols.some(c=>c.l==='📎')?attChip(tab,r.id)+' ':''})()}${extra?extra(r):''}</td>`:''}</tr>`}).join('');
   return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="mut">لا يوجد بيانات</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
 }
 /* ========= 📎 المرفقات: كل ملف يتشفّر بمفتاح الحسابات وينحفظ في Dropbox (مجلد att) ========= */
@@ -785,7 +785,7 @@ function attBoxHTML(t,rid){
   if(!ATT_OK.includes(t))return '';
   const L=attsOf(t,rid),hint=t==='rent'?'العقد، الهويات، الشيكات، أي أوراق':/^her/.test(t)?'صور، PDF، تسجيلات صوتية، فيديو':'فواتير، إيصالات، صور، عقود';
   return `<div class="attbox" id="attbox"><div style="display:flex;align-items:center;gap:8px;margin:12px 0 6px"><b>📎 المرفقات</b><span class="mut" style="font-size:12px">${hint}</span><span style="flex:1"></span>${isTouch()?`<button class="btn sec sm" type="button" onclick="A.attAdd('${t}','${rid}',1)">📷 تصوير</button>`:''}<button class="btn sec sm" type="button" onclick="A.attAdd('${t}','${rid}')">＋ إرفاق ملف</button></div>
-   ${L.length?L.map(a=>`<div class="attrw"><button type="button" class="attrow" onclick="A.attView('${a.id}')"><span>${attIcon(a)}</span><span class="an">${esc(a.name)}</span><small>${fmtSize(a.size)} · ${esc(a.date)}</small></button><button type="button" class="attdel" title="حذف المرفق" aria-label="حذف ${esc(a.name)}" onclick="A.attDel('${a.id}')">🗑</button></div>`).join(''):'<div class="mut" style="font-size:13px">ما فيه مرفقات. صوّر أو اختر ملف (صورة أو PDF).</div>'}</div>`;
+   ${L.length?L.map(a=>`<div class="attrw"><button type="button" class="attrow" onclick="A.attView('${a.id}')"><span>${a.thumb?`<img class="athumb" src="${a.thumb}" alt="">`:attIcon(a)}</span><span class="an">${esc(a.name)}</span><small>${fmtSize(a.size)} · ${esc(a.date)}</small></button><button type="button" class="attdel" title="تعديل الاسم" aria-label="تعديل اسم ${esc(a.name)}" onclick="A.attRen('${a.id}')">✏️</button><button type="button" class="attdel" title="حذف المرفق" aria-label="حذف ${esc(a.name)}" onclick="A.attDel('${a.id}')">🗑</button></div>`).join(''):'<div class="mut" style="font-size:13px">ما فيه مرفقات. صوّر أو اختر ملف (صورة أو PDF).</div>'}</div>`;
 }
 A.attRefresh=(t,rid)=>{const b=$('#attbox');if(b)b.outerHTML=attBoxHTML(t,rid)};
 A.attAdd=(t,rid,cam)=>{
@@ -802,9 +802,9 @@ async function attUpload(fs,t,rid){if(!fs.length)return;let ok=0;
         const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},DEK,bytes));
         const blob=new Uint8Array(12+ct.length);blob.set(iv);blob.set(ct,12);const id='a'+uid();
         const path=await dbxPutBin('/patt/'+id+'.bin',blob);
-        (S.atts=S.atts||[]).push({id,t,rid,name:f.name,type:type||guessMime(f.name),size:bytes.length,date:today(),path});ok++}
+        (S.atts=S.atts||[]).push({id,t,rid,name:f.name,type:type||guessMime(f.name),size:bytes.length,date:today(),path,...(/^image\//.test(type||'')?{thumb:await attThumb(new Blob([bytes],{type}))}:{})});ok++}
       catch(e){toast('فشل رفع «'+f.name+'». تأكد من الإنترنت',null,1)}}
-    if(ok){save();A.attRefresh(t,rid);render();toast('✓ انرفع '+ok+' ملف مشفّر')}}
+    if(ok){save();A.attRefresh(t,rid);render();toast('✓ انرفع '+ok+' ملف مشفّر');if($('#dlg .attbox')&&UI.reAtt&&UI.reAtt.t===t&&UI.reAtt.rid===rid)UI.reAtt.fn()}}
 A.attView=async id=>{
   const a=(S.atts||[]).find(x=>x.id===id);if(!a)return;
   toast('جاري تحميل وفك تشفير «'+a.name+'»…');
@@ -816,9 +816,22 @@ A.attView=async id=>{
     $('#dlg .mod>div').style.maxWidth='820px';document.querySelector('.toast')?.remove()}
   catch(e){toast('ما قدرنا نفتح المرفق. تأكد من الإنترنت',null,1)}
 };
-A.attDel=async id=>{const a=(S.atts||[]).find(x=>x.id===id);if(!a)return;dlgCancel();
+async function attThumb(blob){try{const b=await createImageBitmap(blob),k=Math.min(1,96/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(b.width*k));c.height=Math.max(1,Math.round(b.height*k));c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)}catch(e){return ''}}
+/* شارة المرفقات بالجداول: صور مصغّرة، والضغط بيفتح عرض / تعديل / حذف / إضافة */
+function attChip(t,rid){const L=attsOf(t,rid);if(!L.length)return '';const th=L.filter(a=>a.thumb).slice(0,3);
+  return `<button type="button" class="attchip" title="المرفقات: عرض، تعديل، حذف" onclick="event.stopPropagation();A.attMenu('${t}','${rid}')">${th.length?th.map(a=>`<img class="athumb" src="${a.thumb}" alt="">`).join(''):attIcon(L[0])}<b>${L.length}</b></button>`}
+A.attMenu=(t,rid,again)=>{UI.res=null;UI.reAtt={t,rid,fn:()=>A.attMenu(t,rid,1)};dlg(`<div class="dhd"><h3>📎 المرفقات</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${attBoxHTML(t,rid).replace(' id="attbox"','')}`);if(!again)attFill(t,rid)};
+/* المصغّرات الناقصة للصور القديمة: بتتجهّز أول ما تفتح المرفقات */
+async function attFill(t,rid){const L=attsOf(t,rid).filter(a=>/^image\//.test(a.type)&&!a.thumb&&!a.noTh).slice(0,8);if(!L.length||MODE!=='dbx')return;let n=0;
+  for(const a of L){try{const b=await dbxGetBin(a.path),pl=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},DEK,b.slice(12)),th=await attThumb(new Blob([pl],{type:a.type}));if(!S)return;if(th){a.thumb=th;n++}else a.noTh=1}catch(e){}}
+  if(n&&S){save();render();if($('#dlg .attbox')&&UI.reAtt&&UI.reAtt.rid===rid)UI.reAtt.fn()}}
+A.attRen=async id=>{const a=(S.atts||[]).find(x=>x.id===id);if(!a)return;const was=!!$('#dlg .attbox');const r=await askForm('✏️ تعديل اسم المرفق',[{k:'n',l:'الاسم',v:a.name,req:1}],{ok:'حفظ'});
+  if(r){const ex=(a.name.match(/\.[a-z0-9]{2,5}$/i)||[''])[0];a.name=r.n.trim()+(ex&&!r.n.trim().toLowerCase().endsWith(ex.toLowerCase())?ex:'');save();A.attRefresh(a.t,a.rid);render()}
+  if(was&&UI.reAtt&&UI.reAtt.rid===a.rid)UI.reAtt.fn()};
+document.head.insertAdjacentHTML('beforeend','<style>.athumb{width:30px;height:30px;border-radius:7px;object-fit:cover;vertical-align:middle;border:1px solid var(--line)}.attrow .athumb{width:40px;height:40px}.attchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:3px 7px;cursor:pointer;font:inherit}.attchip:hover{background:var(--sunk)}</style>');
+A.attDel=async id=>{const a=(S.atts||[]).find(x=>x.id===id);if(!a)return;const wasBox=!!$('#dlg .attbox');dlgCancel();
   if(!(await ask('حذف المرفق «'+a.name+'» نهائياً؟',{title:'حذف مرفق',ok:'حذف',danger:true})))return;
-  S.atts=S.atts.filter(x=>x.id!==id);save();await dbxDel(a.path);A.attRefresh(a.t,a.rid);render();toast('انحذف المرفق');if(UI.reAtt&&UI.reAtt.t===a.t&&UI.reAtt.rid===a.rid)UI.reAtt.fn()};
+  S.atts=S.atts.filter(x=>x.id!==id);save();await dbxDel(a.path);A.attRefresh(a.t,a.rid);render();toast('انحذف المرفق');if(wasBox&&UI.reAtt&&UI.reAtt.t===a.t&&UI.reAtt.rid===a.rid)UI.reAtt.fn()};
 /* لوح التفاصيل الجانبي: الضغط على أي صف */
 function openRow(tab,id){
   const T=(UI.tbl||{})[tab],row=C[tab]&&C[tab].arr().find(x=>x.id===id);if(!T||!row)return;
@@ -1315,7 +1328,7 @@ const PSUB=()=>{if(page==='family'&&ST.mem)return (person(ST.mem)||{}).name||'';
 function go(p){if(!PAGES.find(x=>x[0]===p))p='dash';UI.navOpen=undefined;$('#nav').classList.remove('open');if(location.hash.slice(1)!==p)location.hash=p;else showPage(p)}
 function showPage(p){if(UI.sel){UI.sel.clear();selBar()}if(page==='emerg'&&p!=='emerg')ST.emOpen=null;if(page==='heritage'&&p!=='heritage')ST.herOpen=null;if(page==='tree'&&p!=='tree'){ST.treeOpen=null;ST.tp=null}page=p;closeM(true);window.scrollTo(0,0);render()}
 window.addEventListener('hashchange',()=>{if(!S)return;const p=location.hash.slice(1);showPage(PAGES.find(x=>x[0]===p)?p:'dash')});
-function render(){setTimeout(mbarRender,0);setTimeout(tnavRender,0);if(S&&S.people)pNos();
+function render(){setTimeout(mbarRender,0);setTimeout(tnavRender,0);setTimeout(()=>{if(S){mtopRender();pkLocks();appBadge()}},0);if(S&&S.people)pNos();
   if(!S)return;buildNav();
   const ttl=PAGES.find(p=>p[0]===page)[1].replace(/^\S+\s/,''),sub=PSUB();
   document.title=(sub?sub+' · ':'')+ttl+' · Jourish Life';
@@ -1352,7 +1365,7 @@ function getAlerts(){
   return al;
 }
 const attHTML=al=>al.map(a=>`<div class="att ${a.lvl}" onclick="${esc(a.act)};$('#belldrop')&&$('#belldrop').classList.add('hide')"><i>${a.lvl==='bad'?'⛔':'⚠️'}</i><span>${esc(a.msg)}</span></div>`).join('');
-A.bell=ev=>{ev.stopPropagation();const d=$('#belldrop'),al=getAlerts();d.innerHTML=`<div style="font-family:var(--fh);font-weight:600;padding:4px 4px 8px">التنبيهات</div>`+(al.length?attHTML(al):'<div class="alert ok">ما فيه تنبيهات ✓</div>');d.classList.toggle('hide')};
+A.bell=ev=>{ev.stopPropagation();const d=$('#belldrop'),al=getAlerts();d.innerHTML=`<div style="font-family:var(--fh);font-weight:600;padding:4px 4px 8px">التنبيهات</div>`+(al.length?attHTML(al):'<div class="alert ok">ما فيه تنبيهات ✓</div>')+bellFoot();d.classList.toggle('hide')};
 document.addEventListener('click',()=>{const d=$('#belldrop');if(d)d.classList.add('hide')});
 
 /* --- الرئيسية --- */
@@ -1433,7 +1446,7 @@ R.people=()=>{
   const tags=cnt(p=>p.tag),rels=cnt(p=>p.rel),cs=cnt(p=>p.country);
   const cols=[{l:'الاسم',f:p=>`<a class="lnk" data-a="person" data-id="${p.id}" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit">${pAvatar(p)}<span><b>${esc(p.name)}</b> <span class="pno">#${p.no||""}</span>${String(p.note||'').startsWith('راجع')?' ⚠️':''}${p.phone?`<br><small class="mut" dir="ltr">${esc(p.phone)}</small>`:''}</span></a>`,s:p=>p.name},
    {l:'التصنيف',f:p=>p.tag?`<span class="pill">${esc(p.tag)}</span>`:'',s:p=>p.tag||''},{l:'العلاقة',k:'rel'},{l:'البلد',f:p=>ctryF(p.country),s:p=>ctry(p.country)},
-   {l:'الرصيد',n:1,f:p=>{const b=partyBals(p),ks=Object.keys(b);return ks.map(c=>balTxt(b[c],c)).join('<br>')||'<span class="mut">—</span>'},s:p=>nets.get(p.id)},
+   {l:'الرصيد',n:1,f:p=>{const b=partyBals(p),ks=Object.keys(b);return (ks.map(c=>balTxt(b[c],c)).join('<br>')||'<span class="mut">—</span>')+(hbCustBal(p)!=null?`<br><small class="hbcb" title="عُهدة الحبايل">🏗 عُهدة ${fmt(hbCustBal(p),0)} ₪</small>`:'')},s:p=>nets.get(p.id)},
    {l:'آخر حركة',f:p=>esc(pLast(p)||'—'),s:p=>pLast(p)},{l:'تاريخ التسجيل',f:p=>esc(pCreated(p)||'—'),s:p=>pCreated(p)}];
   const k='people|'+cols.map(c=>c.l).join(',');if(!ST.sort[k])ST.sort[k]={i:0,d:1};
   return `${ctryNote()}${sumBox({l:'جهات التعامل',v:ps.length,s:ps.length===base.length?'الكل':'من '+base.length+' بعد الفلترة'},[{l:'إلك عندهم',v:fmt(recv,0)+' د',c:'pos'},{l:'إلهم عليك',v:fmt(pay,0)+' د',c:'neg'}],[chipsRow('التصنيف',sortedPairs(tags),{on:k=>`ST.ptag=ST.ptag==='${k}'?'':'${k}'`})])}
@@ -1536,7 +1549,7 @@ A.saveRates=()=>{let n=0;cfgS().currencies.filter(c=>c!=='AED').forEach(c=>{cons
 /* --- 🪪 الوثائق --- */
 const docCols=()=>[{l:'الشخص',f:d=>`<a class="lnk" data-a="person" data-id="${d.person}">${esc((person(d.person)||{}).name||'؟')}</a>`},{l:'الوثيقة',k:'type'},{l:'الدولة',f:d=>esc(ctry(d.country))},
  {l:'الرقم',f:d=>{const n=String(d.num||'');if(!n)return '';return (ST.rev[d.id]?`<span dir="ltr" style="font-family:monospace">${esc(n)}</span>`:`<span dir="ltr" class="mut">${'•'.repeat(Math.max(n.length-4,3))}${esc(n.slice(-4))}</span>`)+` <a class="lnk" onclick="event.stopPropagation();ST.rev['${d.id}']=!ST.rev['${d.id}'];render()">${ST.rev[d.id]?'🙈':'👁'}</a>`}},
- {l:'الانتهاء',f:d=>{const n=daysTo(d.exp);return d.exp?`<span class="${n<0?'neg':n<=90?'neg':''}">${esc(d.exp)}${n<0?' (منتهية)':n<=90?' ('+n+' يوم)':''}</span>`:''}},{l:'📎',f:d=>{const n=attsOf('docs',d.id).length+(d.att||[]).length;return n?'📎'+n:''}}];
+ {l:'الانتهاء',f:d=>{const n=daysTo(d.exp);return d.exp?`<span class="${n<0?'neg':n<=90?'neg':''}">${esc(d.exp)}${n<0?' (منتهية)':n<=90?' ('+n+' يوم)':''}</span>`:''}},{l:'📎',f:d=>{const n=(d.att||[]).length;return attChip('docs',d.id)+(n?' 📎'+n:'')}}];
 R.docs=()=>{
   const cs=['',...Object.keys(cfgS().countries).filter(c=>S.docs.some(d=>d.country===c))];
   let rows=S.docs.filter(d=>(!ST.dc||d.country===ST.dc)&&inC(d.country)&&(!ST.dp||d.person===ST.dp));rows=[...rows].sort((a,b)=>(a.exp||'9999').localeCompare(b.exp||'9999'));
@@ -2678,7 +2691,9 @@ img.avatar{object-fit:cover;padding:0}
 </style>`);
 /* 🤝 ربط أمناء العُهَد بالحبايل مع الأشخاص بالرئيسي (p.hbCust أو نفس الاسم) */
 const hbCustList=()=>{const h=LK().hababil;return h&&h.sum&&h.sum.cust?Object.keys(h.sum.cust):((h&&h.names&&h.names.cust)||[])};
-const hbCustOf=p=>{if(!p)return'';if(p.hbCust)return p.hbCust;const k=nz(p.name);return hbCustList().find(c=>nz(c)===k||(nz(c).length>=3&&k.startsWith(nz(c))))||''};
+const hbCustOf=p=>{if(!p||p.kind==='item')return'';if(p.hbCust)return p.hbCust;if(p.hbCust==='')return'';const k=nz(p.name),L=hbCustList().filter(c=>!S.people.some(x=>x.id!==p.id&&x.hbCust===c)),ex=L.find(c=>nz(c)===k);if(ex)return ex;
+  return L.find(c=>nz(c).length>=4&&k.startsWith(nz(c))&&S.people.filter(x=>x.kind!=='item'&&nz(x.name).startsWith(nz(c))).length===1)||''};
+const hbCustBal=p=>{const c=hbCustOf(p),h=LK().hababil;return c&&h&&h.sum&&h.sum.cust&&h.sum.cust[c]!=null?h.sum.cust[c]:null};
 function hbCustPanel(p){const c=hbCustOf(p),h=LK().hababil;if(!c||!h)return '';const b=h.sum&&h.sum.cust?h.sum.cust[c]:null;
   return `<section class="panel" style="margin-top:10px;border-inline-start:4px solid #e6a23c"><h3 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">🏗 عُهدة الحبايل: ${miniPic(p,22)}${esc(c)}<span style="flex:1"></span>${b!=null?`<b class="${b<0?'neg':''}">${fmt(b,0)} ₪</b>`:''}</h3>
    <div class="mut" style="font-size:12.5px">الرصيد من ملف الحبايل (آخر تحديث ${esc((h.sum&&h.sum.at)||'—')}). أي دفعة بتعطيها لـ${esc(p.name)} من هون وبتختار «دفعة للبناية» بتنسجّل عهدة بالحبايل كمان.</div>
@@ -2715,7 +2730,7 @@ A.qline=async()=>{if(!S.accounts.length)return info('أضف حساب واحد ع
 /* 📷 صورة الفاتورة من نموذج الحركة: بتنحفظ مرفق مشفّر مع الحركة بعد الحفظ */
 A.entCam=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';if(isTouch())i.capture='environment';i.onchange=()=>{const f=i.files[0];if(!f)return;(UI.ent.files=UI.ent.files||[]).push(f);const b=$('#e_camb');if(b)b.textContent='📷 '+UI.ent.files.length+' صورة ✓';toast('✓ الصورة بتنرفع مع الحركة لما تحفظ')};i.click()};
 /* ========= 🆔 هوية موحّدة: رقم ثابت لكل شخص + ربط كل الأسماء (الإرث، الحبايل، التركة) بنفس الشخص وصورته ========= */
-function pNos(){let mx=Math.max(0,...S.people.map(p=>+p.no||0)),ch=0;S.people.forEach(p=>{if(!p.no){p.no=++mx;ch=1}});if(ch)setTimeout(()=>save(),0)}
+function pNos(){let mx=Math.max(+S.pseq||0,0,...S.people.map(p=>+p.no||0)),ch=0;S.people.forEach(p=>{if(!p.no){p.no=++mx;ch=1}});if(+S.pseq!==mx){S.pseq=mx;ch=1}if(ch)setTimeout(()=>S&&save(),0)}
 function whoP(n){if(!n)return null;if(typeof n==='object')return n;n=String(n).trim();if(person(n))return person(n);const k=nz(n);
   const F=(S.her&&S.her.fam)||[],f=F.find(x=>x.short===n||(x.name||'').split(' ')[0]===n||nz(x.name)===k);if(f&&f.pid&&person(f.pid))return person(f.pid);
   const hb=S.people.find(p=>p.hbCust===n);if(hb)return hb;
@@ -3457,6 +3472,71 @@ A.tMenu=()=>{UI.res=null;const b=(ic,t,d,fn)=>`<button type="button" class="tmb"
    ${b('🌐','استيراد GEDCOM','من ملف .ged','A.tGedIn()')}</div>`)};
 document.head.insertAdjacentHTML('beforeend',`<style>.tmg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}.tmb{display:flex;gap:10px;align-items:center;text-align:start;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px;cursor:pointer;font:inherit}.tmb:hover{background:var(--sunk)}.tmb i{font-style:normal;font-size:26px}.tmb small{display:block;color:var(--mut);font-size:12px}</style>`);
 
+/* ========= 📱 واجهة الجوال: رأس غامق + أقسام متحركة فوق + بلاطات غنية + بصمة للأقفال الداخلية + تذكيرات التقويم ========= */
+/* معلومة حيّة على كل بلاطة (الأقسام المقفولة ما بتعرض شي) */
+function tileInfo(k){try{const D=()=>UI.mD||(UI.mD=dashData()),f=v=>fmt(v,0);switch(k){
+  case'people':return 'إلك '+f(D().recv)+' · عليك '+f(D().pay)+' د';case'accounts':return S.accounts.length+' حساب';case'amana':return amList().length+' أمانة';
+  case'journal':return S.tx.length+' حركة';case'recur':{const n=S.recur.filter(r=>r.active!==false).map(r=>r.next).filter(Boolean).sort()[0];return n?'القادمة '+n:'ما فيه'}
+  case'docs':{const n=S.docs.map(d=>d.exp).filter(Boolean).sort()[0];return S.docs.length?S.docs.length+' وثيقة'+(n?' · أقربها '+n:''):'ما فيه وثائق'}
+  case'cars':{const L=CARS().filter(c=>!carSold(c)),n=L.flatMap(carRen).filter(r=>r.n<=30).length;return L.length+' عندي'+(n?' · ⏰ '+n+' تجديد':'')}
+  case'props':return S.props.length+' عقار';case'trips':return (S.trips||[]).length+' سفرة';case'family':return members().length+' أفراد';case'diwan':return f(dwSum().tot)+' '+dwSum().cur;
+  case'assets':return (S.stocks||[]).length+' سهم · '+S.deposits.length+' وديعة';case'occ':return S.occ.length+' مناسبة';case'heritage':case'tree':case'emerg':case'hb':return '🔒 محمي';default:return ''}}catch(e){return ''}}
+function mtopRender(){const top=document.querySelector('#app main .top');if(!top)return;let m=$('#mtop');if(!m){m=document.createElement('div');m.id='mtop';top.before(m);const st=$('#savest');if(st)new MutationObserver(()=>{const x=$('#msav');if(x)x.textContent=st.textContent}).observe(st,{childList:true,characterData:true,subtree:true})}
+  UI.mD=null;const cur=navGroupOf(page),og=UI.mG||null,G=NAVG.filter(x=>x[0]),pg=PAGES.find(x=>x[0]===page),n=getAlerts().length,home=page==='dash';
+  const lb=k=>{const p=PAGES.find(x=>x[0]===k);return p?p[1].match(/^(\S+)\s(.+)$/):null},grp=G.find(x=>x[0]===og);
+  const tile=k=>{const p=k==='hb'?['','🏗','الحبايل']:lb(k);if(!p)return '';const inf=tileInfo(k);return `<button type="button" class="mtile ${page===k?'on':''}" onclick="UI.mG=null;${k==='hb'?"location.href='./#dash'":`go('${k}')`}"><i>${p[1]}</i><b>${esc(p[2])}</b>${inf?`<small>${esc(inf)}</small>`:''}</button>`};
+  const sl=m.querySelector('.mtabs')?m.querySelector('.mtabs').scrollLeft:null,h=new Date().getHours();
+  m.innerHTML=`<div class="mhd"><button type="button" class="mic" onclick="${home?'A.lock()':'UI.mG=null;history.back()'}" aria-label="${home?'قفل البرنامج':'رجوع'}">${home?'🔒':'›'}</button>
+    <div class="mtt">${home?`<b>${h<12?'صباح الخير':'مساء الخير'}</b><small>${UI.prevIn?'آخر دخول '+esc(UI.prevIn):'Jourish Life'}</small>`:`<b>${esc(pg?pg[1]:'')}</b><small id="msav">${esc(($('#savest')||{}).textContent||'')}</small>`}</div>
+    <button type="button" class="mic" onclick="A.search()" aria-label="بحث">🔍</button><button type="button" class="mic" onclick="A.bell(event)" aria-label="التنبيهات">🔔${n?`<em>${n}</em>`:''}</button>
+    <button type="button" class="mic mob" onclick="$('#nav').classList.toggle('open')" aria-label="كل القوائم">☰</button></div>
+   <div class="mtabs"><button type="button" class="mtab ${home&&!og?'on':''}" onclick="UI.mG=null;go('dash')">🏠 الرئيسية</button>${G.map(([g])=>`<button type="button" class="mtab ${g===og||(!og&&!home&&g===cur)?'on':''}" aria-expanded="${g===og}" onclick="UI.mG=${g===og?'null':`'${g}'`};mtopRender()">${esc(g)}</button>`).join('')}</div>
+   ${grp?`<div class="mtiles">${grp[1].map(tile).join('')}</div>`:''}`;
+  const tb=m.querySelector('.mtabs'),on=m.querySelector('.mtab.on');if(sl!=null)tb.scrollLeft=sl;if(on&&innerWidth<=820)on.scrollIntoView({block:'nearest',inline:'nearest'})}
+/* الضغط برّا بيسكّر البلاطات */
+document.addEventListener('click',e=>{const m=$('#mtop');if(m&&UI.mG&&!e.composedPath().includes(m)){UI.mG=null;mtopRender()}});
+{const en=A.enter;A.enter=()=>{try{UI.prevIn=localStorage.getItem('jl_in')||'';localStorage.setItem('jl_in',today()+' '+new Date().toTimeString().slice(0,5))}catch(e){}en();setTimeout(hbAuto,4000)}}
+/* 🔐 البصمة / الوجه للأقفال الداخلية (الإرث، الشجرة، الطوارئ): بنتأكد إن المفتاح بيفتح نفس الملف */
+async function pkVerify(){const p=await idbGet('pk');if(!p)throw new Error('nopk');const k=await pkKey(await pkGetPrf(p.id)),raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:p.iv},k,p.ct);await aesDec(await importDek(raw),FILE.d);return true}
+const PK_LOCKS={her_pw:'herOpen',tr_pw:'treeOpen',em_pw:'emOpen'};
+A.pkOpen=async key=>{try{await pkVerify();ST[key]=DEK;render()}catch(e){toast(e&&e.name==='NotAllowedError'?'انلغت البصمة':'ما زبطت البصمة، اكتب الباسورد',null,1)}};
+async function pkLocks(){const id=Object.keys(PK_LOCKS).find(i=>document.getElementById(i));if(!id)return;const has=await idbGet('pk'),i=document.getElementById(id);if(!i||document.getElementById('pk_'+id))return;
+  const bt=i.closest('section').querySelector('button.btn');if(!bt)return;
+  bt.insertAdjacentHTML('afterend',has?`<button type="button" class="btn sec full pkbtn" id="pk_${id}" style="margin-top:8px" onclick="A.pkOpen('${PK_LOCKS[id]}')">🔐 افتح بالبصمة / الوجه</button>`:`<button type="button" class="lnk" id="pk_${id}" style="margin-top:8px" onclick="A.pkSetup()">🔐 فعّل البصمة أو الوجه على هالجهاز</button>`)}
+/* 🏗 تحديث عُهد الحبايل لحاله: بعد الدخول ولما ترجع للبرنامج */
+let hbBusy=0;async function hbAuto(){const h=S&&LK().hababil;if(!h||!h.key||MODE!=='dbx'||hbBusy||!navigator.onLine||Date.now()-(UI.hbT||0)<120000)return;hbBusy=1;UI.hbT=Date.now();
+  try{const H=await hbLoad(ub64(h.key));if(!S||LK().hababil!==h)return;const a=hbSum(H),n=hbNamesOf(H),b=h.sum||{},k=o=>JSON.stringify({...o,at:0});if(k(a)!==k(b)||JSON.stringify(n)!==JSON.stringify(h.names)){h.sum=a;h.names=n;save();if(!$('#modal').innerHTML&&!$('#dlg').innerHTML)render()}}catch(e){}finally{hbBusy=0}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S)hbAuto()});
+/* 📅 كل التذكيرات بملف تقويم واحد (بدون مبالغ، لأن التقويم بيبيّن على شاشة القفل) */
+function remList(){const L=[],add=(id,d,t,rr)=>{if(d&&(d>=today()||rr))L.push({id,d,t,rr})};
+  CARS().filter(c=>!carSold(c)).forEach(c=>carRen(c).forEach(r=>add('car'+c.id+r.k,r.d,r.l.replace(/^\S+\s/,'انتهاء ')+' – '+c.name)));
+  S.docs.forEach(d=>add('doc'+d.id,d.exp,'انتهاء '+d.type+' – '+((person(d.person)||{}).name||'')));
+  S.recur.filter(r=>r.active!==false&&r.next).forEach(r=>add('rec'+r.id,r.next,'موعد: '+r.title,/^شهري/.test(r.every||'')?'FREQ=MONTHLY':/^سنوي/.test(r.every||'')?'FREQ=YEARLY':''));
+  S.leases.forEach(l=>add('lea'+l.id,l.end,'انتهاء عقد '+leaseLabel(l)));S.deposits.forEach(d=>add('dep'+d.id,d.end,'انتهاء وديعة '+(d.desc||'')));(S.trips||[]).forEach(t=>add('tri'+t.id,t.from,'سفرة '+(t.name||t.dest||'')));S.occ.forEach(o=>add('occ'+o.id,o.date,o.title||o.type));
+  return L}
+function remIcs(L){const d8=d=>d.replace(/-/g,''),st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',cl=s=>String(s).replace(/[\r\n,;\\]+/g,' ');
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Jourish Life//AR','CALSCALE:GREGORIAN',...L.flatMap(x=>{const e=new Date(x.d+'T00:00:00');e.setDate(e.getDate()+1);return ['BEGIN:VEVENT','UID:'+x.id+'@jourish','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+d8(x.d),'DTEND;VALUE=DATE:'+d8(iso(e)),...(x.rr?['RRULE:'+x.rr]:[]),'SUMMARY:'+cl(x.t),
+    ...['-P7D','-P1D'].flatMap(g=>['BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+cl(x.t),'TRIGGER:'+g,'END:VALARM']),'END:VEVENT']}),'END:VCALENDAR'].join('\r\n')}
+A.allIcs=()=>{const L=remList();if(!L.length)return info('ما فيه مواعيد جاية مسجّلة.');const u=URL.createObjectURL(new Blob([remIcs(L)],{type:'text/calendar'})),a=document.createElement('a');a.href=u;a.download='jourish-reminders.ics';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('✓ '+L.length+' تذكير بملف التقويم')};
+/* 🔢 رقم التنبيهات على أيقونة البرنامج (بيتحدّث لما تفتح البرنامج) */
+function appBadge(){try{if(navigator.setAppBadge&&S){const n=getAlerts().length;(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{})}}catch(e){}}
+A.badgeOn=async()=>{if(!('Notification'in window)||!navigator.setAppBadge)return info('هالجهاز ما بيدعم الرقم على الأيقونة. على الآيفون لازم تفتح البرنامج من أيقونته على الشاشة الرئيسية.');const p=await Notification.requestPermission();appBadge();toast(p==='granted'?'✓ رقم التنبيهات بيطلع على الأيقونة':'ما انعطى الإذن',null,p!=='granted')};
+const bellFoot=()=>`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><button type="button" class="btn sec sm" onclick="A.allIcs()">📅 كل التذكيرات للتقويم</button>${isTouch()?'<button type="button" class="btn sec sm" onclick="A.badgeOn()">🔢 رقم على الأيقونة</button>':''}</div>`;
+document.head.insertAdjacentHTML('beforeend',`<style>.hbcb{color:var(--amb);font-weight:600;white-space:nowrap}#mtop{display:none}
+@media(max-width:820px){
+ #app main .top{height:0;min-height:0;padding:0!important;border:0;overflow:visible;backdrop-filter:none;-webkit-backdrop-filter:none;transform:none}
+ #app main .top>*:not(.bellw),#app main .top .bellw>.icob,#app main .top .bellw>.dot{display:none!important}
+ #mtop{display:block;position:sticky;top:0;z-index:40;color:#fff;background:repeating-radial-gradient(circle at 0 120%,rgba(255,255,255,.05) 0 1px,transparent 1px 11px),linear-gradient(135deg,#1b1a20,#33161f);padding:calc(8px + env(safe-area-inset-top,0px)) 12px 10px;border-bottom:4px solid #c9a063}
+ .mhd{display:flex;align-items:center;gap:8px}.mtt{flex:1;min-width:0}.mtt b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mtt small{font-size:11.5px;opacity:.8}
+ .mic{position:relative;flex:none;width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#fff;font-size:19px;cursor:pointer;padding:0}
+ .mic em{position:absolute;bottom:-5px;right:-5px;background:#c62828;color:#fff;font:700 11px/18px sans-serif;min-width:18px;border-radius:9px;padding:0 3px}
+ .mtabs{display:flex;gap:8px;overflow-x:auto;margin-top:10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.mtabs::-webkit-scrollbar{display:none}
+ .mtab{flex:none;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#fff;border-radius:12px;padding:10px 14px;min-height:44px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer}.mtab.on{background:#e3b95b;border-color:#e3b95b;color:#231a10}
+ .mtiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;max-height:60vh;overflow:auto}
+ .mtile{text-align:start;border:0;border-radius:14px;background:var(--card);color:var(--ink);padding:10px 12px;font:inherit;cursor:pointer;min-height:84px}.mtile i{font-style:normal;font-size:22px;display:block}.mtile b{font-size:14px;display:block}.mtile small{font-size:11.5px;color:var(--mut)}.mtile.on{outline:2px solid #e3b95b}
+ #page{padding-top:12px}
+}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -3484,7 +3564,7 @@ A.sKey=ev=>{const n=(UI.sItems||[]).length;if(!n)return;
 A.sGo=i=>{const it=(UI.sItems||[])[i];dlgClose();it&&it.run()};
 function shortcutsHTML(){return `<div class="sumlist">${[['Ctrl + K','البحث الشامل'],['Esc','إغلاق النافذة أو اللوح'],['Enter','حفظ النموذج'],['؟ أو Shift + /','عرض الاختصارات'],['زر Back في المتصفح','الرجوع للصفحة اللي قبل']].map(x=>`<div><span>${x[1]}</span><b style="direction:ltr">${x[0]}</b></div>`).join('')}</div>`}
 A.keys=()=>{UI.res=null;dlg(`<div class="dhd"><h3>⌨ اختصارات لوحة المفاتيح</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${shortcutsHTML()}<div class="dft"><button class="btn" type="button" onclick="dlgCancel()">تمام</button></div>`)};
-document.addEventListener('click',e=>{const n=$('#nav');if(n&&n.classList.contains('open')&&!e.target.closest('#nav')&&!e.target.closest('.mob'))n.classList.remove('open')});
+document.addEventListener('click',e=>{const n=$('#nav');if(n&&n.classList.contains('open')&&!e.composedPath().includes(n)&&!e.target.closest('.mob'))n.classList.remove('open')});
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3542,12 +3622,14 @@ const isTouch=()=>matchMedia('(pointer:coarse)').matches;
 /* ========= 🔑 مربعات الباسورد: الكتابة بالإنجليزي حتى لو الكيبورد عربي + زر إظهار ========= */
 const PW_SYM={Digit1:'1!',Digit2:'2@',Digit3:'3#',Digit4:'4$',Digit5:'5%',Digit6:'6^',Digit7:'7&',Digit8:'8*',Digit9:'9(',Digit0:'0)',Minus:'-_',Equal:'=+',BracketLeft:'[{',BracketRight:']}',Backslash:'\\|',Semicolon:';:',Quote:"'\"",Comma:',<',Period:'.>',Slash:'/?',Backquote:'`~',Space:'  '};
 const isPwField=el=>el&&el.tagName==='INPUT'&&(el.type==='password'||el.dataset.pw==='1');
-function pwKeyChar(e){if(e.ctrlKey||e.altKey||e.metaKey||!e.key||e.key.length!==1)return null;if(/^[\x20-\x7e]$/.test(e.key))return null;const c=e.code||'';
-  if(/^Key[A-Z]$/.test(c))return e.shiftKey?c.slice(3):c.slice(3).toLowerCase();if(PW_SYM[c])return PW_SYM[c][e.shiftKey?1:0];return null}
-document.addEventListener('keydown',e=>{const el=e.target;if(!isPwField(el))return;const ch=pwKeyChar(e);
-  if(ch){e.preventDefault();const s=el.selectionStart??el.value.length,en=el.selectionEnd??s;el.setRangeText(ch,s,en,'end');el.dispatchEvent(new Event('input',{bubbles:true}));pwHint(el,'⌨️ الكيبورد عربي، بس بنكتب بالإنجليزي تلقائياً')}
-  else if(e.key&&e.key.length===1&&!/^[\x20-\x7e]$/.test(e.key))pwHint(el,'⚠️ الكيبورد عربي: غيّره للإنجليزي');
-  else if(e.getModifierState&&e.getModifierState('CapsLock'))pwHint(el,'⇪ زر الأحرف الكبيرة (Caps Lock) شغّال');else pwHint(el,'')},true);
+const isEnField=el=>isPwField(el)||(el&&el.tagName==='INPUT'&&/^(text|email|url|tel)$/.test(el.type)&&(el.dir==='ltr'||/^(email|url|tel)$/.test(el.type)||/^(f_|a_)?(nameEn|vin|engineNo|iban|swift|insPolicy|regNo|email|phone)$/.test(el.id)));
+let pwAr=false;
+function pwKeyChar(e){if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing||!e.key||/^[A-Z][a-z]/.test(e.key)&&e.key.length>2)return null;const c=e.code||'';
+  if(/^Key[A-Z]$/.test(c)){if(/^[a-zA-Z]$/.test(e.key)){pwAr=false;return null}pwAr=true;return e.shiftKey?c.slice(3):c.slice(3).toLowerCase()}
+  if(PW_SYM[c]&&c!=='Space'&&(pwAr||!/^[\x20-\x7e]$/.test(e.key)))return PW_SYM[c][e.shiftKey?1:0];return null}
+document.addEventListener('keydown',e=>{const el=e.target;if(!isEnField(el))return;const ch=pwKeyChar(e);
+  if(ch){e.preventDefault();try{el.setRangeText(ch,el.selectionStart,el.selectionEnd,'end')}catch(x){el.value+=ch}el.dispatchEvent(new Event('input',{bubbles:true}))}
+  if(isPwField(el))pwHint(el,ch?'⌨️ الكيبورد عربي، وبنكتب بالإنجليزي لحاله':e.getModifierState&&e.getModifierState('CapsLock')?'⇪ زر الأحرف الكبيرة (Caps Lock) شغّال':'')},true);
 /* الجوال: الحروف العربية اللي ما إلها كود زر بتطلع تنبيه */
 document.addEventListener('input',e=>{const el=e.target;if(!isPwField(el))return;if(/[\u0600-\u06FF]/.test(el.value))pwHint(el,'⚠️ فيه حروف عربية بالباسورد: غيّر الكيبورد للإنجليزي')},true);
 function pwHint(el,msg){const w=el.closest('.pwwrap');if(!w)return;let h=w.nextElementSibling;if(!h||!h.classList.contains('pwhint')){if(!msg)return;h=document.createElement('div');h.className='pwhint';w.after(h)}h.textContent=msg;h.classList.toggle('hide',!msg)}
@@ -3579,7 +3661,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L58';
+const APP_VER='L59';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);

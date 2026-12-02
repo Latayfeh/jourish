@@ -816,7 +816,7 @@ function table(cols,rows,{tab,foot,actions=true,extra}={}){
   const sel=actions&&tab&&rows.length&&rows.every(r=>r.id);UI.sel=UI.sel||new Set();
   const head=(sel?'<th class="sc"><input type="checkbox" aria-label="تحديد الكل" title="تحديد الكل" onclick="A.selAll(this)"></th>':'')+cols.map((c,i)=>`<th class="${c.n?'n':''} srt" data-a="sort" data-k="${esc(key)}" data-i="${i}" title="ترتيب">${c.l}${so&&so.i===i?(so.d>0?' ▲':' ▼'):''}</th>`).join('')+(actions?'<th></th>':'');
   if(actions&&tab){UI.tbl=UI.tbl||{};UI.tbl[tab]={cols,extra,rows:Object.fromEntries(rows.map(r=>[r.id,r]))}}
-  const body=rows.map(r=>{const pk=sel&&UI.sel.has(tab+'|'+r.id);return `<tr ${actions&&tab?`data-row="${tab}" data-id="${r.id}" tabindex="0"`:''} ${pk?'class="picked"':''}>${sel?`<td class="sc" data-l=""><input type="checkbox" class="sel" data-t="${tab}" data-id="${r.id}" ${pk?'checked':''} onclick="A.selOne(this)" aria-label="تحديد"></td>`:''}${cols.map(c=>`<td class="${c.n?'n':''}" data-l="${esc(strip(c.l))}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')}${actions?`<td style="white-space:nowrap" data-l="">${r.link?'<span class="pill" title="دفعة مربوطة: مصروف + حساب معلم + مصدر الدفع">🔗</span> ':''}${(()=>{const n=tab&&S.atts?attsOf(tab,r.id).length:0;return n?`<span class="pill" title="مرفقات">📎${n}</span> `:''})()}${extra?extra(r):''}</td>`:''}</tr>`}).join('');
+  const body=rows.map(r=>{const pk=sel&&UI.sel.has(tab+'|'+r.id);return `<tr ${actions&&tab?`data-row="${tab}" data-id="${r.id}" tabindex="0"`:''} ${pk?'class="picked"':''}>${sel?`<td class="sc" data-l=""><input type="checkbox" class="sel" data-t="${tab}" data-id="${r.id}" ${pk?'checked':''} onclick="A.selOne(this)" aria-label="تحديد"></td>`:''}${cols.map(c=>`<td class="${c.n?'n':''}" data-l="${esc(strip(c.l))}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')}${actions?`<td style="white-space:nowrap" data-l="">${r.link?'<span class="pill" title="دفعة مربوطة: مصروف + حساب معلم + مصدر الدفع">🔗</span> ':''}${(()=>{const n=tab&&S.atts?attsOf(tab,r.id).length:0;return n&&!cols.some(c=>c.l==='📎')?attChip(tab,r.id)+' ':''})()}${extra?extra(r):''}</td>`:''}</tr>`}).join('');
   return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="mut">لا يوجد بيانات</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
 }
 /* ========= 📎 المرفقات: كل ملف يتشفّر بمفتاح الحسابات وينحفظ في Dropbox (مجلد att) ========= */
@@ -840,7 +840,7 @@ function attBoxHTML(t,rid){
   if(!ATT_OK.includes(t))return '';
   const L=attsOf(t,rid),hint=t==='rent'?'العقد، الهويات، الشيكات، أي أوراق':/^her/.test(t)?'صور، PDF، تسجيلات صوتية، فيديو':'فواتير، إيصالات، صور، عقود';
   return `<div class="attbox" id="attbox"><div style="display:flex;align-items:center;gap:8px;margin:12px 0 6px"><b>📎 المرفقات</b><span class="mut" style="font-size:12px">${hint}</span><span style="flex:1"></span>${isTouch()?`<button class="btn sec sm" type="button" onclick="A.attAdd('${t}','${rid}',1)">📷 تصوير</button>`:''}<button class="btn sec sm" type="button" onclick="A.attAdd('${t}','${rid}')">＋ إرفاق ملف</button></div>
-   ${L.length?L.map(a=>`<div class="attrw"><button type="button" class="attrow" onclick="A.attView('${a.id}')"><span>${attIcon(a)}</span><span class="an">${esc(a.name)}</span><small>${fmtSize(a.size)} · ${esc(a.date)}</small></button><button type="button" class="attdel" title="حذف المرفق" aria-label="حذف ${esc(a.name)}" onclick="A.attDel('${a.id}')">🗑</button></div>`).join(''):'<div class="mut" style="font-size:13px">ما فيه مرفقات. صوّر أو اختر ملف (صورة أو PDF).</div>'}</div>`;
+   ${L.length?L.map(a=>`<div class="attrw"><button type="button" class="attrow" onclick="A.attView('${a.id}')"><span>${a.thumb?`<img class="athumb" src="${a.thumb}" alt="">`:attIcon(a)}</span><span class="an">${esc(a.name)}</span><small>${fmtSize(a.size)} · ${esc(a.date)}</small></button><button type="button" class="attdel" title="تعديل الاسم" aria-label="تعديل اسم ${esc(a.name)}" onclick="A.attRen('${a.id}')">✏️</button><button type="button" class="attdel" title="حذف المرفق" aria-label="حذف ${esc(a.name)}" onclick="A.attDel('${a.id}')">🗑</button></div>`).join(''):'<div class="mut" style="font-size:13px">ما فيه مرفقات. صوّر أو اختر ملف (صورة أو PDF).</div>'}</div>`;
 }
 A.attRefresh=(t,rid)=>{const b=$('#attbox');if(b)b.outerHTML=attBoxHTML(t,rid)};
 A.attAdd=(t,rid,cam)=>{
@@ -857,9 +857,9 @@ async function attUpload(fs,t,rid){if(!fs.length)return;let ok=0;
         const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},DEK,bytes));
         const blob=new Uint8Array(12+ct.length);blob.set(iv);blob.set(ct,12);const id='a'+uid();
         const path=await dbxPutBin('/att/'+id+'.bin',blob);
-        (S.atts=S.atts||[]).push({id,t,rid,name:f.name,type:type||guessMime(f.name),size:bytes.length,date:today(),path});ok++}
+        (S.atts=S.atts||[]).push({id,t,rid,name:f.name,type:type||guessMime(f.name),size:bytes.length,date:today(),path,...(/^image\//.test(type||'')?{thumb:await attThumb(new Blob([bytes],{type}))}:{})});ok++}
       catch(e){toast('فشل رفع «'+f.name+'». تأكد من الإنترنت',null,1)}}
-    if(ok){save();A.attRefresh(t,rid);render();toast('✓ انرفع '+ok+' ملف مشفّر')}}
+    if(ok){save();A.attRefresh(t,rid);render();toast('✓ انرفع '+ok+' ملف مشفّر');if($('#dlg .attbox')&&UI.reAtt&&UI.reAtt.t===t&&UI.reAtt.rid===rid)UI.reAtt.fn()}}
 A.attView=async id=>{
   const a=(S.atts||[]).find(x=>x.id===id);if(!a)return;
   toast('جاري تحميل وفك تشفير «'+a.name+'»…');
@@ -871,9 +871,22 @@ A.attView=async id=>{
     $('#dlg .mod>div').style.maxWidth='820px';document.querySelector('.toast')?.remove()}
   catch(e){toast('ما قدرنا نفتح المرفق. تأكد من الإنترنت',null,1)}
 };
-A.attDel=async id=>{const a=(S.atts||[]).find(x=>x.id===id);if(!a)return;dlgCancel();
+async function attThumb(blob){try{const b=await createImageBitmap(blob),k=Math.min(1,96/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(b.width*k));c.height=Math.max(1,Math.round(b.height*k));c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)}catch(e){return ''}}
+/* شارة المرفقات بالجداول: صور مصغّرة، والضغط بيفتح عرض / تعديل / حذف / إضافة */
+function attChip(t,rid){const L=attsOf(t,rid);if(!L.length)return '';const th=L.filter(a=>a.thumb).slice(0,3);
+  return `<button type="button" class="attchip" title="المرفقات: عرض، تعديل، حذف" onclick="event.stopPropagation();A.attMenu('${t}','${rid}')">${th.length?th.map(a=>`<img class="athumb" src="${a.thumb}" alt="">`).join(''):attIcon(L[0])}<b>${L.length}</b></button>`}
+A.attMenu=(t,rid,again)=>{UI.res=null;UI.reAtt={t,rid,fn:()=>A.attMenu(t,rid,1)};dlg(`<div class="dhd"><h3>📎 المرفقات</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${attBoxHTML(t,rid).replace(' id="attbox"','')}`);if(!again)attFill(t,rid)};
+/* المصغّرات الناقصة للصور القديمة: بتتجهّز أول ما تفتح المرفقات */
+async function attFill(t,rid){const L=attsOf(t,rid).filter(a=>/^image\//.test(a.type)&&!a.thumb&&!a.noTh).slice(0,8);if(!L.length||MODE!=='dbx')return;let n=0;
+  for(const a of L){try{const b=await dbxGetBin(a.path),pl=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},DEK,b.slice(12)),th=await attThumb(new Blob([pl],{type:a.type}));if(!S)return;if(th){a.thumb=th;n++}else a.noTh=1}catch(e){}}
+  if(n&&S){save();render();if($('#dlg .attbox')&&UI.reAtt&&UI.reAtt.rid===rid)UI.reAtt.fn()}}
+A.attRen=async id=>{const a=(S.atts||[]).find(x=>x.id===id);if(!a)return;const was=!!$('#dlg .attbox');const r=await askForm('✏️ تعديل اسم المرفق',[{k:'n',l:'الاسم',v:a.name,req:1}],{ok:'حفظ'});
+  if(r){const ex=(a.name.match(/\.[a-z0-9]{2,5}$/i)||[''])[0];a.name=r.n.trim()+(ex&&!r.n.trim().toLowerCase().endsWith(ex.toLowerCase())?ex:'');save();A.attRefresh(a.t,a.rid);render()}
+  if(was&&UI.reAtt&&UI.reAtt.rid===a.rid)UI.reAtt.fn()};
+document.head.insertAdjacentHTML('beforeend','<style>.athumb{width:30px;height:30px;border-radius:7px;object-fit:cover;vertical-align:middle;border:1px solid var(--line)}.attrow .athumb{width:40px;height:40px}.attchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:3px 7px;cursor:pointer;font:inherit}.attchip:hover{background:var(--sunk)}</style>');
+A.attDel=async id=>{const a=(S.atts||[]).find(x=>x.id===id);if(!a)return;const wasBox=!!$('#dlg .attbox');dlgCancel();
   if(!(await ask('حذف المرفق «'+a.name+'» نهائياً؟',{title:'حذف مرفق',ok:'حذف',danger:true})))return;
-  S.atts=S.atts.filter(x=>x.id!==id);save();await dbxDel(a.path);A.attRefresh(a.t,a.rid);render();toast('انحذف المرفق');if(UI.reAtt&&UI.reAtt.t===a.t&&UI.reAtt.rid===a.rid)UI.reAtt.fn()};
+  S.atts=S.atts.filter(x=>x.id!==id);save();await dbxDel(a.path);A.attRefresh(a.t,a.rid);render();toast('انحذف المرفق');if(wasBox&&UI.reAtt&&UI.reAtt.t===a.t&&UI.reAtt.rid===a.rid)UI.reAtt.fn()};
 /* لوح التفاصيل الجانبي: الضغط على أي صف */
 function openRow(tab,id){
   const T=(UI.tbl||{})[tab],row=C[tab]&&C[tab].arr().find(x=>x.id===id);if(!T||!row)return;
@@ -2124,7 +2137,7 @@ A.sKey=ev=>{const n=(UI.sItems||[]).length;if(!n)return;
 A.sGo=i=>{const it=(UI.sItems||[])[i];dlgClose();it&&it.run()};
 function shortcutsHTML(){return `<div class="sumlist">${[['Ctrl + K','البحث الشامل'],['Esc','إغلاق النافذة أو اللوح'],['Enter','حفظ النموذج'],['؟ أو Shift + /','عرض الاختصارات'],['زر Back في المتصفح','الرجوع للصفحة اللي قبل']].map(x=>`<div><span>${x[1]}</span><b style="direction:ltr">${x[0]}</b></div>`).join('')}</div>`}
 A.keys=()=>{UI.res=null;dlg(`<div class="dhd"><h3>⌨ اختصارات لوحة المفاتيح</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${shortcutsHTML()}<div class="dft"><button class="btn" type="button" onclick="dlgCancel()">تمام</button></div>`)};
-document.addEventListener('click',e=>{const n=$('#nav');if(n&&n.classList.contains('open')&&!e.target.closest('#nav')&&!e.target.closest('.mob'))n.classList.remove('open')});
+document.addEventListener('click',e=>{const n=$('#nav');if(n&&n.classList.contains('open')&&!e.composedPath().includes(n)&&!e.target.closest('.mob'))n.classList.remove('open')});
 A.newMenu=ev=>{ev.stopPropagation();const d=$('#newdrop');
   const it=[['entry','＋','صفحة الإدخال (كل الأنواع)','add'],['mv','⚡','إدخال موحّد (كل شي من مكان واحد)','add'],['rent','🏪','دفعة إيجار','add'],['pay','💳','دفعة لمعلم','add'],['expenses','🧾','مصروف','add'],['vledger','👷','حركة حساب معلم','add'],['bank','🏛','حركة بنك','add'],['cust','🤝','حركة عُهدة','add'],['transfers','🏦','تحويل','add'],['vmoves','🔐','حركة في الخزنة','vault']];
   d.innerHTML=it.filter(x=>x[3]!=='vault'||V).map(x=>`<button type="button" onclick="A.newPick('${x[0]}')">${x[1]} <span>${x[2]}</span></button>`).join('');d.classList.toggle('hide')};
@@ -2187,12 +2200,14 @@ const isTouch=()=>matchMedia('(pointer:coarse)').matches;
 /* ========= 🔑 مربعات الباسورد: الكتابة بالإنجليزي حتى لو الكيبورد عربي + زر إظهار ========= */
 const PW_SYM={Digit1:'1!',Digit2:'2@',Digit3:'3#',Digit4:'4$',Digit5:'5%',Digit6:'6^',Digit7:'7&',Digit8:'8*',Digit9:'9(',Digit0:'0)',Minus:'-_',Equal:'=+',BracketLeft:'[{',BracketRight:']}',Backslash:'\\|',Semicolon:';:',Quote:"'\"",Comma:',<',Period:'.>',Slash:'/?',Backquote:'`~',Space:'  '};
 const isPwField=el=>el&&el.tagName==='INPUT'&&(el.type==='password'||el.dataset.pw==='1');
-function pwKeyChar(e){if(e.ctrlKey||e.altKey||e.metaKey||!e.key||e.key.length!==1)return null;if(/^[\x20-\x7e]$/.test(e.key))return null;const c=e.code||'';
-  if(/^Key[A-Z]$/.test(c))return e.shiftKey?c.slice(3):c.slice(3).toLowerCase();if(PW_SYM[c])return PW_SYM[c][e.shiftKey?1:0];return null}
-document.addEventListener('keydown',e=>{const el=e.target;if(!isPwField(el))return;const ch=pwKeyChar(e);
-  if(ch){e.preventDefault();const s=el.selectionStart??el.value.length,en=el.selectionEnd??s;el.setRangeText(ch,s,en,'end');el.dispatchEvent(new Event('input',{bubbles:true}));pwHint(el,'⌨️ الكيبورد عربي، بس بنكتب بالإنجليزي تلقائياً')}
-  else if(e.key&&e.key.length===1&&!/^[\x20-\x7e]$/.test(e.key))pwHint(el,'⚠️ الكيبورد عربي: غيّره للإنجليزي');
-  else if(e.getModifierState&&e.getModifierState('CapsLock'))pwHint(el,'⇪ زر الأحرف الكبيرة (Caps Lock) شغّال');else pwHint(el,'')},true);
+const isEnField=el=>isPwField(el)||(el&&el.tagName==='INPUT'&&/^(text|email|url|tel)$/.test(el.type)&&(el.dir==='ltr'||/^(email|url|tel)$/.test(el.type)||/^(f_|a_)?(nameEn|vin|engineNo|iban|swift|insPolicy|regNo|email|phone)$/.test(el.id)));
+let pwAr=false;
+function pwKeyChar(e){if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing||!e.key||/^[A-Z][a-z]/.test(e.key)&&e.key.length>2)return null;const c=e.code||'';
+  if(/^Key[A-Z]$/.test(c)){if(/^[a-zA-Z]$/.test(e.key)){pwAr=false;return null}pwAr=true;return e.shiftKey?c.slice(3):c.slice(3).toLowerCase()}
+  if(PW_SYM[c]&&c!=='Space'&&(pwAr||!/^[\x20-\x7e]$/.test(e.key)))return PW_SYM[c][e.shiftKey?1:0];return null}
+document.addEventListener('keydown',e=>{const el=e.target;if(!isEnField(el))return;const ch=pwKeyChar(e);
+  if(ch){e.preventDefault();try{el.setRangeText(ch,el.selectionStart,el.selectionEnd,'end')}catch(x){el.value+=ch}el.dispatchEvent(new Event('input',{bubbles:true}))}
+  if(isPwField(el))pwHint(el,ch?'⌨️ الكيبورد عربي، وبنكتب بالإنجليزي لحاله':e.getModifierState&&e.getModifierState('CapsLock')?'⇪ زر الأحرف الكبيرة (Caps Lock) شغّال':'')},true);
 /* الجوال: الحروف العربية اللي ما إلها كود زر بتطلع تنبيه */
 document.addEventListener('input',e=>{const el=e.target;if(!isPwField(el))return;if(/[\u0600-\u06FF]/.test(el.value))pwHint(el,'⚠️ فيه حروف عربية بالباسورد: غيّر الكيبورد للإنجليزي')},true);
 function pwHint(el,msg){const w=el.closest('.pwwrap');if(!w)return;let h=w.nextElementSibling;if(!h||!h.classList.contains('pwhint')){if(!msg)return;h=document.createElement('div');h.className='pwhint';w.after(h)}h.textContent=msg;h.classList.toggle('hide',!msg)}
@@ -2224,7 +2239,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v37';
+const APP_VER='v38';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
