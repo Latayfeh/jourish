@@ -765,7 +765,7 @@ function table(cols,rows,{tab,foot,actions=true,extra}={}){
   return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="mut">لا يوجد بيانات</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
 }
 /* ========= 📎 المرفقات: كل ملف يتشفّر بمفتاح الحسابات وينحفظ في Dropbox (مجلد att) ========= */
-const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips','edu','cars','herLand','herDeed','herFam','herEstate','diwan','tree'];
+const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips','edu','cars','herLand','herDeed','herFam','herEstate','diwan','tree','reg'];
 const attsOf=(t,id)=>(S.atts||[]).filter(a=>a.t===t&&a.rid===id);
 const attIcon=a=>/^image\//.test(a.type)?'🖼':/pdf/.test(a.type)?'📄':/^audio\//.test(a.type)?'🎧':/^video\//.test(a.type)?'🎬':'📎';
 /* نوع الملف من امتداده (ملفات واتساب الصوتية مثلاً بتيجي بدون نوع) */
@@ -1306,8 +1306,8 @@ async function entSave(){
 }
 
 /* ========= الصفحات ========= */
-const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['heritage','🌳 إرث العائلة'],['tree','🌲 شجرة العائلة'],['cars','🚗 السيارات'],['assets','🏧 الودائع والأسهم'],['ss','🏛 الضمان والتقاعد'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['diwan','🏛 ديوان العائلة'],['trips','✈️ السفرات'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
-const NAVG=[[null,['dash','entry']],['👥 الناس والأمانات',['people','amana'],'#4f8cff'],['💰 الفلوس والحسابات',['accounts','journal','recur','transfers','rates'],'#22a565'],['👨‍👩‍👧 العائلة والحياة',['family','tree','occ','diwan','trips','docs','emerg'],'#e0609a'],['🏘 الأملاك والاستثمار',['hb','props','heritage','cars','assets','ss','projects'],'#e6a23c'],['📊 التحليل والتقارير',['pl','bs','zakat','reports'],'#9b7bf0'],['⚙️ النظام',['archive','settings'],'#8a94a6']];
+const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['reg','🆔 سجل الأفراد'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['heritage','🌳 إرث العائلة'],['tree','🌲 شجرة العائلة'],['cars','🚗 السيارات'],['assets','🏧 الودائع والأسهم'],['ss','🏛 الضمان والتقاعد'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['diwan','🏛 ديوان العائلة'],['trips','✈️ السفرات'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
+const NAVG=[[null,['dash','entry']],['👥 الناس والأمانات',['reg','people','amana'],'#4f8cff'],['💰 الفلوس والحسابات',['accounts','journal','recur','transfers','rates'],'#22a565'],['👨‍👩‍👧 العائلة والحياة',['family','tree','occ','diwan','trips','docs','emerg'],'#e0609a'],['🏘 الأملاك والاستثمار',['hb','props','heritage','cars','assets','ss','projects'],'#e6a23c'],['📊 التحليل والتقارير',['pl','bs','zakat','reports'],'#9b7bf0'],['⚙️ النظام',['archive','settings'],'#8a94a6']];
 const navGroupOf=p=>(NAVG.find(x=>x[0]&&x[1].includes(p))||[])[0]||null;
 function navBadge(p){try{
   if(p==='accounts'){const t=sum(S.accounts.filter(a=>inC(a.country)),a=>toAED(accBal(a),a.cur));return fmt(t,0)+' د'}
@@ -1326,9 +1326,9 @@ function buildNav(){
 }
 const PSUB=()=>{if(page==='family'&&ST.mem)return (person(ST.mem)||{}).name||'';if(page==='props'&&ST.prop)return (prop(ST.prop)||{}).name||'';if(page==='people'&&ST.person)return (person(ST.person)||{}).name||'';if(page==='accounts'&&ST.acct)return accLabel(acct(ST.acct));return ''};
 function go(p){if(!PAGES.find(x=>x[0]===p))p='dash';UI.navOpen=undefined;$('#nav').classList.remove('open');if(location.hash.slice(1)!==p)location.hash=p;else showPage(p)}
-function showPage(p){if(UI.sel){UI.sel.clear();selBar()}if(page==='emerg'&&p!=='emerg')ST.emOpen=null;if(page==='heritage'&&p!=='heritage')ST.herOpen=null;if(page==='tree'&&p!=='tree'){ST.treeOpen=null;ST.tp=null}page=p;closeM(true);window.scrollTo(0,0);render()}
+function showPage(p){if(UI.sel){UI.sel.clear();selBar()}if(page==='emerg'&&p!=='emerg')ST.emOpen=null;if(page==='heritage'&&p!=='heritage')ST.herOpen=null;if(page==='reg'&&p!=='reg'){ST.regOpen=null;ST.rg=null}if(page==='tree'&&p!=='tree'){ST.treeOpen=null;ST.tp=null}page=p;closeM(true);window.scrollTo(0,0);render()}
 window.addEventListener('hashchange',()=>{if(!S)return;const p=location.hash.slice(1);showPage(PAGES.find(x=>x[0]===p)?p:'dash')});
-function render(){setTimeout(mbarRender,0);setTimeout(tnavRender,0);setTimeout(()=>{if(S){mtopRender();pkLocks();appBadge()}},0);if(S&&S.people)pNos();
+function render(){setTimeout(mbarRender,0);setTimeout(tnavRender,0);setTimeout(()=>{if(S){mtopRender();pkLocks();appBadge()}},0);if(S&&S.people){pNos();regSync()}
   if(!S)return;buildNav();
   const ttl=PAGES.find(p=>p[0]===page)[1].replace(/^\S+\s/,''),sub=PSUB();
   document.title=(sub?sub+' · ':'')+ttl+' · Jourish Life';
@@ -3480,7 +3480,7 @@ function tileInfo(k){try{const D=()=>UI.mD||(UI.mD=dashData()),f=v=>fmt(v,0);swi
   case'docs':{const n=S.docs.map(d=>d.exp).filter(Boolean).sort()[0];return S.docs.length?S.docs.length+' وثيقة'+(n?' · أقربها '+n:''):'ما فيه وثائق'}
   case'cars':{const L=CARS().filter(c=>!carSold(c)),n=L.flatMap(carRen).filter(r=>r.n<=30).length;return L.length+' عندي'+(n?' · ⏰ '+n+' تجديد':'')}
   case'props':return S.props.length+' عقار';case'trips':return (S.trips||[]).length+' سفرة';case'family':return members().length+' أفراد';case'diwan':return f(dwSum().tot)+' '+dwSum().cur;
-  case'assets':return (S.stocks||[]).length+' سهم · '+S.deposits.length+' وديعة';case'occ':return S.occ.length+' مناسبة';case'heritage':case'tree':case'emerg':case'hb':return '🔒 محمي';default:return ''}}catch(e){return ''}}
+  case'assets':return (S.stocks||[]).length+' سهم · '+S.deposits.length+' وديعة';case'occ':return S.occ.length+' مناسبة';case'reg':case'heritage':case'tree':case'emerg':case'hb':return '🔒 محمي';default:return ''}}catch(e){return ''}}
 function mtopRender(){const top=document.querySelector('#app main .top');if(!top)return;let m=$('#mtop');if(!m){m=document.createElement('div');m.id='mtop';top.before(m);const st=$('#savest');if(st)new MutationObserver(()=>{const x=$('#msav');if(x)x.textContent=st.textContent}).observe(st,{childList:true,characterData:true,subtree:true})}
   UI.mD=null;const cur=navGroupOf(page),og=UI.mG||null,G=NAVG.filter(x=>x[0]),pg=PAGES.find(x=>x[0]===page),n=getAlerts().length,home=page==='dash';
   const lb=k=>{const p=PAGES.find(x=>x[0]===k);return p?p[1].match(/^(\S+)\s(.+)$/):null},grp=G.find(x=>x[0]===og);
@@ -3536,6 +3536,90 @@ document.head.insertAdjacentHTML('beforeend',`<style>.hbcb{color:var(--amb);font
  .mtile{text-align:start;border:0;border-radius:14px;background:var(--card);color:var(--ink);padding:10px 12px;font:inherit;cursor:pointer;min-height:84px}.mtile i{font-style:normal;font-size:22px;display:block}.mtile b{font-size:14px;display:block}.mtile small{font-size:11.5px;color:var(--mut)}.mtile.on{outline:2px solid #e3b95b}
  #page{padding-top:12px}
 }</style>`);
+
+/* ========= 🆔 سجل الأفراد: كل شخص مرة وحدة برقم ثابت =========
+   S.reg=[{id,no,pid,famId,trId, name,full,nameEn,g,dob,dod,nat,phone,rel,country,city,email,job,nick,roles,note,photo,arch,b,cf,oldNos,nomg}]  ·  S.regOn=1 بعد البناء
+   سجل منفصل عن جهات التعامل عشان المتوفين والورثة ما يطلعوا بقوائم الحركات.
+   المزامنة: b = آخر قيمة متفق عليها مع كل مصدر. اللي بيتغيّر بأي مكان بينتقل للباقي. أول ربط: الاختلاف ما بينكتب فوقه، بينحط بـ cf لحد ما المستخدم يختار. */
+const RG=()=>S.reg=S.reg||[];const rg=id=>RG().find(c=>c.id===id);
+const RG_MAP={p:{name:'name',phone:'phone',rel:'rel',country:'country'},f:{full:'name',nameEn:'nameEn',dob:'dob',dod:'dod',nat:'nat'},t:{full:'full',nameEn:'nameEn',dob:'dob',dod:'dod',nat:'country',g:'g',job:'job',nick:'nick'}};
+const RG_SRC={p:'جهات التعامل',f:'إرث العائلة',t:'شجرة العائلة'};
+const RG_LBL={name:'اسم العرض',full:'الاسم الكامل',nameEn:'الاسم بالإنجليزي',dob:'الميلاد',dod:'الوفاة',nat:'الجنسية',phone:'الموبايل',rel:'العلاقة',country:'البلد',g:'الجنس',job:'المهنة',nick:'الكنية'};
+const rgIsP=p=>p.kind!=='item'&&!/^(بنك|جهة \/ شركة)$/.test(p.tag||'');
+const rgFam=id=>id&&((S.her&&S.her.fam)||[]).find(f=>f.id===id);const rgTr=id=>id&&((S.tree&&S.tree.p)||[]).find(x=>x.id===id);
+const rgRec=(c,k)=>k==='p'?c.pid&&person(c.pid):k==='f'?rgFam(c.famId):rgTr(c.trId);
+const rgNm=c=>c.name||c.full||'—';
+const rgNew=o=>{const c={id:uid(),no:0,b:{},cf:{},...o};if(!c.no){S.pseq=(+S.pseq||0)+1;c.no=S.pseq}RG().push(c);return c};
+/* يضمن بطاقة لكل شخص بأي قسم */
+function rgEnsure(){let n=0;const R_=RG();
+  R_.forEach(c=>{if(c.pid&&!person(c.pid)){c.pid='';delete c.b.p;n++}if(c.famId&&!rgFam(c.famId)){c.famId='';delete c.b.f;n++}if(c.trId&&!rgTr(c.trId)){c.trId='';delete c.b.t;n++}});
+  S.people.filter(rgIsP).forEach(p=>{if(!R_.some(c=>c.pid===p.id)){rgNew({pid:p.id,no:p.no});n++}});
+  ((S.her&&S.her.fam)||[]).filter(f=>f.id&&(f.short||f.name)).forEach(f=>{let c=R_.find(c=>c.famId===f.id);if(!c){c=f.pid&&R_.find(c=>c.pid===f.pid&&!c.famId);if(c)c.famId=f.id;else rgNew({famId:f.id});n++}
+    else if(f.pid&&!c.pid){const o=R_.find(x=>x.pid===f.pid);if(o&&o!==c&&!o.famId&&!(o.trId&&c.trId)){rgJoin(o,c);n++}}});
+  ((S.tree&&S.tree.p)||[]).filter(x=>x.id&&(x.name||x.full)).forEach(x=>{if(R_.some(c=>c.trId===x.id))return;const c=(x.famId&&R_.find(c=>c.famId===x.famId&&!c.trId))||(x.pid&&R_.find(c=>c.pid===x.pid&&!c.trId));if(c)c.trId=x.id;else rgNew({trId:x.id});n++});
+  return n}
+function rgSyncOne(c){let n=0;c.b=c.b||{};c.cf=c.cf||{};const Z=v=>v==null?'':v;
+  const ks=['p','f','t'].filter(k=>rgRec(c,k));
+  ks.forEach(k=>{const rec=rgRec(c,k),B=c.b[k]=c.b[k]||{};Object.entries(RG_MAP[k]).forEach(([f,rf])=>{const v=Z(rec[rf]);
+    if(B[f]===undefined){if(!Z(c[f])&&v){c[f]=v;n++}else if(v&&Z(c[f])!==v)c.cf[k+'.'+f]=v;B[f]=v;n++}
+    else if(v!==B[f]){if(c.cf[k+'.'+f]!==undefined){c.cf[k+'.'+f]=v;if(v===Z(c[f]))delete c.cf[k+'.'+f]}else c[f]=v;B[f]=v;n++}})});
+  ks.forEach(k=>{const rec=rgRec(c,k),B=c.b[k];Object.entries(RG_MAP[k]).forEach(([f,rf])=>{if(c.cf[k+'.'+f]!==undefined)return;const v=Z(c[f]);if(Z(rec[rf])!==v){if(!v&&(f==='name'||f==='g')){c[f]=rec[rf];return}rec[rf]=v;n++}if(B[f]!==v){B[f]=v;n++}})});
+  Object.keys(c.cf).forEach(x=>{if(!rgRec(c,x[0])||c.cf[x]===Z(c[x.slice(2)])){delete c.cf[x];n++}});
+  if(c.pid){const f=rgFam(c.famId),t=rgTr(c.trId);if(f&&f.pid!==c.pid){f.pid=c.pid;n++}if(t&&t.pid!==c.pid){t.pid=c.pid;n++}}
+  const t=rgTr(c.trId);if(t&&c.famId&&t.famId!==c.famId){t.famId=c.famId;n++}return n}
+function regSync(){if(!S||!S.regOn)return 0;const n=rgEnsure()+sum(RG(),rgSyncOne);if(n)setTimeout(()=>S&&save(),0);return n}
+/* دمج بطاقتين: a بتضل برقمها، والرقم الثاني بينحفظ كرقم قديم وما بينعطى لحدا */
+const rgCanJoin=(a,b)=>a!==b&&!(a.pid&&b.pid)&&!(a.famId&&b.famId)&&!(a.trId&&b.trId);
+function rgJoin(a,b){['pid','famId','trId'].forEach(k=>{if(!a[k]&&b[k])a[k]=b[k]});a.oldNos=[...(a.oldNos||[]),b.no,...(b.oldNos||[])];
+  ['p','f','t'].forEach(k=>{if(b.b&&b.b[k]&&!(a.b||{})[k]){a.b=a.b||{};delete a.b[k]}});['city','email','note','roles','photo'].forEach(k=>{if(!a[k]&&b[k])a[k]=b[k]});['job','nick','nat','nameEn','dob','dod','phone','rel','country','g'].forEach(k=>{if(!a[k]&&b[k])a[k]=b[k]});S.reg=RG().filter(x=>x!==b)}
+const rgPhoto=c=>{const p=rgRec(c,'p'),f=rgRec(c,'f'),t=rgRec(c,'t');return(p&&p.photo)||(f&&f.photo)||(t&&t.photo)||c.photo||''};
+const rgAv=(c,sz)=>{const u=rgPhoto(c);return u?`<img class="tav" src="${u}" alt="" style="width:${sz}px;height:${sz}px">`:`<span class="tav" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.42)}px">${esc(rgNm(c).trim().slice(0,1))}</span>`};
+const RG_ROLES=[['party','👤 جهة تعامل'],['cust','🏗 أمين عُهدة'],['amana','💼 أمانة'],['famx','👨‍👩‍👧 عائلتي'],['her','🌳 إرث العائلة'],['heir','📜 وريث'],['tree','🌲 الشجرة'],['dead','🕊 متوفى']];
+function rgRoles(c){const p=rgRec(c,'p'),f=rgRec(c,'f'),o=[];if(p){o.push('party');if(hbCustOf(p))o.push('cust');if(/أمانة/.test(p.tag||''))o.push('amana');if(p.fam)o.push('famx')}
+  if(f){o.push('her');const E=S.her&&S.her.estate;if(E&&(E.heirs||[]).some(h=>h.n===f.short||h.name===f.short))o.push('heir')}if(rgRec(c,'t'))o.push('tree');if(c.dod)o.push('dead');return o}
+const rgPill=r=>`<span class="pill">${esc((RG_ROLES.find(x=>x[0]===r)||['',r])[1])}</span>`;
+/* أسماء ممكن تكون لنفس الشخص (اقتراح بس) */
+function rgDup(){const L=RG().filter(c=>!c.arch),o=[],w=s=>String(s||'').trim().split(/\s+/).filter(Boolean).map(nz),keys=c=>{const f=rgRec(c,'f');return[c.name,c.full,f&&f.short,f&&f.nameP].filter(Boolean)};
+  const same=(x,y)=>{const a=w(x),b=w(y);if(a.join('')===b.join(''))return a.join('').length>=3&&(a.length>1||b.length>1||a.join('').length>=4);if(a.length<2||b.length<2)return false;return a[0]===b[0]&&a[a.length-1]===b[b.length-1]};
+  for(let i=0;i<L.length&&o.length<30;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(!rgCanJoin(a,b)||(a.nomg||[]).includes(b.id)||(b.nomg||[]).includes(a.id))continue;if(a.dob&&b.dob&&a.dob!==b.dob)continue;if(keys(a).some(x=>keys(b).some(y=>same(x,y))))o.push(a.pid||a.no<b.no&&!b.pid?[a,b]:[b,a])}return o}
+/* 🔒 القفل */
+A.regUnlock=async()=>{const pw=$('#rg_pw').value;if(!pw)return;$('#rg_err').textContent='جاري التحقق…';try{await unwrap(pw,FILE.pw);ST.regOpen=DEK;render()}catch(e){await new Promise(r=>setTimeout(r,800));$('#rg_err').textContent='الباسورد خطأ';$('#rg_pw').select()}};
+A.regLock=()=>{ST.regOpen=null;ST.rg=null;render();toast('🔒 انقفل سجل الأفراد')};
+PK_LOCKS.rg_pw='regOpen';
+R.reg=()=>{if(!ST.regOpen||ST.regOpen!==DEK)return `<section class="panel hlock"><div class="hli">🆔🔒</div><h3>سجل الأفراد محمي</h3><div class="mut" style="font-size:13px;line-height:1.8">فيه البيانات الشخصية لكل الأفراد من كل الأقسام. اكتب باسورد البرنامج لفتحه، وبينقفل لحاله لما تطلع من الصفحة.</div><input type="password" id="rg_pw" style="margin-top:12px" onkeydown="if(event.key==='Enter')A.regUnlock()" aria-label="الباسورد" autocomplete="current-password"><div class="err" id="rg_err"></div><button class="btn full" onclick="A.regUnlock()">فتح</button></section>`;
+  if(!S.regOn){const nf=((S.her&&S.her.fam)||[]).length,nt=((S.tree&&S.tree.p)||[]).length;return `<section class="panel" style="line-height:2"><h3>🆔 بناء سجل الأفراد</h3>بيجمع الأشخاص من كل الأقسام: <b>${S.people.filter(rgIsP).length}</b> من جهات التعامل، <b>${nf}</b> من إرث العائلة، <b>${nt}</b> من الشجرة. المربوطين ببعض بيصيروا بطاقة وحدة، واللي بس أسماؤهم بتتشابه بعرضهم عليك لتقرر. الأرصدة والحركات ما بتتغيّر.<div class="dft" style="padding:0;margin-top:10px"><button class="btn" onclick="A.regBuild()">⬇ نزّل نسخة احتياطية وابنِ السجل</button></div></section>`}
+  if(ST.rg&&rg(ST.rg))return rgPage(rg(ST.rg));ST.rg=null;
+  const all=RG(),live=all.filter(c=>!c.arch),q=nz(ST.rgQ||''),ro=ST.rgR||'',D=rgDup(),cf=live.filter(c=>Object.keys(c.cf||{}).length);
+  const L=(ro==='arch'?all.filter(c=>c.arch):live.filter(c=>!ro||(ro==='cf'?Object.keys(c.cf||{}).length:rgRoles(c).includes(ro)))).filter(c=>!q||nz([c.no,c.name,c.full,c.nameEn,c.nick,c.phone,c.city].join(' ')).includes(q)||String(c.no)===arDig(ST.rgQ||'').replace('#','').trim()).sort((a,b)=>a.no-b.no);
+  const chip=(k,l,n)=>n?`<button type="button" class="tab ${ro===k?'on':''}" onclick="ST.rgR='${ro===k?'':k}';render()">${l} (${n})</button>`:'';
+  return sumBox({l:'🆔 سجل الأفراد',v:live.length,s:'آخر رقم '+(S.pseq||0)},[{l:'أحياء',v:live.filter(c=>!c.dod).length},{l:'رحمهم الله',v:live.filter(c=>c.dod).length},{l:'تحتاج قرارك',v:D.length+cf.length,c:D.length+cf.length?'neg':''}])+
+  `<div class="tool"><button class="btn" onclick="A.regEdit()">＋ فرد جديد</button><span style="flex:1"></span><button class="btn sec sm" onclick="A.regRep()">🖨 تقرير</button><button class="btn sec sm" onclick="A.regLock()">🔒 قفل</button></div>
+  ${D.length?`<section class="panel"><h3>🔎 ممكن يكونوا نفس الشخص (${D.length})</h3>${D.map(([a,b])=>`<div class="rgd"><span>${rgAv(a,34)} <b>#${a.no} ${esc(rgNm(a))}</b> <small class="mut">${rgRoles(a).map(r=>(RG_ROLES.find(x=>x[0]===r)||[])[1]).join(' · ')}</small></span><i>؟</i><span>${rgAv(b,34)} <b>#${b.no} ${esc(b.full||rgNm(b))}</b> <small class="mut">${rgRoles(b).map(r=>(RG_ROLES.find(x=>x[0]===r)||[])[1]).join(' · ')}</small></span><span class="rgb"><button class="btn sm" onclick="A.regJoin('${a.id}','${b.id}')">نفس الشخص</button><button class="btn sec sm" onclick="A.regNot('${a.id}','${b.id}')">لا، مختلفين</button></span></div>`).join('')}</section>`:''}
+  <div class="tabs">${RG_ROLES.map(([k,l])=>chip(k,l,live.filter(c=>rgRoles(c).includes(k)).length)).join('')}${chip('cf','⚠️ بيانات مختلفة',cf.length)}${chip('arch','🗄 مؤرشف',all.length-live.length)}</div>
+  <section class="panel"><input id="rgq" placeholder="🔍 بحث بالاسم أو الرقم أو الموبايل…" value="${esc(ST.rgQ||'')}" oninput="ST.rgQ=this.value;render();const e=$('#rgq');e.focus();e.setSelectionRange(e.value.length,e.value.length)"><div class="tgrid" style="margin-top:10px">${L.map(c=>`<article class="tcard ${c.g==='f'?'f':'m'} ${c.dod?'dead':''}" onclick="ST.rg='${c.id}';render()">${rgAv(c,50)}<div style="min-width:0"><b>${c.dod?'🕊 ':''}${esc(rgNm(c))} <span class="pno">#${c.no}</span></b><small>${esc([c.rel,c.nat,c.phone].filter(Boolean).join(' · '))}</small><small class="mut">${rgRoles(c).map(r=>(RG_ROLES.find(x=>x[0]===r)||[])[1].split(' ')[0]).join(' ')}${Object.keys(c.cf||{}).length?' ⚠️':''}</small></div></article>`).join('')||'<span class="mut">ما في نتائج</span>'}</div></section>`};
+function rgPage(c){const p=rgRec(c,'p'),docs=p?S.docs.filter(d=>d.person===p.id):[],bal=p?partyBals(p):{},cb=p?hbCustBal(p):null;
+  const I=[['الاسم الكامل',c.full],['بالإنجليزي',c.nameEn],['الكنية',c.nick],['الجنس',c.g==='f'?'أنثى':c.g==='m'?'ذكر':''],['الميلاد',c.dob&&c.dob+(herAge(c.dob,c.dod)?' · '+ageTxt(herAge(c.dob,c.dod)):'')],['الوفاة',c.dod],['الجنسية',c.nat],['الموبايل',c.phone],['الإيميل',c.email],['السكن',[c.country&&ctry(c.country),c.city].filter(Boolean).join(' – ')],['العلاقة',c.rel],['المهنة',c.job],['أدوار أخرى',c.roles]].filter(x=>x[1]);
+  return `<div class="tool"><button class="btn sec sm" onclick="ST.rg=null;render()">↩ السجل</button><span style="flex:1"></span><button class="btn sec sm" onclick="A.regEdit('${c.id}')">✏️ تعديل</button><button class="btn sec sm" onclick="A.regMerge('${c.id}')">🔗 دمج مع بطاقة</button><button class="btn sec sm" onclick="A.regArch('${c.id}')">${c.arch?'♻️ إرجاع':'🗄 أرشفة'}</button></div>
+  <section class="panel tph ${c.g==='f'?'f':'m'} ${c.dod?'dead':''}"><span onclick="A.regPhoto('${c.id}')" title="📷 إضافة / تغيير الصورة" style="cursor:pointer;position:relative;flex:none">${rgAv(c,92)}<small class="hcam">📷</small></span><div style="flex:1;min-width:200px"><h2 style="margin:0">${c.dod?'🕊 ':''}${esc(rgNm(c))} <span class="pno">#${c.no}</span></h2><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${c.arch?'<span class="pill">🗄 مؤرشف</span>':''}${rgRoles(c).map(rgPill).join('')}</div>${(c.oldNos||[]).length?`<small class="mut">أرقام قديمة مدموجة: ${c.oldNos.map(n=>'#'+n).join('، ')}</small>`:''}</div></section>
+  ${Object.keys(c.cf||{}).length?`<section class="panel"><h3>⚠️ بيانات مختلفة: اختار الصح</h3>${Object.entries(c.cf).map(([x,v])=>`<div class="rgd"><b>${RG_LBL[x.slice(2)]}</b><span class="rgb"><button class="btn sec sm" onclick="A.regPick('${c.id}','${x}',0)">البطاقة: ${esc(c[x.slice(2)]||'—')}</button><button class="btn sec sm" onclick="A.regPick('${c.id}','${x}',1)">${RG_SRC[x[0]]}: ${esc(v||'—')}</button></span></div>`).join('')}</section>`:''}
+  <section class="panel"><h3>📋 البيانات الشخصية</h3><div class="cinfo">${I.map(x=>`<div><small>${x[0]}</small><b>${/بالإنجليزي|الموبايل|الإيميل/.test(x[0])?`<bdi>${esc(x[1])}</bdi>`:esc(x[1])}</b></div>`).join('')||'<span class="mut">عبّي البيانات من «✏️ تعديل».</span>'}</div>${c.note?`<div class="note">${esc(c.note)}</div>`:''}</section>
+  <section class="panel"><h3>🔗 موجود بـ</h3><div class="sumlist">${p?`<div><a class="lnk" onclick="ST.person='${p.id}';go('people');render()">👤 جهات التعامل ←</a><b>${Object.keys(bal).map(k=>balTxt(bal[k],k)).join(' · ')||'—'}</b></div>`:`<div><span class="mut">👤 مش جهة تعامل</span><button class="btn sec sm" onclick="A.regParty('${c.id}')">＋ اعمله جهة تعامل</button></div>`}${cb!=null?`<div><span>🏗 عُهدة الحبايل</span><b>${fmt(cb,0)} ₪</b></div>`:''}${c.famId?`<div><a class="lnk" onclick="ST.herTab='fam';go('heritage')">🌳 إرث العائلة ←</a><b>🔒</b></div>`:''}${c.trId?`<div><a class="lnk" onclick="go('tree')">🌲 شجرة العائلة ←</a><b>🔒</b></div>`:''}${docs.length?`<div><span>🪪 الوثائق</span><b>${docs.length}</b></div>`:''}</div></section>
+  <section class="panel">${attBoxHTML('reg',c.id)}</section>`}
+const RG_F=[{k:'name',l:'اسم العرض',t:'text',req:1},{k:'full',l:'الاسم الكامل (حسب الجواز)',t:'text'},{k:'nameEn',l:'الاسم بالإنجليزي',t:'text'},{k:'g',l:'الجنس',t:'select',o:()=>[{v:'',l:'—'},{v:'m',l:'ذكر'},{v:'f',l:'أنثى'}]},{k:'nat',l:'الجنسية',t:'list',o:()=>['أردني','فلسطيني','إماراتي','أمريكي']},{k:'phone',l:'الموبايل',t:'text'},{k:'rel',l:'العلاقة',t:'text'},{k:'country',l:'بلد السكن',t:'select',addL:'countries',o:()=>[{v:'',l:'—'},...countryOpts()]},{k:'city',l:'المدينة / العنوان',t:'text'},{k:'dob',l:'تاريخ الميلاد',t:'date'},{k:'dod',l:'تاريخ الوفاة (إذا متوفى)',t:'date'},
+  {k:'email',l:'الإيميل',t:'text',more:1},{k:'nick',l:'اللقب / الكنية',t:'text',more:1},{k:'job',l:'المهنة',t:'text',more:1},{k:'roles',l:'أدوار أخرى (وكيل، محامي، جار…)',t:'text',more:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}];
+A.regEdit=id=>{const c=id?rg(id):null;openForm(c?'✏️ '+rgNm(c):'🆔 فرد جديد',RG_F,c?{...c,name:rgNm(c)}:{},o=>{if(c)Object.assign(c,o);else ST.rg=rgNew(o).id;regSync()})};
+A.regBuild=async()=>{if(S.regOn)return;if(dirty)await persist();download();S.regOn=1;pNos();regSync();save();render();toast('✓ انبنى السجل: '+RG().length+' فرد')};
+A.regJoin=async(a,b)=>{const x=rg(a),y=rg(b);if(!x||!y||!rgCanJoin(x,y))return info('هالبطاقتين ما بينفع يندمجوا: كل وحدة مربوطة بسجل مختلف بنفس القسم.');
+  if(!(await ask(`دمج «${rgNm(y)}» (#${y.no}) مع «${rgNm(x)}» (#${x.no})؟ بيضل الرقم #${x.no}، والأرصدة والحركات ما بتتغيّر.`,{title:'نفس الشخص',ok:'ادمجهم'})))return;
+  const sn=JSON.stringify({reg:S.reg,her:S.her,tree:S.tree,people:S.people});rgJoin(x,y);regSync();save();render();toast('✓ اندمجوا',()=>{const o=JSON.parse(sn);S.reg=o.reg;if(o.her)S.her=o.her;if(o.tree)S.tree=o.tree;S.people=o.people;save();render()})};
+A.regNot=(a,b)=>{const x=rg(a);x.nomg=[...(x.nomg||[]),b];save();render()};
+A.regMerge=async id=>{const c=rg(id),L=RG().filter(x=>rgCanJoin(c,x)&&!x.arch).sort((a,b)=>rgNm(a).localeCompare(rgNm(b),'ar'));if(!L.length)return info('ما في بطاقة ثانية بينفع تندمج مع هاي.');const r=await askForm('🔗 دمج '+rgNm(c),[{k:'o',l:'نفس الشخص هو',t:'select',o:L.map(x=>({v:x.id,l:'#'+x.no+' '+(x.full||rgNm(x))}))}],{ok:'متابعة'});if(r&&r.o){const o=rg(r.o),keep=c.pid?c:o.pid?o:c.no<o.no?c:o;ST.rg=keep.id;await A.regJoin(keep.id,(keep===c?o:c).id);if(!rg(ST.rg))ST.rg=null;render()}};
+A.regPick=(id,x,src)=>{const c=rg(id),f=x.slice(2);if(src)c[f]=c.cf[x];delete c.cf[x];regSync();save();render()};
+A.regArch=id=>{const c=rg(id);c.arch=!c.arch;save();render();toast(c.arch?'🗄 تأرشف، ورقمه وحساباته محفوظين':'✓ رجع للسجل')};
+A.regParty=async id=>{const c=rg(id);if(!(await ask('بيصير «'+rgNm(c)+'» جهة تعامل بنفس الرقم #'+c.no+'، وبيطلع بقوائم الحركات.',{title:'جهة تعامل',ok:'أضفه'})))return;const p={id:uid(),no:c.no,name:rgNm(c),tag:'قرابة',rel:c.rel||'',phone:c.phone||'',country:c.country||'',cur:'AED',created:today()};S.people.push(p);c.pid=p.id;regSync();save();render()};
+A.regPhoto=id=>{const c=rg(id),r=rgRec(c,'p')||rgRec(c,'f')||rgRec(c,'t')||c,set=u=>{[rgRec(c,'p'),rgRec(c,'f'),rgRec(c,'t'),c].filter(Boolean).forEach(x=>{if(x.photo)x.photo=''});r.photo=u;save();render()};if(rgPhoto(c))photoAsk('📷 '+rgNm(c),()=>pickPhoto(256,set),()=>set(''));else pickPhoto(256,set)};
+A.regRep=()=>repWin('🆔 سجل الأفراد',today(),rt([{l:'الرقم',f:c=>'#'+c.no},{l:'الاسم',f:c=>esc(c.full||rgNm(c))},{l:'العلاقة',k:'rel'},{l:'الجنسية',k:'nat'},{l:'الموبايل',f:c=>`<bdi>${esc(c.phone||'')}</bdi>`},{l:'السكن',f:c=>esc([c.country&&ctry(c.country),c.city].filter(Boolean).join(' – '))},{l:'الميلاد',k:'dob'},{l:'الوفاة',k:'dod'}],RG().filter(c=>!c.arch).sort((a,b)=>a.no-b.no)));
+document.head.insertAdjacentHTML('beforeend',`<style>.rgd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}.rgd:last-child{border:0}.rgd i{font-style:normal;color:var(--mut)}.rgd .tav{vertical-align:middle}.rgb{display:flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto}</style>`);
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -3661,7 +3745,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L59';
+const APP_VER='L60';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
