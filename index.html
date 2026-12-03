@@ -2313,6 +2313,31 @@ pwScan();
 document.head.insertAdjacentHTML('beforeend',`<style>.pwwrap{position:relative;display:block}.pwwrap input{padding-inline-end:44px!important;width:100%}
 .pwwrap>button{position:absolute;top:50%;transform:translateY(-50%);inset-inline-end:6px;width:34px;height:34px;border:0;background:none;cursor:pointer;font-size:17px;border-radius:8px;padding:0;color:var(--mut)}
 .pwwrap>button:hover{background:var(--sunk)}.pwhint{font-size:12px;color:var(--amb,#b26b00);margin-top:4px}.pwhint.hide{display:none}</style>`);
+/* ▾ قائمة الاقتراحات: قائمة المتصفح بتخفي الخيارات بعد أول اختيار، فهاي بتعرضها كلها كل مرة */
+let CB=null;
+const cbNz=s=>String(s).trim().toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+function cbTake(el){if(el&&el.tagName==='INPUT'&&el.hasAttribute('list')){el.dataset.cb=el.getAttribute('list');el.removeAttribute('list');el.autocomplete='off'}return el&&el.dataset&&el.dataset.cb?el:null}
+function cbClose(){if(CB){CB.box.remove();CB.el.removeAttribute('aria-expanded');CB=null}}
+function cbOpen(el,flt){cbClose();const dl=document.getElementById(el.dataset.cb);if(!dl||el.readOnly||el.disabled)return;const all=[...new Set([...dl.options].map(o=>o.value).filter(Boolean))],q=flt?cbNz(el.value):'',L=q?all.filter(v=>cbNz(v).includes(q)):all;
+  if(!L.length)return;const box=document.createElement('div');box.className='cbx';box.setAttribute('role','listbox');
+  L.slice(0,300).forEach(v=>{const b=document.createElement('div');b.className='cbo'+(v===el.value?' on':'');b.setAttribute('role','option');b.textContent=v;b.onclick=e=>{e.stopPropagation();cbPick(el,v)};box.appendChild(b)});
+  box.addEventListener('mousedown',e=>e.preventDefault());document.body.appendChild(box);
+  const r=el.getBoundingClientRect(),below=innerHeight-r.bottom-10,above=r.top-10,up=below<170&&above>below;box.style.left=r.left+'px';box.style.width=r.width+'px';box.style.maxHeight=Math.max(90,Math.min(260,up?above:below))+'px';if(up)box.style.bottom=(innerHeight-r.top+4)+'px';else box.style.top=(r.bottom+4)+'px';
+  el.setAttribute('aria-expanded','true');CB={el,box,i:-1};const on=box.querySelector('.on');if(on&&!flt)box.scrollTop=on.offsetTop-40}
+function cbPick(el,v){cbClose();el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));cbClose();el.dispatchEvent(new Event('change',{bubbles:true}));el.focus()}
+document.addEventListener('focusin',e=>{if(CB&&e.target!==CB.el)cbClose();cbTake(e.target)},true);
+document.addEventListener('pointerdown',e=>{cbTake(e.target);if(CB&&e.target!==CB.el&&!CB.box.contains(e.target))cbClose()},true);
+document.addEventListener('click',e=>{const el=cbTake(e.target);if(el&&!(CB&&CB.el===el))cbOpen(el)},true);
+document.addEventListener('input',e=>{const el=cbTake(e.target);if(el&&el===document.activeElement)cbOpen(el,true)},true);
+document.addEventListener('keydown',e=>{const el=cbTake(e.target);if(!el)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();if(!CB)return cbOpen(el);const O=[...CB.box.children],n=O.length;CB.i=e.key==='ArrowDown'?(CB.i+1)%n:(CB.i<=0?n:CB.i)-1;O.forEach((o,k)=>o.classList.toggle('hi',k===CB.i));O[CB.i].scrollIntoView({block:'nearest'})}
+  else if(CB&&e.key==='Enter'&&CB.i>=0){e.preventDefault();e.stopPropagation();cbPick(el,CB.box.children[CB.i].textContent)}
+  else if(CB&&e.key==='Escape'){e.preventDefault();e.stopPropagation();cbClose()}
+  else if(e.key==='Tab')cbClose()},true);
+document.addEventListener('scroll',e=>{if(CB&&!CB.box.contains(e.target)&&e.target!==CB.el)cbClose()},{capture:true,passive:true});
+addEventListener('resize',()=>cbClose());addEventListener('hashchange',()=>cbClose());
+document.head.insertAdjacentHTML('beforeend',`<style>input[list],input[data-cb]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:left 10px center!important;padding-left:28px!important}input[list]::-webkit-calendar-picker-indicator{display:none!important}
+.cbx{position:fixed;z-index:400;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:5px;box-sizing:border-box}.cbo{padding:9px 12px;border-radius:8px;cursor:pointer;font-size:14px}.cbo:hover,.cbo.hi{background:var(--sunk)}.cbo.on{font-weight:700}</style>`);
 /* ⌨️ الكيبورد حسب الحقل (كمبيوتر): حقل عربي بيكتب عربي، وحقل الأرقام/الإنجليزي بيكتب إنجليزي. المتصفح ما بيقدر يغيّر لغة الجهاز، فبنترجم الزر نفسه. */
 const AR_K={KeyQ:'ض',KeyW:'ص',KeyE:'ث',KeyR:'ق',KeyT:'ف',KeyY:'غ',KeyU:'ع',KeyI:'ه',KeyO:'خ',KeyP:'ح',BracketLeft:'ج',BracketRight:'د',KeyA:'ش',KeyS:'س',KeyD:'ي',KeyF:'ب',KeyG:'ل',KeyH:'ا',KeyJ:'ت',KeyK:'ن',KeyL:'م',Semicolon:'ك',Quote:'ط',KeyZ:'ئ',KeyX:'ء',KeyC:'ؤ',KeyV:'ر',KeyB:'لا',KeyN:'ى',KeyM:'ة',Comma:'و',Period:'ز',Slash:'ظ',Backquote:'ذ'};
 const AR_S={KeyH:'أ',KeyY:'إ',KeyN:'آ',KeyG:'لأ',KeyT:'لإ',KeyB:'لآ',KeyJ:'ـ',KeyK:'،',KeyP:'؛'};
@@ -2366,7 +2391,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v41';
+const APP_VER='v42';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
