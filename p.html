@@ -767,7 +767,7 @@ function table(cols,rows,{tab,foot,actions=true,extra}={}){
   return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="mut">لا يوجد بيانات</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
 }
 /* ========= 📎 المرفقات: كل ملف يتشفّر بمفتاح الحسابات وينحفظ في Dropbox (مجلد att) ========= */
-const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips','edu','cars','herLand','herDeed','herFam','herEstate','diwan','tree','reg'];
+const ATT_MAX=15*1024*1024,ATT_OK=['docs','people','tx','accounts','deposits','stocks','props','leases','emerg','ss','trips','edu','cars','herLand','herDeed','herFam','herEstate','diwan','tree','reg','mort'];
 const attsOf=(t,id)=>(S.atts||[]).filter(a=>a.t===t&&a.rid===id);
 const attIcon=a=>/^image\//.test(a.type)?'🖼':/pdf/.test(a.type)?'📄':/^audio\//.test(a.type)?'🎧':/^video\//.test(a.type)?'🎬':'📎';
 /* نوع الملف من امتداده (ملفات واتساب الصوتية مثلاً بتيجي بدون نوع) */
@@ -1324,8 +1324,8 @@ async function entSave(){
 }
 
 /* ========= الصفحات ========= */
-const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['reg','🆔 سجل الأفراد'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['heritage','🌳 إرث العائلة'],['tree','🌲 شجرة العائلة'],['cars','🚗 السيارات'],['assets','🏧 الودائع والأسهم'],['ss','🏛 الضمان والتقاعد'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['diwan','🏛 ديوان العائلة'],['trips','✈️ السفرات'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
-const NAVG=[[null,['dash','entry']],['👥 الناس والأمانات',['reg','people','amana'],'#4f8cff'],['💰 الفلوس والحسابات',['accounts','journal','recur','transfers','rates'],'#22a565'],['👨‍👩‍👧 العائلة والحياة',['family','tree','occ','diwan','trips','docs','emerg'],'#e0609a'],['🏘 الأملاك والاستثمار',['hb','props','heritage','cars','assets','ss','projects'],'#e6a23c'],['📊 التحليل والتقارير',['pl','bs','zakat','reports'],'#9b7bf0'],['⚙️ النظام',['archive','settings'],'#8a94a6']];
+const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['reg','🆔 سجل الأفراد'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['heritage','🌳 إرث العائلة'],['tree','🌲 شجرة العائلة'],['cars','🚗 السيارات'],['assets','🏧 الودائع والأسهم'],['ss','🏛 الضمان والتقاعد'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['diwan','🏛 ديوان العائلة'],['mort','🕊 سجل الوفيات'],['trips','✈️ السفرات'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
+const NAVG=[[null,['dash','entry']],['👥 الناس والأمانات',['reg','people','amana'],'#4f8cff'],['💰 الفلوس والحسابات',['accounts','journal','recur','transfers','rates'],'#22a565'],['👨‍👩‍👧 العائلة والحياة',['family','tree','mort','occ','diwan','trips','docs','emerg'],'#e0609a'],['🏘 الأملاك والاستثمار',['hb','props','heritage','cars','assets','ss','projects'],'#e6a23c'],['📊 التحليل والتقارير',['pl','bs','zakat','reports'],'#9b7bf0'],['⚙️ النظام',['archive','settings'],'#8a94a6']];
 const navGroupOf=p=>(NAVG.find(x=>x[0]&&x[1].includes(p))||[])[0]||null;
 function navBadge(p){try{
   if(p==='accounts'){const t=sum(S.accounts.filter(a=>inC(a.country)),a=>toAED(accBal(a),a.cur));return fmt(t,0)+' د'}
@@ -3498,7 +3498,7 @@ function tileInfo(k){try{const D=()=>UI.mD||(UI.mD=dashData()),f=v=>fmt(v,0);swi
   case'journal':return S.tx.length+' حركة';case'recur':{const n=S.recur.filter(r=>r.active!==false).map(r=>r.next).filter(Boolean).sort()[0];return n?'القادمة '+n:'ما فيه'}
   case'docs':{const n=S.docs.map(d=>d.exp).filter(Boolean).sort()[0];return S.docs.length?S.docs.length+' وثيقة'+(n?' · أقربها '+n:''):'ما فيه وثائق'}
   case'cars':{const L=CARS().filter(c=>!carSold(c)),n=L.flatMap(carRen).filter(r=>r.n<=30).length;return L.length+' عندي'+(n?' · ⏰ '+n+' تجديد':'')}
-  case'props':return S.props.length+' عقار';case'trips':return (S.trips||[]).length+' سفرة';case'family':return members().length+' أفراد';case'diwan':return f(dwSum().tot)+' '+dwSum().cur;
+  case'props':return S.props.length+' عقار';case'trips':return (S.trips||[]).length+' سفرة';case'family':return members().length+' أفراد';case'mort':return (S.mort||[]).length+' اسم';case'diwan':return f(dwSum().tot)+' '+dwSum().cur;
   case'assets':return (S.stocks||[]).length+' سهم · '+S.deposits.length+' وديعة';case'occ':return S.occ.length+' مناسبة';case'reg':case'heritage':case'tree':case'emerg':case'hb':return '🔒 محمي';default:return ''}}catch(e){return ''}}
 function mtopRender(){const top=document.querySelector('#app main .top');if(!top)return;let m=$('#mtop');if(!m){m=document.createElement('div');m.id='mtop';top.before(m);const st=$('#savest');if(st)new MutationObserver(()=>{const x=$('#msav');if(x)x.textContent=st.textContent}).observe(st,{childList:true,characterData:true,subtree:true})}
   UI.mD=null;const cur=navGroupOf(page),og=UI.mG||null,G=NAVG.filter(x=>x[0]),pg=PAGES.find(x=>x[0]===page),n=getAlerts().length,home=page==='dash';
@@ -3639,6 +3639,97 @@ A.regParty=async id=>{const c=rg(id);if(!(await ask('بيصير «'+rgNm(c)+'» 
 A.regPhoto=id=>{const c=rg(id),r=rgRec(c,'p')||rgRec(c,'f')||rgRec(c,'t')||c,set=u=>{[rgRec(c,'p'),rgRec(c,'f'),rgRec(c,'t'),c].filter(Boolean).forEach(x=>{if(x.photo)x.photo=''});r.photo=u;save();render()};if(rgPhoto(c))photoAsk('📷 '+rgNm(c),()=>pickPhoto(256,set),()=>set(''));else pickPhoto(256,set)};
 A.regRep=()=>repWin('🆔 سجل الأفراد',today(),rt([{l:'الرقم',f:c=>'#'+c.no},{l:'الاسم',f:c=>esc(c.full||rgNm(c))},{l:'العلاقة',k:'rel'},{l:'الجنسية',k:'nat'},{l:'الموبايل',f:c=>`<bdi>${esc(c.phone||'')}</bdi>`},{l:'السكن',f:c=>esc([c.country&&ctry(c.country),c.city].filter(Boolean).join(' – '))},{l:'الميلاد',k:'dob'},{l:'الوفاة',k:'dod'}],RG().filter(c=>!c.arch).sort((a,b)=>a.no-b.no)));
 document.head.insertAdjacentHTML('beforeend',`<style>.rgd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}.rgd:last-child{border:0}.rgd i{font-style:normal;color:var(--mut)}.rgd .tav{vertical-align:middle}.rgb{display:flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto}</style>`);
+
+/* ========= 🕊 سجل الوفيات =========
+   S.mort=[{id,seq,name,g,kin,fam,dob,dobA,ageAt,dod,pob,pod,cause,burial,nick,link,note,photo}]
+   الرقم = تسلسل اليوم + يوم + شهر + سنة الوفاة */
+const MT=()=>S.mort||(S.mort=[]),mtX=id=>MT().find(x=>x.id===id);
+const MT_KIN=['أب','أم','جد','جدة','أخ','أخت','ابن','بنت','زوج','زوجة','عم','عمة','خال','خالة','ابن عم','بنت عم','ابن خال','بنت خال','ابن أخ','ابن أخت','نسيب','قريب من العائلة','جار','صديق','من أهل البلد'];
+const MT_CAUSE=['مرض عام','جلطة','جلطة دماغية','سرطان','فجأة','هرم','طبيعي','حادث سير','حادث عمل','شهيد','قتل','غير معروف'];
+const mtN=s=>String(s||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^ء-يa-z0-9 ]/gi,' ').replace(/\s+/g,' ').trim();
+function mtSeq(x){if(!x.dod){x.seq='';return}const same=MT().filter(o=>o!==x&&o.dod===x.dod&&o.seq);if(x.seq&&x.seqD===x.dod&&!same.some(o=>o.seq===x.seq))return;x.seq=Math.max(0,...same.map(o=>+o.seq))+1;x.seqD=x.dod}
+const mtNo=x=>x.dod&&x.seq?x.seq+x.dod.slice(8,10)+x.dod.slice(5,7)+x.dod.slice(0,4):'';
+const mtAge=x=>{if(x.ageAt)return +x.ageAt;if(!x.dob||!x.dod)return null;const y=+x.dod.slice(0,4)-+x.dob.slice(0,4),a=x.dobA||x.dob.slice(5)<=x.dod.slice(5)?y:y-1;return a>=0&&a<130?a:null};
+const mtDob=x=>x.dob?(x.dobA?x.dob.slice(0,4):x.dob):'';
+const mtAv=(x,s)=>x.photo?`<img class="mtav" src="${x.photo}" alt="" style="width:${s}px;height:${s}px">`:`<span class="mtav ${x.g}" style="width:${s}px;height:${s}px;font-size:${s*.42}px">${esc((x.name||'؟').trim()[0]||'؟')}</span>`;
+const MT_BANDS=[['أقل من 18',0,17],['18 – 39',18,39],['40 – 59',40,59],['60 – 74',60,74],['75 – 89',75,89],['90 وأكثر',90,200]];
+const mtTitle=x=>x.g==='f'?'المرحومة':'المرحوم';
+const mtMiss=x=>[['dob','الميلاد'],['dod','الوفاة'],['cause','السبب'],['kin','صلة القرابة']].filter(k=>k[0]==='dob'?mtAge(x)==null:!x[k[0]]).map(k=>k[1]);
+function mtList(){const q=mtN(ST.mtQ),f=ST.mtF||{};return MT().filter(x=>(!q||mtN([x.name,x.fam,x.nick,x.kin,x.cause,x.pob,x.pod,mtNo(x)].join(' ')).includes(q))&&(!f.g||x.g===f.g)&&(!f.y||(x.dod||'').slice(0,4)===f.y)&&(!f.fam||x.fam===f.fam)&&(!f.cause||x.cause===f.cause)&&(!f.b||(()=>{const a=mtAge(x);return f.b==='?'?a==null:a!=null&&a>=MT_BANDS[+f.b][1]&&a<=MT_BANDS[+f.b][2]})())&&(!f.miss||mtMiss(x).length)).sort((a,b)=>(b.dod||'').localeCompare(a.dod||'')||(+a.seq||0)-(+b.seq||0))}
+function mtStat(L){const ag=L.map(mtAge).filter(a=>a!=null),grp=k=>{const o={};L.forEach(x=>{const v=k(x);if(v)o[v]=(o[v]||0)+1});return o};
+  return{n:L.length,m:L.filter(x=>x.g!=='f').length,f:L.filter(x=>x.g==='f').length,avg:ag.length?Math.round(sum(ag,a=>a)/ag.length):null,max:ag.length?Math.max(...ag):null,min:ag.length?Math.min(...ag):null,agn:ag.length,
+   bands:MT_BANDS.map(b=>ag.filter(a=>a>=b[1]&&a<=b[2]).length),yrs:grp(x=>(x.dod||'').slice(0,4)),fam:grp(x=>x.fam),cause:grp(x=>x.cause)}}
+A.mtF=(k,v)=>{const f=ST.mtF=ST.mtF||{};f[k]=f[k]===v?'':v;render()};
+R.mort=()=>{const L=mtList(),s=mtStat(L),f=ST.mtF||{},all=MT(),act=Object.keys(f).some(k=>f[k])||ST.mtQ,ty=today().slice(0,4);
+  const bars=(k,rows)=>{const mx=Math.max(1,...rows.map(r=>r[2]));return `<div class="mtbars">${rows.map(([v,l,n])=>`<button type="button" class="${f[k]===v?'on':''}" onclick="A.mtF('${k}',this.dataset.v)" data-v="${esc(v)}"><span>${esc(l)}</span><i><em style="width:${n/mx*100}%"></em></i><b>${n}</b></button>`).join('')||'<span class="mut">—</span>'}</div>`};
+  const top=(o,n)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,n).map(([k,v])=>[k,k,v]);
+  const yr=Object.entries(s.yrs).sort((a,b)=>b[0]-a[0]).map(([k,v])=>[k,k,v]),unk=s.n-s.agn;
+  const kpi=(l,v,sub,on)=>`<button type="button" class="mtk ${on?'on':''}" ${l[1]?`onclick="${l[1]}"`:''}><small>${l[0]}</small><b>${v}</b><span>${sub||''}</span></button>`;
+  const head=`<section class="mthd"><div class="mtt"><b>🕊 رحمهم الله</b><span>إنّا لله وإنّا إليه راجعون</span></div><div class="mtks">
+   ${kpi(['عدد الوفيات'],s.n,act?'حسب الفلتر':'الكل')}${kpi(['ذكور',"A.mtF('g','m')"],s.m,s.n?Math.round(s.m/s.n*100)+'%':'',f.g==='m')}${kpi(['إناث',"A.mtF('g','f')"],s.f,s.n?Math.round(s.f/s.n*100)+'%':'',f.g==='f')}
+   ${kpi(['متوسط العمر'],s.avg==null?'—':s.avg,s.agn?'من '+s.agn+' عمرهم معروف':'')}${kpi(['الأكبر / الأصغر'],s.max==null?'—':s.max+' / '+s.min,'سنة')}${kpi(['هالسنة',`A.mtF('y','${ty}')`],all.filter(x=>(x.dod||'').slice(0,4)===ty).length,ty,f.y===ty)}</div></section>`;
+  const st=all.length?`<details class="panel mtst" ${ST.mtSt===0?'':'open'} ontoggle="ST.mtSt=this.open?1:0"><summary><b>📊 الإحصائية</b> <span class="mut">اضغط على أي سطر ليصير فلتر</span></summary><div class="mtgr">
+   <div><h4>الأعمار</h4>${bars('b',[...MT_BANDS.map((b,i)=>[String(i),b[0],s.bands[i]]),...(unk?[['?','غير معروف',unk]]:[])])}</div><div><h4>السنوات</h4>${bars('y',yr)}</div><div><h4>العائلات</h4>${bars('fam',top(s.fam,8))}</div><div><h4>سبب الوفاة</h4>${bars('cause',top(s.cause,8))}</div></div></details>`:'';
+  const tool=`<div class="tool"><button class="btn" onclick="A.mtEdit()">＋ إضافة وفاة</button><button class="btn sec" onclick="A.mtIn()">⬆ استيراد إكسل</button><input id="mtq" placeholder="🔍 بحث بالاسم، العائلة، الرقم…" value="${esc(ST.mtQ||'')}" oninput="ST.mtQ=this.value;render();const e=$('#mtq');e.focus();e.setSelectionRange(e.value.length,e.value.length)" style="max-width:260px">
+   ${act?`<button class="btn sec sm" onclick="ST.mtF={};ST.mtQ='';render()">✕ إلغاء الفلتر</button>`:''}<button class="btn sec sm" onclick="A.mtF('miss','1')">${f.miss?'✓ ':''}⚠️ ناقص (${all.filter(x=>mtMiss(x).length).length})</button><span style="flex:1"></span><button class="btn sec sm" onclick="A.mtRep()">🖨 تقرير</button><button class="btn sec sm" onclick="A.mtOut()">⬇ إكسل</button></div>`;
+  const tb=L.length?`<div class="mtlist">${L.map(x=>{const a=mtAge(x);return `<article class="mtc ${x.g}" onclick="A.mtCard('${x.id}')">${mtAv(x,54)}<div class="mtb"><b>${esc(x.name)}</b><div class="mtm">${x.kin?`<span class="pill">${esc(x.kin)}</span>`:''}${x.fam?`<span>👨‍👩‍👧 ${esc(x.fam)}</span>`:''}${x.cause?`<span>${esc(x.cause)}</span>`:''}</div><div class="mtm"><span>📅 ${esc(mtDob(x)||'؟')} ← ${esc(x.dod||'؟')}</span>${x.pod?`<span>📍 ${esc(x.pod)}</span>`:''}</div><small class="mut"><bdi>${mtNo(x)}</bdi></small></div><div class="mta"><b>${a==null?'؟':a}</b><small>سنة</small></div>
+    <div class="mtx"><button class="btn sec sm" aria-label="تعديل" onclick="event.stopPropagation();A.mtEdit('${x.id}')">✏️</button><button class="btn red sm" aria-label="حذف" onclick="event.stopPropagation();A.mtDel('${x.id}')">🗑</button></div></article>`}).join('')}</div>`:`<section class="panel" style="text-align:center"><p class="mut">${all.length?'ما فيه نتائج بهالفلتر.':'ما فيه سجلات بعد. اضغط «⬆ استيراد إكسل» واختار ملفك، أو «＋ إضافة وفاة».'}</p></section>`;
+  return head+tool+st+tb};
+const mtOpts=(k,base)=>()=>[...new Set([...MT().map(x=>x[k]).filter(Boolean),...base])];
+const MT_FORM=()=>[{k:'name',l:'الاسم الكامل',t:'text',req:1,wide:1},{k:'g',l:'الجنس',t:'select',o:()=>[{v:'m',l:'ذكر'},{v:'f',l:'أنثى'}]},{k:'kin',l:'صلة القرابة (فيك)',t:'list',o:mtOpts('kin',MT_KIN)},{k:'fam',l:'اسم العائلة',t:'list',o:mtOpts('fam',[])},{k:'dod',l:'تاريخ الوفاة',t:'date'},
+  {k:'dob',l:'تاريخ الميلاد (إذا معروف كامل)',t:'date'},{k:'yob',l:'أو سنة الميلاد بس',t:'number'},{k:'ageAt',l:'أو العمر عند الوفاة',t:'number'},{k:'pob',l:'مكان الميلاد',t:'list',o:mtOpts('pob',[])},{k:'pod',l:'مكان الوفاة',t:'list',o:mtOpts('pod',[])},{k:'cause',l:'سبب الوفاة',t:'list',o:mtOpts('cause',MT_CAUSE)},
+  {k:'nick',l:'الكنية / اللقب',t:'text',more:1},{k:'spouse',l:'الزوج / الزوجة',t:'text',more:1},{k:'burial',l:'مكان الدفن',t:'list',o:mtOpts('burial',[]),more:1},{k:'job',l:'المهنة',t:'text',more:1},{k:'idNo',l:'رقم الهوية',t:'text',more:1},{k:'link',l:'رابط خبر / نعي',t:'url',more:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}];
+A.mtEdit=id=>{const x=id?mtX(id):null;openForm(x?'✏️ '+esc(x.name):'🕊 إضافة وفاة',MT_FORM(),x?{...x,dob:x.dobA?'':x.dob,yob:x.dobA&&x.dob?+x.dob.slice(0,4):'',ageAt:x.ageAt||''}:{g:'m'},o=>{const y=num(o.yob);o.ageAt=num(o.ageAt)||'';
+  if(o.dob)o.dobA='';else if(y>1800&&y<2200){o.dob=y+'-01-01';o.dobA='1'}else{o.dob='';o.dobA=''}delete o.yob;if(o.dob)o.ageAt='';
+  let t=x;if(x)Object.assign(x,o);else{t={...o,id:uid()};MT().push(t)}mtSeq(t);if(t.dob&&t.dod&&t.dob>t.dod)setTimeout(()=>toast('⚠️ الميلاد بعد الوفاة، راجع التواريخ',null,1),600)})};
+A.mtDel=async id=>{const x=mtX(id);if(!x||!(await ask('حذف «'+x.name+'» من سجل الوفيات؟ بتقدر تتراجع مباشرة.',{title:'🗑 حذف',ok:'حذف',danger:true})))return;const i=MT().indexOf(x);MT().splice(i,1);closeM(true);save();render();toast('انحذف',()=>{MT().splice(i,0,x);save();render()})};
+A.mtPhoto=id=>{const x=mtX(id);const set=u=>{x.photo=u;save();render();A.mtCard(id)};if(x.photo)photoAsk('📷 صورة '+x.name,()=>pickPhoto(256,set),()=>set(''));else pickPhoto(256,set)};
+A.mtWeb=id=>{const x=mtX(id);window.open('https://www.google.com/search?q='+encodeURIComponent('"'+x.name.replace(/\(.*?\)|-.*$/g,'').trim()+'" '+(x.pod||'')+' وفاة'),'_blank','noopener')};
+A.mtCard=id=>{const x=mtX(id);if(!x)return;const a=mtAge(x),d=x.dod?Math.floor((new Date(today())-new Date(x.dod))/864e5):null,y=d!=null?Math.floor(d/365.25):0,ago=d==null||d<0?'':y?`قبل ${y} سنة و${Math.floor((d-y*365.25)/30.44)} شهر`:d>=30?`قبل ${Math.floor(d/30.44)} شهر`:`قبل ${d} يوم`;
+  const I=[['الرقم',mtNo(x),1],['صلة القرابة',x.kin],['العائلة',x.fam],['الزوج / الزوجة',x.spouse],['الميلاد',mtDob(x)+(x.pob?' · '+x.pob:'')],['الوفاة',(x.dod||'')+(x.pod?' · '+x.pod:'')],['العمر عند الوفاة',a==null?'':a+' سنة'+(x.dobA?' تقريباً':'')],['سبب الوفاة',x.cause],['مكان الدفن',x.burial],['الكنية',x.nick],['المهنة',x.job],['رقم الهوية',x.idNo,1]].filter(i=>i[1]&&String(i[1]).trim());
+  $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM(true)"><div role="dialog" aria-modal="true" style="max-width:620px"><div class="dhd"><h3>🕊 ${mtTitle(x)}</h3><button type="button" class="x" onclick="closeM(true)" aria-label="إغلاق">✕</button></div>
+   <div class="mtph"><span onclick="A.mtPhoto('${id}')" style="cursor:pointer" title="تغيير الصورة">${mtAv(x,92)}</span><div><h2>${esc(x.name)}</h2><div class="mut">${ago}</div><button class="btn sec sm" onclick="A.mtPhoto('${id}')">📷 صورة</button></div></div>
+   <div class="cinfo">${I.map(i=>`<div><small>${i[0]}</small><b>${i[2]?'<bdi>'+esc(i[1])+'</bdi>':esc(i[1])}</b></div>`).join('')}</div>${x.note?`<div class="note">${esc(x.note)}</div>`:''}${/^https?:/.test(x.link||'')?`<p><a href="${esc(x.link)}" target="_blank" rel="noopener">🔗 الخبر / النعي</a></p>`:''}
+   ${attBoxHTML('mort',id)}<div class="dft"><button class="btn" onclick="A.mtEdit('${id}')">✏️ تعديل</button><button class="btn sec" onclick="A.mtWeb('${id}')">🔎 دوّر بجوجل</button><button class="btn sec" onclick="A.mtRepP('${id}')">🖨 بطاقة</button><span class="sp"></span><button class="btn red" onclick="A.mtDel('${id}')">حذف</button></div></div></div>`;UI.fd=false};
+const mtCols=()=>[{l:'م',f:x=>x._i},{l:'الرقم',f:x=>`<bdi>${mtNo(x)}</bdi>`},{l:'الاسم',k:'name'},{l:'الصلة',k:'kin'},{l:'العائلة',k:'fam'},{l:'الميلاد',f:x=>mtDob(x)},{l:'الوفاة',k:'dod'},{l:'العمر',f:x=>mtAge(x)??''},{l:'مكان الوفاة',k:'pod'},{l:'السبب',k:'cause'}];
+A.mtRep=()=>{const L=mtList().map((x,i)=>({...x,_i:i+1})),s=mtStat(L);repWin('🕊 سجل الوفيات',today(),kp([['العدد',s.n],['ذكور',s.m],['إناث',s.f],['متوسط العمر',s.avg??'—']])+'<h2>الأعمار</h2>'+rt([{l:'الفئة',k:'l'},{l:'العدد',n:1,k:'n'}],MT_BANDS.map((b,i)=>({l:b[0],n:s.bands[i]})))+'<h2>السجل</h2>'+rt(mtCols(),L))};
+A.mtRepP=id=>{const x=mtX(id);repWin('🕊 '+mtTitle(x)+' '+x.name,x.g==='f'?'رحمها الله وأسكنها فسيح جناته':'رحمه الله وأسكنه فسيح جناته',(x.photo?`<div style="text-align:center"><img src="${x.photo}" alt="" style="width:150px;border-radius:14px"></div>`:'')+rt([{l:'البيان',k:'a'},{l:'',k:'b'}],[['الرقم',mtNo(x)],['صلة القرابة',x.kin],['العائلة',x.fam],['الميلاد',mtDob(x)],['مكان الميلاد',x.pob],['الوفاة',x.dod],['مكان الوفاة',x.pod],['العمر',mtAge(x)??''],['السبب',x.cause],['مكان الدفن',x.burial],['ملاحظات',x.note]].filter(r=>r[1]).map(r=>({a:r[0],b:r[1]}))))};
+const MT_XH=['م','الاسم','الرقم','الجنس','صلة القرابة','العمر عند الوفاه','تاريخ الميلاد','تاريخ الوفاه','اسم العائلة','مكان الميلاد','مكان الوفاه','سبب الوفاة','مكان الدفن','ملاحظات'];
+const mtXL=()=>loadJs('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js').then(()=>true,()=>{info('ما قدرنا نحمّل أداة الإكسل. تأكد من الإنترنت.');return false});
+A.mtOut=async()=>{if(!(await mtXL()))return;const ws=XLSX.utils.aoa_to_sheet([MT_XH,...mtList().map((x,i)=>[i+1,x.name,mtNo(x),x.g==='f'?'أنثى':'ذكر',x.kin||'',mtAge(x)??'',mtDob(x),x.dod||'',x.fam||'',x.pob||'',x.pod||'',x.cause||'',x.burial||'',x.note||''])]);ws['!cols']=[5,36,13,7,14,8,12,12,12,12,12,16,14,24].map(w=>({wch:w}));const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'الوفيات');
+  saveFile(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'سجل-الوفيات_'+today()+'.xlsx')};
+/* الجنس من الاسم (تخمين بيتراجع قبل الحفظ) */
+const MT_FN=new Set('ندى لبنى نجوى هند مريم نوال ابتسام جواهر سعاد زينب هدى سلوى ليلى منى رباب انعام احلام سمير سهام عفاف ختام حنان ايمان منال نهاد امل تغريد ام والدة'.split(' ').filter(n=>n!=='سمير').map(mtN)),MT_MN=new Set('طه حمزه عطيه موسي عيسي مصطفي يحيي اسامه معاويه طلحه عبيده خليفه حذيفه علي مرتضي'.split(' '));
+const mtG=n=>{n=mtN(n);if(/ زوجه /.test(' '+n+' '))return 'f';const w=n.split(' ')[0];if(MT_MN.has(w))return 'm';if(MT_FN.has(w)||(/ه$/.test(w)&&!/^عبد|الله$/.test(w))||/اء$/.test(w))return 'f';return 'm'};
+/* قراءة الإكسل + كشف إزاحة السطور (الاسم بسطر وبياناته بالسطر اللي تحته) */
+function mtParse(R,noShift){const hi=R.findIndex(r=>r&&r.some(c=>mtN(c)==='الاسم')&&r.some(c=>/الوفا/.test(c||'')));if(hi<0)return null;
+  const H=Array.from(R[hi],mtN),col=(...re)=>H.findIndex(h=>re.some(x=>x.test(h))),c={name:H.indexOf('الاسم'),no:col(/^الرقم$/,/رقم يكون/),g:col(/^الجنس/),kin:col(/صله/),dob:col(/تاريخ الميلاد/),dod:col(/تاريخ الوفا/),fam:col(/اسم العائله/),pob:col(/مكان الميلاد/),pod:col(/مكان الوفا/),cause:col(/سبب/),age:col(/العمر/),burial:col(/الدفن/),note:col(/ملاحظ/)};
+  const v=(r,k)=>c[k]<0||!r?'':String(r[c[k]]??'').trim(),rows=R.slice(hi+1).map(r=>r||[]),first=rows.findIndex(r=>v(r,'name'));if(first<0)return{L:[],k:-1,dup:[]};const D=rows.slice(first);
+  const dod=r=>c.dod<0||!r?'':xDate(r[c.dod]),num2=r=>{const n=v(r,'no').replace(/\D/g,'');return n.length>=9?n.slice(-4)+'-'+n.slice(-6,-4)+'-'+n.slice(-8,-6):''};
+  const sc=(i,o)=>{const r=D[i],d=D[i+o];if(!v(r,'name'))return 0;let s=0;const f=mtN(v(d,'fam'));if(f&&mtN(v(r,'name')).includes(f))s+=1;const n=num2(r);if(n&&n===dod(d))s+=5;return s};
+  let k=-1;const orphan=D.some((r,i)=>i>0&&!v(r,'name')&&dod(r)&&v(D[i-1],'name'));
+  if(!noShift&&orphan){const at=s=>sum(D.map((_,i)=>sc(i,s>=0&&i>=s?1:0)),z=>z),b0=at(-1);let best=b0;for(let s=0;s<D.length;s++){const t=at(s);if(t>b0&&t>=best){best=t;k=s}}if(best<b0+3)k=-1}
+  const L=[],dup=[];D.forEach((r,i)=>{const name=v(r,'name').replace(/\s+/g,' ');if(!name)return;const d=k>=0&&i>=k?D[i+1]:r;let g=v(r,'g');g=g?(/انث|أنث|بنت/.test(g)?'f':'m'):mtG(name);
+    const x={name,g,kin:v(r,'kin'),fam:v(d,'fam'),dob:d&&c.dob>=0?xDate(d[c.dob]):'',dod:dod(d),pob:v(d,'pob'),pod:v(d,'pod'),cause:v(d,'cause').replace(/^فجاة$|^فجائي$/,'فجأة'),burial:v(d,'burial'),note:v(r,'note')};x.dobA=/-01-01$/.test(x.dob)?'1':'';if(!x.dob&&num(v(d,'age')))x.ageAt=num(v(d,'age'));
+    x.nm=mtN(name).split(' ').slice(0,3).join(' ');const o=L.find(z=>z.nm===x.nm&&z.dod===x.dod);if(o){dup.push(name);['fam','dob','dobA','pob','pod','cause','kin'].forEach(q=>{if(!o[q])o[q]=x[q]});if(o.name!==name)o.note=[o.note,'مكتوب كمان: '+name].filter(Boolean).join(' · ');return}L.push(x)});
+  return{L,k,dup,shiftN:k>=0?D.filter((r,i)=>i>=k&&v(r,'name')).length:0}}
+A.mtIn=()=>{const i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls,.csv';i.onchange=async()=>{const f=i.files[0];if(!f||!(await mtXL()))return;
+  try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});UI.mtR=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,blankrows:true});A.mtPrev(false)}catch(e){info('ما قدرنا نقرأ الملف: '+(e.message||e))}};i.click()};
+A.mtPrev=ns=>{const p=mtParse(UI.mtR,ns);if(!p)return info('ما لقينا بالملف عمود «الاسم» وعمود «تاريخ الوفاة».');if(!p.L.length)return info('الملف ما فيه أسماء.');
+  const ex=x=>MT().some(o=>mtN(o.name).split(' ').slice(0,3).join(' ')===x.nm&&(o.dod||'')===(x.dod||''));UI.mtP=p.L.map(x=>({...x,ok:!ex(x),was:ex(x)}));
+  $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true" style="max-width:1000px"><div class="dhd"><h3>⬆ مراجعة قبل الحفظ (${p.L.length} اسم)</h3><button type="button" class="x" onclick="closeM(true)" aria-label="إغلاق">✕</button></div>
+   ${p.k>=0?`<div class="note">⚠️ <b>بملفك البيانات نازلة سطر عن الأسماء</b> عند ${p.shiftN} اسم، فصلّحناها: كل اسم أخذ بيانات السطر اللي تحته. <button class="btn sec sm" onclick="A.mtPrev(true)">اعرضها زي ما هي بالملف</button></div>`:ns?`<div class="note">زي ما هي بالملف بدون تصليح. <button class="btn sec sm" onclick="A.mtPrev(false)">رجّع التصليح</button></div>`:''}
+   ${p.dup.length?`<div class="note">اسم مكرر بنفس تاريخ الوفاة، اندمج مرة وحدة: ${p.dup.map(esc).join('، ')}</div>`:''}
+   <div class="tw" style="max-height:52vh;overflow:auto"><table><thead><tr>${['✓','الاسم','الجنس','العائلة','الميلاد','الوفاة','العمر','مكان الوفاة','السبب'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${UI.mtP.map((x,j)=>`<tr><td data-l="استيراد"><input type="checkbox" style="width:auto" ${x.ok?'checked':''} onchange="UI.mtP[${j}].ok=this.checked"></td><td data-l="الاسم"><b>${esc(x.name)}</b>${x.was?' <span class="pill">موجود</span>':''}</td><td data-l="الجنس"><select onchange="UI.mtP[${j}].g=this.value" style="min-width:80px"><option value="m" ${x.g==='m'?'selected':''}>ذكر</option><option value="f" ${x.g==='f'?'selected':''}>أنثى</option></select></td><td data-l="العائلة">${esc(x.fam)}</td><td data-l="الميلاد">${esc(mtDob(x))}</td><td data-l="الوفاة">${esc(x.dod)}</td><td data-l="العمر">${mtAge(x)??'؟'}</td><td data-l="مكان الوفاة">${esc(x.pod)}</td><td data-l="السبب">${esc(x.cause)}</td></tr>`).join('')}</tbody></table></div>
+   <div class="dft"><button class="btn" onclick="A.mtSaveIn()">✓ استورد المعلّم</button><button class="btn sec" onclick="closeM(true)">إلغاء</button></div></div></div>`;UI.fd=false};
+A.mtSaveIn=()=>{const L=UI.mtP.filter(x=>x.ok),n=L.length,ids=[];L.sort((a,b)=>(a.dod||'').localeCompare(b.dod||'')).forEach(x=>{const {ok,was,nm,...o}=x,r={id:uid(),...o};MT().push(r);mtSeq(r);ids.push(r.id)});UI.mtP=UI.mtR=null;closeM(true);save();render();toast('✓ انضاف '+n+' اسم',()=>{S.mort=MT().filter(x=>!ids.includes(x.id));save();render()})};
+document.head.insertAdjacentHTML('beforeend',`<style>
+.mthd{background:linear-gradient(135deg,#1f2a33,#2d4250);color:#fff;border-radius:18px;padding:16px;margin-bottom:12px}.mtt{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}.mtt b{font-family:var(--fh);font-size:19px}.mtt span{opacity:.8}
+.mtks{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.mtk{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;border-radius:14px;padding:10px 12px;text-align:start;font:inherit}.mtk[onclick]{cursor:pointer}.mtk.on{outline:2px solid #e3b95b}.mtk small,.mtk span{display:block;font-size:12px;opacity:.8}.mtk b{font-size:24px;font-family:var(--fh)}
+.mtst{margin:12px 0}.mtst summary{cursor:pointer}.mtgr{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:10px}.mtgr h4{margin:0 0 6px}.mtbars{display:grid;gap:3px;max-height:230px;overflow:auto}.mtbars button{display:grid;grid-template-columns:92px 1fr 28px;gap:8px;align-items:center;border:0;background:none;color:var(--ink);font:inherit;font-size:13px;padding:4px;border-radius:8px;cursor:pointer;text-align:start}.mtbars button:hover,.mtbars button.on{background:var(--sunk)}.mtbars i{height:9px;background:var(--sunk);border-radius:5px;overflow:hidden}.mtbars em{display:block;height:100%;background:#4c7f99;border-radius:5px}
+.mtlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr));gap:10px}.mtc{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-inline-start:4px solid #4c7f99;border-radius:14px;padding:12px;cursor:pointer}.mtc.f{border-inline-start-color:#b8688c}.mtc:hover{box-shadow:var(--shadow)}.mtb{flex:1;min-width:0}.mtm{display:flex;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);margin-top:3px}.mta{text-align:center;min-width:44px}.mta b{display:block;font-size:20px;font-family:var(--fh)}.mta small{color:var(--mut)}.mtx{display:flex;flex-direction:column;gap:5px}
+.mtav{flex:none;border-radius:50%;object-fit:cover;display:inline-grid;place-items:center;background:#dbe6ec;color:#2d4250;font-weight:700}.mtav.f{background:#f1dfe7;color:#7a3f5b}.mtph{display:flex;gap:14px;align-items:center;margin:12px 0}.mtph h2{margin:0}
+</style>`);
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -3804,7 +3895,7 @@ let pwAr=false;
 function pwKeyChar(e){if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing||!e.key||/^[A-Z][a-z]/.test(e.key)&&e.key.length>2)return null;const c=e.code||'';
   if(/^Key[A-Z]$/.test(c)){if(/^[a-zA-Z]$/.test(e.key)){pwAr=false;return null}pwAr=true;return e.shiftKey?c.slice(3):c.slice(3).toLowerCase()}
   if(PW_SYM[c]&&c!=='Space'&&(pwAr||!/^[\x20-\x7e]$/.test(e.key)))return PW_SYM[c][e.shiftKey?1:0];return null}
-document.addEventListener('keydown',e=>{const el=e.target;if(!isEnField(el))return;const ch=pwKeyChar(e);
+document.addEventListener('keydown',e=>{const el=e.target;if(!isPwField(el))return;const ch=pwKeyChar(e);
   if(ch){e.preventDefault();try{el.setRangeText(ch,el.selectionStart,el.selectionEnd,'end')}catch(x){el.value+=ch}el.dispatchEvent(new Event('input',{bubbles:true}))}
   if(isPwField(el))pwHint(el,ch?'⌨️ الكيبورد عربي، وبنكتب بالإنجليزي لحاله':e.getModifierState&&e.getModifierState('CapsLock')?'⇪ زر الأحرف الكبيرة (Caps Lock) شغّال':'')},true);
 /* الجوال: الحروف العربية اللي ما إلها كود زر بتطلع تنبيه */
@@ -3820,6 +3911,41 @@ pwScan();
 document.head.insertAdjacentHTML('beforeend',`<style>.pwwrap{position:relative;display:block}.pwwrap input{padding-inline-end:44px!important;width:100%}
 .pwwrap>button{position:absolute;top:50%;transform:translateY(-50%);inset-inline-end:6px;width:34px;height:34px;border:0;background:none;cursor:pointer;font-size:17px;border-radius:8px;padding:0;color:var(--mut)}
 .pwwrap>button:hover{background:var(--sunk)}.pwhint{font-size:12px;color:var(--amb,#b26b00);margin-top:4px}.pwhint.hide{display:none}</style>`);
+/* ⌨️ الكيبورد حسب الحقل (كمبيوتر): حقل عربي بيكتب عربي، وحقل الأرقام/الإنجليزي بيكتب إنجليزي. المتصفح ما بيقدر يغيّر لغة الجهاز، فبنترجم الزر نفسه. */
+const AR_K={KeyQ:'ض',KeyW:'ص',KeyE:'ث',KeyR:'ق',KeyT:'ف',KeyY:'غ',KeyU:'ع',KeyI:'ه',KeyO:'خ',KeyP:'ح',BracketLeft:'ج',BracketRight:'د',KeyA:'ش',KeyS:'س',KeyD:'ي',KeyF:'ب',KeyG:'ل',KeyH:'ا',KeyJ:'ت',KeyK:'ن',KeyL:'م',Semicolon:'ك',Quote:'ط',KeyZ:'ئ',KeyX:'ء',KeyC:'ؤ',KeyV:'ر',KeyB:'لا',KeyN:'ى',KeyM:'ة',Comma:'و',Period:'ز',Slash:'ظ',Backquote:'ذ'};
+const AR_S={KeyH:'أ',KeyY:'إ',KeyN:'آ',KeyG:'لأ',KeyT:'لإ',KeyB:'لآ',KeyJ:'ـ',KeyK:'،',KeyP:'؛'};
+const EN_PUN={BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backquote:'`'};
+function kbLabel(el){let l=el.id&&document.querySelector('label[for="'+CSS.escape(el.id)+'"]');if(!l){let p=el;for(let i=0;i<3&&p&&!l;i++){const s=p.previousElementSibling;if(s&&s.tagName==='LABEL')l=s;p=p.parentElement}}return (l?l.textContent:'')+' '+(el.getAttribute('aria-label')||'')}
+const EN_LB=/بالإنجليزي|بالانجليزي|جواز|هوية|رقم|آيبان|IBAN|SWIFT|سويفت|إيميل|ايميل|بريد|شاصي|VIN|لوحة|رابط|App key|هاتف|موبايل|جوال|تلفون|واتس/i,EN_NOT=/ملاحظ|وصف|بيان|تفاصيل|سبب|مكان|جهة|نوع/;
+const kbTxt=el=>!!el&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&/^(text|search|email|url|tel|)$/.test(el.getAttribute('type')||'')));
+const kbPref=()=>{try{return JSON.parse(localStorage.getItem('jh_kb')||'{}')}catch(e){return{}}};
+const kbKey=el=>el.id||el.name||'';
+function kbAuto(el){if(isPwField(el))return 'en';if(!kbTxt(el)||el.readOnly)return '';if(isEnField(el)||el.id==='add_currencies')return 'en';
+  if(el.type==='search'||/بحث|🔍|ابحث/.test(el.placeholder||'')||/^(decimal|numeric)$/.test(el.inputMode))return '';
+  const l=kbLabel(el);if(/بالإنجليزي|بالانجليزي/.test(l))return 'en';if(/اسم/.test(l))return 'ar';return EN_LB.test(l)&&!EN_NOT.test(l)?'en':'ar'}
+const kbMode=el=>{if(isPwField(el))return 'en';if(!kbTxt(el))return '';const k=kbKey(el),p=k?kbPref()[k]:undefined;return p!==undefined?p:kbAuto(el)};
+function kbIns(el,t){let ok=false;try{ok=document.execCommand('insertText',false,t)}catch(e){}if(!ok){try{el.setRangeText(t,el.selectionStart,el.selectionEnd,'end')}catch(x){el.value+=t}el.dispatchEvent(new Event('input',{bubbles:true}))}}
+const kbDig=s=>String(s).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776);
+function arKeyChar(e){if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return null;const c=e.code||'',k=e.key||'';
+  if(/^Key/.test(c)){if(!/^[a-zA-Z]$/.test(k))return null;if(e.shiftKey)return AR_S[c]||null;return k>='A'&&k<='Z'?null:AR_K[c]}
+  if(c==='Slash'&&e.shiftKey&&k==='?')return '؟';
+  return !e.shiftKey&&EN_PUN[c]===k?AR_K[c]:null}
+document.addEventListener('keydown',e=>{const el=e.target;if(!el||!/^(INPUT|TEXTAREA)$/.test(el.tagName)||isPwField(el))return;
+  if(/^[٠-٩۰-۹]$/.test(e.key)&&!e.ctrlKey&&!e.altKey){e.preventDefault();kbIns(el,kbDig(e.key));return}
+  if(!kbTxt(el))return;
+  if(e.ctrlKey&&e.code==='Space'){e.preventDefault();kbFlip(el);return}
+  const m=kbMode(el),ch=m==='ar'?arKeyChar(e):m==='en'?pwKeyChar(e):null;
+  if(ch){e.preventDefault();e.stopPropagation();kbIns(el,ch)}},true);
+/* الجوال: الأرقام الهندية بتصير 123 */
+document.addEventListener('beforeinput',e=>{const el=e.target;if(!e.data||!/[٠-٩۰-۹]/.test(e.data)||e.isComposing||!/^(INPUT|TEXTAREA)$/.test(el.tagName)||isPwField(el))return;e.preventDefault();kbIns(el,kbDig(e.data))},true);
+function kbFlip(el){if(!kbKey(el)||isPwField(el))return;const p=kbPref(),o=['ar','en',''],n=o[(o.indexOf(kbMode(el))+1)%3];if(n===kbAuto(el))delete p[kbKey(el)];else p[kbKey(el)]=n;try{localStorage.setItem('jh_kb',JSON.stringify(p))}catch(e){}kbBadge(el)}
+function kbBadge(el){let b=$('#kbb');if(!b){b=document.createElement('button');b.id='kbb';b.type='button';b.tabIndex=-1;b.addEventListener('mousedown',e=>{e.preventDefault();if(UI.kbEl)kbFlip(UI.kbEl)});document.body.appendChild(b)}
+  if(!el||!kbTxt(el)||isPwField(el)||!kbKey(el)||!matchMedia('(pointer:fine)').matches){b.style.display='none';UI.kbEl=null;return}
+  UI.kbEl=el;const m=kbMode(el),r=el.getBoundingClientRect();b.textContent=m==='ar'?'ع':m==='en'?'EN':'⌨';b.title=(m==='ar'?'هالحقل بيكتب عربي':m==='en'?'هالحقل بيكتب إنجليزي':'بدون تحويل: حسب كيبورد جهازك')+' — اضغط أو Ctrl+مسافة للتغيير';b.setAttribute('aria-label',b.title);b.className=m||'off';b.style.cssText=`display:block;top:${r.top-9}px;left:${r.left+8}px`}
+document.addEventListener('focusin',e=>{const el=e.target;kbBadge(el);if(kbTxt(el)&&!isPwField(el)){const m=kbMode(el);if(m)el.lang=m;if(m==='en'){el.setAttribute('autocorrect','off');el.spellcheck=false;const l=kbLabel(el);if(/هاتف|موبايل|جوال|تلفون|واتس/.test(l)&&!el.inputMode)el.inputMode='tel';if(/جواز|شاصي|VIN|IBAN|آيبان/i.test(l))el.setAttribute('autocapitalize','characters')}}});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(!kbTxt(document.activeElement))kbBadge(null)},0));
+addEventListener('scroll',()=>UI.kbEl&&kbBadge(UI.kbEl),true);
+document.head.insertAdjacentHTML('beforeend',`<style>#kbb{position:fixed;z-index:200;display:none;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:9px;font:600 11px/1 var(--f);padding:3px 7px;cursor:pointer;box-shadow:var(--shadow)}#kbb.ar{color:#fff;background:#1f7a4d;border-color:#1f7a4d}#kbb.en{color:#fff;background:#2f5fa8;border-color:#2f5fa8}</style>`);
 A.theme=()=>{const r=document.documentElement,cur=r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');r.dataset.theme=cur==='dark'?'light':'dark';try{localStorage.setItem('jh_theme',r.dataset.theme)}catch(e){}};
 try{const t=localStorage.getItem('jh_theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
 document.addEventListener('keydown',e=>{
@@ -3838,7 +3964,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L62';
+const APP_VER='L63';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);

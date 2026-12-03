@@ -2297,7 +2297,7 @@ let pwAr=false;
 function pwKeyChar(e){if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing||!e.key||/^[A-Z][a-z]/.test(e.key)&&e.key.length>2)return null;const c=e.code||'';
   if(/^Key[A-Z]$/.test(c)){if(/^[a-zA-Z]$/.test(e.key)){pwAr=false;return null}pwAr=true;return e.shiftKey?c.slice(3):c.slice(3).toLowerCase()}
   if(PW_SYM[c]&&c!=='Space'&&(pwAr||!/^[\x20-\x7e]$/.test(e.key)))return PW_SYM[c][e.shiftKey?1:0];return null}
-document.addEventListener('keydown',e=>{const el=e.target;if(!isEnField(el))return;const ch=pwKeyChar(e);
+document.addEventListener('keydown',e=>{const el=e.target;if(!isPwField(el))return;const ch=pwKeyChar(e);
   if(ch){e.preventDefault();try{el.setRangeText(ch,el.selectionStart,el.selectionEnd,'end')}catch(x){el.value+=ch}el.dispatchEvent(new Event('input',{bubbles:true}))}
   if(isPwField(el))pwHint(el,ch?'⌨️ الكيبورد عربي، وبنكتب بالإنجليزي لحاله':e.getModifierState&&e.getModifierState('CapsLock')?'⇪ زر الأحرف الكبيرة (Caps Lock) شغّال':'')},true);
 /* الجوال: الحروف العربية اللي ما إلها كود زر بتطلع تنبيه */
@@ -2313,6 +2313,41 @@ pwScan();
 document.head.insertAdjacentHTML('beforeend',`<style>.pwwrap{position:relative;display:block}.pwwrap input{padding-inline-end:44px!important;width:100%}
 .pwwrap>button{position:absolute;top:50%;transform:translateY(-50%);inset-inline-end:6px;width:34px;height:34px;border:0;background:none;cursor:pointer;font-size:17px;border-radius:8px;padding:0;color:var(--mut)}
 .pwwrap>button:hover{background:var(--sunk)}.pwhint{font-size:12px;color:var(--amb,#b26b00);margin-top:4px}.pwhint.hide{display:none}</style>`);
+/* ⌨️ الكيبورد حسب الحقل (كمبيوتر): حقل عربي بيكتب عربي، وحقل الأرقام/الإنجليزي بيكتب إنجليزي. المتصفح ما بيقدر يغيّر لغة الجهاز، فبنترجم الزر نفسه. */
+const AR_K={KeyQ:'ض',KeyW:'ص',KeyE:'ث',KeyR:'ق',KeyT:'ف',KeyY:'غ',KeyU:'ع',KeyI:'ه',KeyO:'خ',KeyP:'ح',BracketLeft:'ج',BracketRight:'د',KeyA:'ش',KeyS:'س',KeyD:'ي',KeyF:'ب',KeyG:'ل',KeyH:'ا',KeyJ:'ت',KeyK:'ن',KeyL:'م',Semicolon:'ك',Quote:'ط',KeyZ:'ئ',KeyX:'ء',KeyC:'ؤ',KeyV:'ر',KeyB:'لا',KeyN:'ى',KeyM:'ة',Comma:'و',Period:'ز',Slash:'ظ',Backquote:'ذ'};
+const AR_S={KeyH:'أ',KeyY:'إ',KeyN:'آ',KeyG:'لأ',KeyT:'لإ',KeyB:'لآ',KeyJ:'ـ',KeyK:'،',KeyP:'؛'};
+const EN_PUN={BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backquote:'`'};
+function kbLabel(el){let l=el.id&&document.querySelector('label[for="'+CSS.escape(el.id)+'"]');if(!l){let p=el;for(let i=0;i<3&&p&&!l;i++){const s=p.previousElementSibling;if(s&&s.tagName==='LABEL')l=s;p=p.parentElement}}return (l?l.textContent:'')+' '+(el.getAttribute('aria-label')||'')}
+const EN_LB=/بالإنجليزي|بالانجليزي|جواز|هوية|رقم|آيبان|IBAN|SWIFT|سويفت|إيميل|ايميل|بريد|شاصي|VIN|لوحة|رابط|App key|هاتف|موبايل|جوال|تلفون|واتس/i,EN_NOT=/ملاحظ|وصف|بيان|تفاصيل|سبب|مكان|جهة|نوع/;
+const kbTxt=el=>!!el&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&/^(text|search|email|url|tel|)$/.test(el.getAttribute('type')||'')));
+const kbPref=()=>{try{return JSON.parse(localStorage.getItem('jh_kb')||'{}')}catch(e){return{}}};
+const kbKey=el=>el.id||el.name||'';
+function kbAuto(el){if(isPwField(el))return 'en';if(!kbTxt(el)||el.readOnly)return '';if(isEnField(el)||el.id==='add_currencies')return 'en';
+  if(el.type==='search'||/بحث|🔍|ابحث/.test(el.placeholder||'')||/^(decimal|numeric)$/.test(el.inputMode))return '';
+  const l=kbLabel(el);if(/بالإنجليزي|بالانجليزي/.test(l))return 'en';if(/اسم/.test(l))return 'ar';return EN_LB.test(l)&&!EN_NOT.test(l)?'en':'ar'}
+const kbMode=el=>{if(isPwField(el))return 'en';if(!kbTxt(el))return '';const k=kbKey(el),p=k?kbPref()[k]:undefined;return p!==undefined?p:kbAuto(el)};
+function kbIns(el,t){let ok=false;try{ok=document.execCommand('insertText',false,t)}catch(e){}if(!ok){try{el.setRangeText(t,el.selectionStart,el.selectionEnd,'end')}catch(x){el.value+=t}el.dispatchEvent(new Event('input',{bubbles:true}))}}
+const kbDig=s=>String(s).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776);
+function arKeyChar(e){if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return null;const c=e.code||'',k=e.key||'';
+  if(/^Key/.test(c)){if(!/^[a-zA-Z]$/.test(k))return null;if(e.shiftKey)return AR_S[c]||null;return k>='A'&&k<='Z'?null:AR_K[c]}
+  if(c==='Slash'&&e.shiftKey&&k==='?')return '؟';
+  return !e.shiftKey&&EN_PUN[c]===k?AR_K[c]:null}
+document.addEventListener('keydown',e=>{const el=e.target;if(!el||!/^(INPUT|TEXTAREA)$/.test(el.tagName)||isPwField(el))return;
+  if(/^[٠-٩۰-۹]$/.test(e.key)&&!e.ctrlKey&&!e.altKey){e.preventDefault();kbIns(el,kbDig(e.key));return}
+  if(!kbTxt(el))return;
+  if(e.ctrlKey&&e.code==='Space'){e.preventDefault();kbFlip(el);return}
+  const m=kbMode(el),ch=m==='ar'?arKeyChar(e):m==='en'?pwKeyChar(e):null;
+  if(ch){e.preventDefault();e.stopPropagation();kbIns(el,ch)}},true);
+/* الجوال: الأرقام الهندية بتصير 123 */
+document.addEventListener('beforeinput',e=>{const el=e.target;if(!e.data||!/[٠-٩۰-۹]/.test(e.data)||e.isComposing||!/^(INPUT|TEXTAREA)$/.test(el.tagName)||isPwField(el))return;e.preventDefault();kbIns(el,kbDig(e.data))},true);
+function kbFlip(el){if(!kbKey(el)||isPwField(el))return;const p=kbPref(),o=['ar','en',''],n=o[(o.indexOf(kbMode(el))+1)%3];if(n===kbAuto(el))delete p[kbKey(el)];else p[kbKey(el)]=n;try{localStorage.setItem('jh_kb',JSON.stringify(p))}catch(e){}kbBadge(el)}
+function kbBadge(el){let b=$('#kbb');if(!b){b=document.createElement('button');b.id='kbb';b.type='button';b.tabIndex=-1;b.addEventListener('mousedown',e=>{e.preventDefault();if(UI.kbEl)kbFlip(UI.kbEl)});document.body.appendChild(b)}
+  if(!el||!kbTxt(el)||isPwField(el)||!kbKey(el)||!matchMedia('(pointer:fine)').matches){b.style.display='none';UI.kbEl=null;return}
+  UI.kbEl=el;const m=kbMode(el),r=el.getBoundingClientRect();b.textContent=m==='ar'?'ع':m==='en'?'EN':'⌨';b.title=(m==='ar'?'هالحقل بيكتب عربي':m==='en'?'هالحقل بيكتب إنجليزي':'بدون تحويل: حسب كيبورد جهازك')+' — اضغط أو Ctrl+مسافة للتغيير';b.setAttribute('aria-label',b.title);b.className=m||'off';b.style.cssText=`display:block;top:${r.top-9}px;left:${r.left+8}px`}
+document.addEventListener('focusin',e=>{const el=e.target;kbBadge(el);if(kbTxt(el)&&!isPwField(el)){const m=kbMode(el);if(m)el.lang=m;if(m==='en'){el.setAttribute('autocorrect','off');el.spellcheck=false;const l=kbLabel(el);if(/هاتف|موبايل|جوال|تلفون|واتس/.test(l)&&!el.inputMode)el.inputMode='tel';if(/جواز|شاصي|VIN|IBAN|آيبان/i.test(l))el.setAttribute('autocapitalize','characters')}}});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(!kbTxt(document.activeElement))kbBadge(null)},0));
+addEventListener('scroll',()=>UI.kbEl&&kbBadge(UI.kbEl),true);
+document.head.insertAdjacentHTML('beforeend',`<style>#kbb{position:fixed;z-index:200;display:none;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:9px;font:600 11px/1 var(--f);padding:3px 7px;cursor:pointer;box-shadow:var(--shadow)}#kbb.ar{color:#fff;background:#1f7a4d;border-color:#1f7a4d}#kbb.en{color:#fff;background:#2f5fa8;border-color:#2f5fa8}</style>`);
 A.theme=()=>{const r=document.documentElement,cur=r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');r.dataset.theme=cur==='dark'?'light':'dark';try{localStorage.setItem('jh_theme',r.dataset.theme)}catch(e){}};
 try{const t=localStorage.getItem('jh_theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
 document.addEventListener('keydown',e=>{
@@ -2331,7 +2366,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v40';
+const APP_VER='v41';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
