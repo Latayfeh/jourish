@@ -228,7 +228,7 @@ tbody tr[data-row]{cursor:pointer}
 @media print{
  @page{size:A4;margin:12mm}
  body.printing>*:not(#modal){display:none!important}
- html,body.printing{background:#fff!important;height:auto!important;overflow:visible!important}
+ html{color-scheme:light!important}html,body.printing{min-height:0!important;background:#fff!important;height:auto!important;overflow:visible!important}
  body.printing #modal .mod{position:static;background:none;padding:0;display:block;overflow:visible!important;height:auto;max-height:none}
  body.printing #modal .mod>div{background:none;box-shadow:none;padding:0;max-width:none;max-height:none!important;overflow:visible!important}body.printing .paper{overflow:visible!important}body.printing .reptool{display:none!important}
  body.printing .reptool{display:none}
@@ -2331,7 +2331,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v39';
+const APP_VER='v40';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('./?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
