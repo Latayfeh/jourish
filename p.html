@@ -3651,7 +3651,16 @@ function mtSeq(x){if(!x.dod){x.seq='';return}const same=MT().filter(o=>o!==x&&o.
 const mtNo=x=>x.dod&&x.seq?x.seq+x.dod.slice(8,10)+x.dod.slice(5,7)+x.dod.slice(0,4):'';
 const mtAge=x=>{if(x.ageAt)return +x.ageAt;if(!x.dob||!x.dod)return null;const y=+x.dod.slice(0,4)-+x.dob.slice(0,4),a=x.dobA||x.dob.slice(5)<=x.dod.slice(5)?y:y-1;return a>=0&&a<130?a:null};
 const mtDob=x=>x.dob?(x.dobA?x.dob.slice(0,4):x.dob):'';
-const mtAv=(x,s)=>x.photo?`<img class="mtav" src="${x.photo}" alt="" style="width:${s}px;height:${s}px">`:`<span class="mtav ${x.g}" style="width:${s}px;height:${s}px;font-size:${s*.42}px">${esc((x.name||'؟').trim()[0]||'؟')}</span>`;
+const mtAv=(x,s)=>x.photo?`<img class="mtav" src="${x.photo}" alt="صورة ${esc(x.name)}" data-mtz="1" style="width:${s}px;height:${s}px">`:`<span class="mtav no" data-mtz="1" style="width:${s}px;height:${s}px;font-size:${Math.max(8,Math.round(s*.2))}px">${x.g==='f'?'رحمها':'رحمه'}<br>الله</span>`;
+/* 🔍 تكبير الصورة عند تمرير الماوس */
+function mtZoom(el){let z=$('#mtz');if(!el){if(z)z.remove();return}
+  if(!z){z=document.createElement('div');z.id='mtz';document.body.appendChild(z)}
+  const c=el.cloneNode(true),S_=Math.min(280,innerWidth-40,innerHeight-40);c.removeAttribute('data-mtz');c.style.cssText=el.tagName==='IMG'?`max-width:${S_}px;max-height:${S_}px;min-width:${Math.min(200,S_)}px`:`width:200px;height:200px;font-size:34px`;z.replaceChildren(c);
+  const r=el.getBoundingClientRect(),w=z.offsetWidth||S_,h=z.offsetHeight||S_;let x=r.left-w-12;if(x<8)x=r.right+12;if(x+w>innerWidth-8)x=Math.max(8,(innerWidth-w)/2);
+  z.style.left=x+'px';z.style.top=Math.max(8,Math.min(innerHeight-h-8,r.top+r.height/2-h/2))+'px'}
+document.addEventListener('mouseover',e=>{if(!matchMedia('(hover:hover)').matches)return;const el=e.target.closest&&e.target.closest('[data-mtz]');if(el)mtZoom(el);else if($('#mtz'))mtZoom(null)});
+['click','keydown','wheel','scroll'].forEach(v=>addEventListener(v,()=>mtZoom(null),{capture:true,passive:true}));
+document.documentElement.addEventListener('mouseleave',()=>mtZoom(null));
 const MT_BANDS=[['أقل من 18',0,17],['18 – 39',18,39],['40 – 59',40,59],['60 – 74',60,74],['75 – 89',75,89],['90 وأكثر',90,200]];
 const mtTitle=x=>x.g==='f'?'المرحومة':'المرحوم';
 const mtMiss=x=>[['dob','الميلاد'],['dod','الوفاة'],['cause','السبب'],['kin','صلة القرابة']].filter(k=>k[0]==='dob'?mtAge(x)==null:!x[k[0]]).map(k=>k[1]);
@@ -3667,7 +3676,7 @@ function mtCmp(){const {s,d}=mtUI(),val=x=>s==='age'?mtAge(x):s==='name'||s==='f
   return (a,b)=>{const p=val(a),q=val(b),n=none(p)-none(q);if(n)return n;const c=none(p)?0:typeof p==='number'?p-q:p.localeCompare(q,'ar');return c*d||(b.dod||'').localeCompare(a.dod||'')||(+a.seq||0)-(+b.seq||0)}}
 const mtCardH=x=>{const a=mtAge(x);return `<article class="mtc ${x.g}" tabindex="0" onkeydown="if(event.key==='Enter'&&event.target===this)A.mtCard('${x.id}')" onclick="A.mtCard('${x.id}')">${mtAv(x,54)}<div class="mtb"><b>${esc(x.name)}</b><div class="mtm">${x.kin?`<span class="pill">${esc(x.kin)}</span>`:''}${x.fam?`<span>👨‍👩‍👧 ${esc(x.fam)}</span>`:''}${x.cause?`<span>${esc(x.cause)}</span>`:''}</div><div class="mtm"><span>📅 ${esc(mtDob(x)||'؟')} ← ${esc(x.dod||'؟')}</span>${x.pod?`<span>📍 ${esc(x.pod)}</span>`:''}</div><small class="mut"><bdi>${mtNo(x)}</bdi></small></div><div class="mta"><b>${a==null?'؟':a}</b><small>سنة</small></div>${mtBtns(x)}</article>`};
 const mtBtns=x=>`<div class="mtx"><button class="btn sec sm" aria-label="تعديل" onclick="event.stopPropagation();A.mtEdit('${x.id}')">✏️</button><button class="btn red sm" aria-label="حذف" onclick="event.stopPropagation();A.mtDel('${x.id}')">🗑</button></div>`;
-function mtTable(L){const u=mtUI(),C=[['','م',(x,i)=>i+1],['','الرقم',x=>`<bdi>${mtNo(x)}</bdi>`],['name','الاسم',x=>`<b>${esc(x.name)}</b>`],['','الجنس',x=>x.g==='f'?'أنثى':'ذكر'],['kin','الصلة',x=>esc(x.kin||'')],['fam','العائلة',x=>esc(x.fam||'')],['dob','الميلاد',x=>`<bdi>${esc(mtDob(x))}</bdi>`],['dod','الوفاة',x=>`<bdi>${esc(x.dod||'')}</bdi>`],['age','العمر',x=>mtAge(x)??'؟'],['pod','مكان الوفاة',x=>esc(x.pod||'')],['cause','السبب',x=>esc(x.cause||'')]];
+function mtTable(L){const u=mtUI(),C=[['','م',(x,i)=>i+1],['','الرقم',x=>`<bdi>${mtNo(x)}</bdi>`],['name','الاسم',x=>`<span class="mtnm">${mtAv(x,44)}<b>${esc(x.name)}</b></span>`],['','الجنس',x=>x.g==='f'?'أنثى':'ذكر'],['kin','الصلة',x=>esc(x.kin||'')],['fam','العائلة',x=>esc(x.fam||'')],['dob','الميلاد',x=>`<bdi>${esc(mtDob(x))}</bdi>`],['dod','الوفاة',x=>`<bdi>${esc(x.dod||'')}</bdi>`],['age','العمر',x=>mtAge(x)??'؟'],['pod','مكان الوفاة',x=>esc(x.pod||'')],['cause','السبب',x=>esc(x.cause||'')]];
   return `<div class="tw mttb"><table><thead><tr>${C.map(([k,l])=>k?`<th><button type="button" onclick="A.mtS('${k}')">${l}${u.s===k?(u.d>0?' ▲':' ▼'):''}</button></th>`:`<th>${l}</th>`).join('')}<th></th></tr></thead><tbody>${L.map((x,i)=>`<tr onclick="A.mtCard('${x.id}')" style="cursor:pointer">${C.map(([k,l,f])=>`<td data-l="${l}">${f(x,i)}</td>`).join('')}<td data-l="">${mtBtns(x)}</td></tr>`).join('')}</tbody></table></div>`}
 function mtBody(L){const v=mtUI().v;
   if(v==='table')return mtTable(L);
@@ -3714,7 +3723,7 @@ A.mtCard=id=>{const x=mtX(id);if(!x)return;const a=mtAge(x),d=x.dod?Math.floor((
    <div class="mtph"><span onclick="A.mtPhoto('${id}')" style="cursor:pointer" title="تغيير الصورة">${mtAv(x,92)}</span><div><h2>${esc(x.name)}</h2><div class="mut">${ago}</div><button class="btn sec sm" onclick="A.mtPhoto('${id}')">📷 صورة</button></div></div>
    <div class="cinfo">${I.map(i=>`<div><small>${i[0]}</small><b>${i[2]?'<bdi>'+esc(i[1])+'</bdi>':esc(i[1])}</b></div>`).join('')}</div>${x.note?`<div class="note">${esc(x.note)}</div>`:''}${/^https?:/.test(x.link||'')?`<p><a href="${esc(x.link)}" target="_blank" rel="noopener">🔗 الخبر / النعي</a></p>`:''}
    ${attBoxHTML('mort',id)}<div class="dft"><button class="btn" onclick="A.mtEdit('${id}')">✏️ تعديل</button><button class="btn sec" onclick="A.mtWeb('${id}')">🔎 دوّر بجوجل</button><button class="btn sec" onclick="A.mtFill('${id}')">🌐 عبّي من خبر</button><button class="btn sec" onclick="A.mtRepP('${id}')">🖨 بطاقة</button><span class="sp"></span><button class="btn red" onclick="A.mtDel('${id}')">حذف</button></div></div></div>`;UI.fd=false};
-const mtCols=()=>[{l:'م',f:x=>x._i},{l:'الرقم',f:x=>`<bdi>${mtNo(x)}</bdi>`},{l:'الاسم',k:'name'},{l:'الصلة',k:'kin'},{l:'العائلة',k:'fam'},{l:'الميلاد',f:x=>mtDob(x)},{l:'الوفاة',k:'dod'},{l:'العمر',f:x=>mtAge(x)??''},{l:'مكان الوفاة',k:'pod'},{l:'السبب',k:'cause'}];
+const mtCols=()=>[{l:'م',f:x=>x._i},{l:'الرقم',f:x=>`<bdi>${mtNo(x)}</bdi>`},{l:'الاسم',f:x=>`<span class="mtnm">${mtAv(x,34).replace(' data-mtz="1"','')}${esc(x.name)}</span>`},{l:'الصلة',k:'kin'},{l:'العائلة',k:'fam'},{l:'الميلاد',f:x=>mtDob(x)},{l:'الوفاة',k:'dod'},{l:'العمر',f:x=>mtAge(x)??''},{l:'مكان الوفاة',k:'pod'},{l:'السبب',k:'cause'}];
 A.mtRep=()=>{const L=mtList().map((x,i)=>({...x,_i:i+1})),s=mtStat(L);repWin('🕊 سجل الوفيات',today(),kp([['العدد',s.n],['ذكور',s.m],['إناث',s.f],['متوسط العمر',s.avg??'—']])+'<h2>الأعمار</h2>'+rt([{l:'الفئة',k:'l'},{l:'العدد',n:1,k:'n'}],MT_BANDS.map((b,i)=>({l:b[0],n:s.bands[i]})))+'<h2>السجل</h2>'+rt(mtCols(),L))};
 A.mtRepP=id=>{const x=mtX(id);repWin('🕊 '+mtTitle(x)+' '+x.name,x.g==='f'?'رحمها الله وأسكنها فسيح جناته':'رحمه الله وأسكنه فسيح جناته',(x.photo?`<div style="text-align:center"><img src="${x.photo}" alt="" style="width:150px;border-radius:14px"></div>`:'')+rt([{l:'البيان',k:'a'},{l:'',k:'b'}],[['الرقم',mtNo(x)],['صلة القرابة',x.kin],['العائلة',x.fam],['الميلاد',mtDob(x)],['مكان الميلاد',x.pob],['الوفاة',x.dod],['مكان الوفاة',x.pod],['العمر',mtAge(x)??''],['السبب',x.cause],['مكان الدفن',x.burial],['ملاحظات',x.note]].filter(r=>r[1]).map(r=>({a:r[0],b:r[1]}))))};
 const MT_XH=['م','الاسم','الرقم','الجنس','صلة القرابة','العمر عند الوفاه','تاريخ الميلاد','تاريخ الوفاه','اسم العائلة','مكان الميلاد','مكان الوفاه','سبب الوفاة','مكان الدفن','ملاحظات'];
@@ -3755,7 +3764,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .mttb th button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0;white-space:nowrap}.mttb .mtx{flex-direction:row}
 .mtalb{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.mtalb button{display:flex;flex-direction:column;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:14px 8px;font:inherit;cursor:pointer;text-align:center}.mtalb b{font-size:13.5px}.mtalb small{color:var(--mut)}
 .mtg{margin-bottom:14px}.mtg summary{display:flex;gap:10px;align-items:baseline;cursor:pointer;padding:8px 12px;background:var(--sunk);border-radius:11px;margin-bottom:8px}.mtg summary b{font-family:var(--fh);font-size:17px}.mtg summary span{color:var(--mut);font-size:12.5px}
-.mtav{flex:none;border-radius:50%;object-fit:cover;display:inline-grid;place-items:center;background:#dbe6ec;color:#2d4250;font-weight:700}.mtav.f{background:#f1dfe7;color:#7a3f5b}.mtph{display:flex;gap:14px;align-items:center;margin:12px 0}.mtph h2{margin:0}
+.mtav{flex:none;border-radius:50%;object-fit:cover;display:inline-grid;place-items:center;align-content:center;text-align:center;line-height:1.25;background:#0b0b0d;color:#f3efe4;font-weight:600;font-family:var(--fh)}.mtav.no{border:1px solid #3a3a40}.mtnm{display:inline-flex;gap:10px;align-items:center;text-align:start}#mtz{position:fixed;z-index:300;pointer-events:none;background:var(--card);padding:6px;border-radius:18px;box-shadow:0 14px 44px rgba(0,0,0,.4)}#mtz .mtav{border-radius:13px;width:auto;height:auto;display:block;object-fit:contain}#mtz .mtav.no{display:grid}.mtph{display:flex;gap:14px;align-items:center;margin:12px 0}.mtph h2{margin:0}
 </style>`);
 
 /* ========= 🌐 تعبئة بيانات المتوفى من خبر أو نعي (لصق النص والصورة) ========= */
@@ -4070,7 +4079,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L65';
+const APP_VER='L66';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
