@@ -4029,9 +4029,14 @@ const PX_L={p:'👤 جهات التعامل',f:'🌳 إرث العائلة',t:'�
 const pxKey=r=>r.s+':'+r.id,pxPair=(a,b)=>[a,b].sort().join('|');
 const pxNum=v=>{const x=arDig(String(v||'')).replace(/[^0-9a-z]/gi,'').toUpperCase();return x.length>=5&&/\d/.test(x)&&!/^0+$/.test(x)?x:''};
 const pxW=s=>String(s||'').replace(/[ً-ْـ]/g,'').replace(/رحم(ه|ها)\s+الله|المرحوم(ة)?|[()«»"'،,.#-]/g,' ').replace(/(^|\s)(عبد|ابو|أبو|ام|أم)\s+/g,'$1$2').split(/\s+/).filter(w=>w&&!/^(بن|ابن|بنت|الحاج|الحاجة|حاج|حجة|السيد|السيدة)$/.test(w)).map(w=>{w=nz(w);return /^ال.{3,}/.test(w)&&w!=='الله'?w.slice(2):w}).filter(Boolean);
-/* 2 = نفس الاسم، 1 = قريب، 0 = لا */
+/* نفس الكلمة، أو فرق حرف واحد بكلمة من 4 حروف وأكثر */
+const pxEq=(u,v)=>!!u&&!!v&&(u===v||(u.length>3&&u.length===v.length&&lev(u,v)<=1));
+/* كم كلمة مشتركة (الاسم الأول لازم يتطابق) */
+function pxShare(a,b){if(a[0]!==b[0])return 0;const r=b.slice(1);let n=1;a.slice(1).forEach(w=>{const i=r.findIndex(v=>pxEq(w,v));if(i>=0){r.splice(i,1);n++}});return n}
+/* 2 = نفس الاسم، 1 = قريب (كل الاسم الأقصر موجود، أو الأول والأب، أو 3 أسماء مشتركة)، 0 = لا */
 function pxCmp(a,b){const x=a.join(''),y=b.join('');if(!x||!y)return 0;if(x===y)return x.length>1?2:0;if(a[0]!==b[0]||a.length<2||b.length<2)return 0;
   const [s,l]=a.length<=b.length?[a,b]:[b,a];if(s.length<l.length&&s[s.length-1]===l[l.length-1]){let i=0;l.forEach(w=>{if(w===s[i])i++});if(i===s.length)return 1}
+  if(pxEq(a[1],b[1])||pxShare(a,b)>=3)return 1;
   return a.length===b.length&&x.length>=6&&y.length>=6&&lev(x,y)<=1?1:0}
 function pxAll(){const o=[],add=(s,id,ns,dob,ids,raw,fa)=>{const dod=s==='h'||s==='c'?'':raw.dodA?'':raw.dod||'';const n=ns.filter(Boolean);if(id&&n.length)o.push({s,id,nm:n[0],ns:[...new Set(n)].map(pxW),dob:dob||'',dod,ids:[...new Set((ids||[]).map(pxNum).filter(Boolean))],raw,fa})},dn={};
   (S.docs||[]).forEach(d=>{if(d.person&&d.num)(dn[d.person]=dn[d.person]||[]).push(d.num)});const card={};(S.reg||[]).forEach(c=>{if(c.pid)card[c.pid]=c});
@@ -4053,16 +4058,18 @@ let PX=null;function pxIdx(fresh){if(!fresh&&PX&&PX.S===S&&PX.e===UI.edN)return 
 /* تواريخ بعيدة = شخصين. سنة بس (01-01) أو متوفى: فرق لحد 3 سنين مقبول لأن القيد غير الفعلي */
 const pxFar=(a,b,loose)=>{if(!a||!b||a===b)return false;return loose||/-01-01$/.test(a)||/-01-01$/.test(b)?Math.abs(+a.slice(0,4)-+b.slice(0,4))>3:true};
 const pxDiff=(a,b)=>pxFar(a.dob,b.dob,a.dod||b.dod||a.s==='m'||b.s==='m')||pxFar(a.dod,b.dod,1);
-/* نفس يوم الوفاة + نفس الاسم الأول + اسم مشترك ثاني على الأقل (حتى لو في غلطة كتابة) */
-const pxDead=(a,b,x,y)=>!!(a.dod&&a.dod===b.dod&&x.some(u=>y.some(v=>u.length>1&&v.length>1&&u[0]===v[0]&&u.slice(1).some(w=>v.slice(1).includes(w)))));
+/* نفس يوم الوفاة أو الميلاد + نفس الاسم الأول + اسم مشترك ثاني على الأقل (حتى لو في غلطة كتابة) */
+const pxDead=(a,b,x,y)=>!!((a.dod&&a.dod===b.dod)||(a.dob&&a.dob===b.dob&&!/-01-01$/.test(a.dob)))&&x.some(u=>y.some(v=>pxShare(u,v)>1));
+/* الاسم الأول + العائلة + نفس سنة الميلاد */
+const pxYear=(a,b,x,y)=>!!(a.dob&&b.dob&&a.dob.slice(0,4)===b.dob.slice(0,4))&&x.some(u=>y.some(v=>u.length>1&&v.length>1&&u[0]===v[0]&&pxEq(u[u.length-1],v[v.length-1])));
 /* مين بيشبه هالاسم؟ in={name(s),dob,ids,fa} · self=مفتاح السجل نفسه عند التعديل */
 function pxFind(kind,inp,self){const X=pxIdx(true),me=self&&X.K.get(self),ns=[].concat(inp.name||[]).filter(Boolean).map(pxW).filter(w=>w.length),ids=(inp.ids||[]).map(pxNum).filter(Boolean),out=new Map();
   X.L.forEach(r=>{if(me&&(r.g===me.g||X.no.has(pxPair(self,pxKey(r)))))return;if(kind==='h'?r.s!=='h':r.s==='h')return;let lv=0;
     if(ids.some(i=>r.ids.includes(i)))lv=4;else{if(pxDiff(inp,r))return;let c=0;ns.forEach(a=>r.ns.forEach(b=>{let v=pxCmp(a,b);if(a.length===1&&b.length===1&&r.s!==kind)v=0;if(r.s==='t'&&b.length===1)v=inp.fa&&kind==='t'&&r.fa===inp.fa&&a[0]===b[0]?2:0;if(!v&&kind==='p'&&r.s==='p'&&a[0]===b[0]&&a[0].length>2&&(a.length===1||b.length===1))v=1;c=Math.max(c,v)}));
-      const dd=pxDead(inp,r,ns,r.ns);if(!c&&!dd)return;lv=c===2?(inp.dob&&inp.dob===r.dob?3:dd?3:2):dd?3:1}
+      const dd=pxDead(inp,r,ns,r.ns);if(!c&&!dd&&!pxYear(inp,r,ns,r.ns))return;lv=dd?3:c===2?(inp.dob&&inp.dob===r.dob?3:2):1}
     const e=out.get(r.g);if(!e||e.lv<lv)out.set(r.g,{lv,r,g:X.G.get(r.g)})});
   return [...out.values()].sort((a,b)=>b.lv-a.lv||(a.r.s===kind?-1:1)).slice(0,6)}
-const PX_T={4:['🔴 نفس رقم الهوية أو الجواز: هذا نفس الشخص','neg'],3:['🔴 الاسم والتاريخ متطابقين: غالباً نفس الشخص','neg'],2:['🟠 نفس الاسم',''],1:['🟡 اسم قريب','']};
+const PX_T={4:['🔴 نفس رقم الهوية أو الجواز: هذا نفس الشخص','neg'],3:['🔴 الاسم والتاريخ متطابقين: غالباً نفس الشخص','neg'],2:['🟠 نفس الاسم',''],1:['🟡 اسم قريب (أو نفس الأول والعائلة وسنة الميلاد)','']};
 const pxSec=g=>[...new Set(g.map(r=>PX_L[r.s]))].join(' · ');
 /* → null إلغاء · {go:1} شخص ثاني · {m} نفسه */
 function pxAsk(M,name){return new Promise(res=>{UI.res=res;const pick=v=>{const r=UI.res;dlgClose();r&&r(v)};UI.pxPick=i=>pick(i<0?{go:1}:{m:M[i]});
@@ -4100,7 +4107,7 @@ async function pxQuick(name){const M=pxFind('p',{name});if(!M.length)return{afte
 /* 🔁 موجود كمان بـ */
 function pxAlso(key){const X=pxIdx(),me=X.K.get(key);if(!me)return[];if(X.C.has(key))return X.C.get(key);const o=new Map();X.G.get(me.g).forEach(r=>{if(r!==me)o.set(pxKey(r),{r,sure:1})});
   me.ns.filter(w=>w.length>1).forEach(w=>(X.N.get(w.join(''))||[]).forEach(r=>{const k=pxKey(r);if(r===me||o.has(k)||pxDiff(me,r)||X.no.has(pxPair(key,k)))return;o.set(k,{r,sure:0})}));
-  new Set(me.ns.filter(w=>w.length>1).map(w=>w[0])).forEach(n=>(X.FW.get(n)||[]).forEach(r=>{const k=pxKey(r);if(r===me||r.s===me.s||o.has(k)||pxDiff(me,r)||X.no.has(pxPair(key,k)))return;if(pxDead(me,r,me.ns,r.ns)||me.ns.some(u=>u.length>2&&r.ns.some(v=>v.length>2&&pxCmp(u,v))))o.set(k,{r,sure:0})}));
+  new Set(me.ns.filter(w=>w.length>1).map(w=>w[0])).forEach(n=>(X.FW.get(n)||[]).forEach(r=>{const k=pxKey(r);if(r===me||r.s===me.s||o.has(k)||pxDiff(me,r)||X.no.has(pxPair(key,k)))return;if(pxDead(me,r,me.ns,r.ns)||me.ns.some(u=>u.length>2&&r.ns.some(v=>v.length>2&&pxCmp(u,v)&&pxShare(u,v)>2)))o.set(k,{r,sure:0})}));
   const out=[...o.values()];X.C.set(key,out);return out}
 function pxTag(key,links){const A_=pxAlso(key),own=A_.some(x=>x.r.s===key[0]),seen=new Set(),L=A_.filter(x=>x.r.s!==key[0]&&!seen.has(x.r.s)&&seen.add(x.r.s));if(!L.length&&!own)return'';
   return `<span class="pxt">${own?'<b class="neg" title="نفس الاسم مسجّل مرة ثانية بهالقسم">⚠️ مكرر هون</b>':''}${L.length?'<small>🔁 '+(links?'موجود كمان بـ':'كمان بـ')+':</small>'+L.map(x=>links?`<button type="button" class="pill" onclick="event.stopPropagation();A.pxOpen('${esc(pxKey(x.r)).replace(/'/g,'')}')" title="${x.sure?'مربوط':'بنفس الاسم'}">${PX_L[x.r.s]}${x.sure?'':' ؟'}</button>`:`<i title="${x.sure?'مربوط':'بنفس الاسم'}">${PX_L[x.r.s]}${x.sure?'':' ؟'}</i>`).join(''):''}</span>`}
@@ -4134,7 +4141,7 @@ function rgDup(){const sg=S,e=UI.edN;if(RGD&&RGD.S===sg&&RGD.e===e&&RGD.n===RG()
   const L=RG().filter(c=>!c.arch).map(c=>{const f=rgRec(c,'f'),t=rgRec(c,'t'),m=rgRec(c,'m'),ns=[c.name,c.full,c.nameEn,f&&f.short,f&&f.nameP,m&&m.name].filter(Boolean),tw=t&&!t.full?pxW(t.name).join(''):'';return{c,ns:[...new Map(ns.map(x=>{const w=pxW(x);return[w.join(' '),w]})).values()].filter(w=>w.length&&!(w.length===1&&w[0]===tw)),ids:[c.idNo,c.pass].map(pxNum).filter(Boolean)}});
   const B=new Map(),put=(k,x)=>{if(!B.has(k))B.set(k,[]);B.get(k).push(x)},o=new Map();L.forEach(x=>{new Set(x.ns.map(w=>w[0])).forEach(k=>put('n'+k,x));x.ids.forEach(i=>put('i'+i,x))});
   B.forEach((G,k)=>{for(let i=0;i<G.length;i++)for(let j=i+1;j<G.length;j++){const x=G[i],y=G[j],a=x.c,b=y.c;if(a===b||!rgCanJoin(a,b)||(a.nomg||[]).includes(b.id)||(b.nomg||[]).includes(a.id)||pxNoR(a,b))continue;let lv=0;
-    if(k[0]==='i')lv=4;else{if(pxFar(a.dob,b.dob,a.dod||b.dod||a.mId||b.mId)||pxFar(a.dod,b.dod,1)||(a.g&&b.g&&a.g!==b.g))continue;x.ns.forEach(u=>y.ns.forEach(v=>{const q=pxCmp(u,v);if(q===2&&u.length===1&&u[0].length<4)return;lv=Math.max(lv,q)}));const dd=pxDead(a,b,x.ns,y.ns);if(!lv&&!dd)continue;if(dd)lv=3;if(lv===2&&((a.dob&&a.dob===b.dob&&!rgRough(a.dob))||(a.dod&&a.dod===b.dod)))lv=3}
+    if(k[0]==='i')lv=4;else{if(pxFar(a.dob,b.dob,a.dod||b.dod||a.mId||b.mId)||pxFar(a.dod,b.dod,1)||(a.g&&b.g&&a.g!==b.g))continue;x.ns.forEach(u=>y.ns.forEach(v=>{const q=pxCmp(u,v);if(q===2&&u.length===1&&u[0].length<4)return;lv=Math.max(lv,q)}));const dd=pxDead(a,b,x.ns,y.ns);if(!lv&&!dd&&!pxYear(a,b,x.ns,y.ns))continue;lv=lv||1;if(dd)lv=3;if(lv===2&&((a.dob&&a.dob===b.dob&&!rgRough(a.dob))||(a.dod&&a.dod===b.dod)))lv=3}
     const key=pxPair(a.id,b.id),old=o.get(key);if(!old||old.lv<lv){const r=a.pid||a.no<b.no&&!b.pid?[a,b]:[b,a];r.lv=lv;o.set(key,r)}}});
   const out=[...o.values()].sort((x,y)=>y.lv-x.lv||x[0].no-y[0].no);RGD={S:sg,e,n:RG().length,o:out};return out}
 /* اسم الأب من الشجرة أو من الاسم الكامل، الصلة، سنوات الميلاد والوفاة */
@@ -4460,7 +4467,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L73';
+const APP_VER='L74';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
