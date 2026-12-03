@@ -469,7 +469,7 @@ async function dbxConflict(txt){
   if(UI.inConflict)return;UI.inConflict=1;
   const keepMine=await ask('ملف البيانات انعدّل من جهاز ثاني بعد ما فتحته هنا. لو حمّلت نسخة الجهاز الثاني، التعديلات اللي سوّيتها هنا من آخر حفظ بتضيع. ولو كتبت فوقها، تضيع تعديلات الجهاز الثاني.',{title:'⚠️ تعارض في الحفظ',ok:'اكتب تعديلاتي فوقها',cancel:'حمّل نسخة الجهاز الثاني'});
   UI.inConflict=0;
-  if(keepMine){try{await dbxUpload(txt,true);dirty=false;setSt('محفوظ ☁️ ✓')}catch(e){setSt('ما انحفظ',1)}}
+  if(keepMine){try{await dbxUpload(txt,true);dirty=false;idbDel('pend');setSt('محفوظ ☁️ ✓')}catch(e){setSt('ما انحفظ',1)}}
   else await dbxReload(true);
 }
 async function dbxReload(manual){
@@ -499,25 +499,25 @@ const dbxImport=async()=>{
     DBX.rev=ex;await dbxUpload(t,!!ex);E('');toast('✓ انرفع الملف إلى Dropbox');screenLogin()}catch(e){if(e&&e.message)E('تعذّر الرفع: '+e.message)}
 };
 async function persist(){
-  if(!S||!DEK||!FILE)return;
+  if(!S||!DEK||!FILE)return;const edN=UI.edN;
   if(FILE.vault&&V&&VDEK)FILE.vault.d=await aesEnc(VDEK,te.encode(JSON.stringify(V)));
   FILE.d=await aesEnc(DEK,te.encode(JSON.stringify(S)));
-  const txt=JSON.stringify(FILE);
+  const txt=JSON.stringify(FILE),dNow=FILE.d;
   if(MODE==='dbx'){
     UI.upQ=(UI.upQ||Promise.resolve()).then(async()=>{
       setSt('جاري الحفظ ☁️…');
-      try{await dbxUpload(txt);dirty=false;setSt('محفوظ ☁️ ✓');clearTimeout(UI.retryT)}
-      catch(e){if(e.conflict)return dbxConflict(txt);
+      try{await dbxUpload(txt);if(UI.edN===edN)dirty=false;setSt('محفوظ ☁️ ✓');clearTimeout(UI.retryT);idbDel('pend')}
+      catch(e){if(e.conflict){await snapAdd(dNow,'قبل تعارض الحفظ');return dbxConflict(txt)}await idbSet('pend',{d:dNow,at:Date.now(),rev:DBX.rev});
         setSt(e.auth?'انتهى الربط مع Dropbox':'ما انحفظ: بدون إنترنت؟ بنعيد المحاولة',1);clearTimeout(UI.retryT);if(!e.auth)UI.retryT=setTimeout(()=>{if(dirty)persist()},15000)}
     });return UI.upQ;
   }
   if(FH){
-    try{const w=await FH.createWritable();await w.write(txt);await w.close();dirty=false;setSt('محفوظ ✓')}
+    try{const w=await FH.createWritable();await w.write(txt);await w.close();if(UI.edN===edN)dirty=false;setSt('محفوظ ✓')}
     catch(e){setSt('فشل الحفظ – اضغط حفظ',1)}
   }else{setSt('غير محفوظ – نزّل نسخة',1)}
 }
 function setSt(t,bad){const e=$('#savest');if(e){e.textContent=t;e.className='pill'+(bad?' bad':'')}}
-function save(){dirty=true;setSt('جاري الحفظ…');clearTimeout(saveT);saveT=setTimeout(persist,500)}
+function save(){dirty=true;UI.edN=(UI.edN||0)+1;setSt('جاري الحفظ…');clearTimeout(saveT);saveT=setTimeout(persist,500)}
 function download(){if(!FILE)return;const b=new Blob([JSON.stringify(FILE)],{type:'application/octet-stream'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Jourish_Personal_'+today()+'.data';a.click();if(S){S.settings.lastBackup=today();save()}}
 
 /* ========= شاشات الدخول ========= */
@@ -875,7 +875,7 @@ function monthLabel(k){const[y,m]=k.split('-');return MON[+m]+' '+y.slice(2)}
 function groupSum(rows,keyF,valF=r=>r.amt){const m={};rows.forEach(r=>{const k=keyF(r);m[k]=(m[k]||0)+(+valF(r)||0)});return m}
 
 function sumBox(main,items,brks=[]){items=items.filter(Boolean);
-  return `<section class="sumbox"><div class="sgrid" style="--n:${items.length}"><div class="smain ${main.bad?'bad':''}"><small>${main.l}</small><b>${main.v}</b>${main.s?`<span>${main.s}</span>`:''}</div>${items.map(i=>`<div><small>${i.l}</small><b class="${i.c||''}">${i.v}</b>${i.s?`<span>${i.s}</span>`:''}</div>`).join('')}</div>${brks.join('')}</section>`}
+  return `<section class="sumbox"><div class="sgrid" style="--n:${items.length}"><div class="smain ${main.bad?'bad':''}"><small>${main.l}</small><b>${bdiN(main.v)}</b>${main.s?`<span>${main.s}</span>`:''}</div>${items.map(i=>`<div><small>${i.l}</small><b class="${i.c||''}">${bdiN(i.v)}</b>${i.s?`<span>${i.s}</span>`:''}</div>`).join('')}</div>${brks.join('')}</section>`}
 function chipsRow(title,pairs,{tot,on,unit=''}={}){if(!pairs.length)return '';
   return `<div class="sbrk"><span class="mut">${title}:</span>${pairs.map(([k,v])=>`<button type="button" class="sch" ${on?`onclick="${on(k)};render()" title="فلترة"`:'style="cursor:default"'}><span>${esc(k)}</span><b>${fmt(v)}${unit}</b>${tot?`<i>${Math.round(v/tot*100)}%</i>`:''}</button>`).join('')}</div>`}
 const sortedPairs=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
@@ -1382,7 +1382,7 @@ function getAlerts(){
   const lb=c.lastBackup,age=lb?Math.floor((Date.now()-new Date(lb))/864e5):null;if(!lb||age>30)A_('',lb?`آخر نسخة احتياطية قبل ${age} يوم`:'ما فيه نسخة احتياطية يدوية',"download()");
   return al;
 }
-const attHTML=al=>al.map(a=>`<div class="att ${a.lvl}" onclick="${esc(a.act)};$('#belldrop')&&$('#belldrop').classList.add('hide')"><i>${a.lvl==='bad'?'⛔':'⚠️'}</i><span>${esc(a.msg)}</span></div>`).join('');
+const attHTML=al=>al.map(a=>`<div class="att ${a.lvl}" onclick="${esc(a.act)};$('#belldrop')&&$('#belldrop').classList.add('hide')"><i>${a.lvl==='bad'?'⛔':'⚠️'}</i><span>${bdiN(esc(a.msg))}</span></div>`).join('');
 A.bell=ev=>{ev.stopPropagation();const d=$('#belldrop'),al=getAlerts();d.innerHTML=`<div style="font-family:var(--fh);font-weight:600;padding:4px 4px 8px">التنبيهات</div>`+(al.length?attHTML(al):'<div class="alert ok">ما فيه تنبيهات ✓</div>')+bellFoot();d.classList.toggle('hide')};
 document.addEventListener('click',()=>{const d=$('#belldrop');if(d)d.classList.add('hide')});
 
@@ -1403,7 +1403,7 @@ function feedItems(n){return byDate(S.tx.filter(txCountryOK)).slice(0,n).map(t=>
   return{ic:ta&&!fa?'n':fa&&!ta?'o':'',t:t.desc||tyL(t.type),sub:[t.date,[legName(t.frm),legName(t.to)].filter(Boolean).join(' ➜ ')||t.cat].filter(Boolean).join(' · '),amt:legAmt(t.frm||t.to),id:t.id}})}
 R.dash=()=>{
   const D=dashData(),al=getAlerts();
-  const kpi=(l,v,sub,act)=>`<button class="kpi" onclick="${act}"><small>${l}</small><b>${v}</b><span>${sub}</span></button>`;
+  const kpi=(l,v,sub,act)=>`<button class="kpi" onclick="${act}"><small>${l}</small><b>${bdiN(v)}</b><span>${sub}</span></button>`;
   const debt=D.pl.filter(x=>x.n>0).sort((a,b)=>b.n-a.n).slice(0,6),cred=D.pl.filter(x=>x.n<0).sort((a,b)=>a.n-b.n).slice(0,6);
   const hb=(arr,col)=>arr.length?arr.map(x=>`<div style="display:grid;grid-template-columns:minmax(90px,140px) 1fr 80px;gap:8px;align-items:center;margin:5px 0;cursor:pointer" data-a="person" data-id="${x.p.id}"><span style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.p.name)}</span><div class="bar"><i style="width:${Math.abs(x.n)/Math.abs(arr[0].n)*100}%;background:${col}"></i></div><span class="n" style="direction:ltr;text-align:left;font-size:12.5px">${fmt(Math.abs(x.n),0)}</span></div>`).join(''):'<div class="mut">لا يوجد</div>';
   const cashI=Object.keys(D.cash).map(c=>({l:ctry(c),v:Math.max(0,D.cash[c])})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
@@ -1421,6 +1421,7 @@ R.dash=()=>{
    <section class="panel"><h3>آخر الحركات</h3><div class="feed">${fd.map(x=>`<div class="fi" onclick="C.tx.edit('${x.id}')"><i class="${x.ic}">${x.ic==='n'?'↑':x.ic==='o'?'↓':'⇄'}</i><div>${esc(x.t)}<small>${esc(x.sub)}</small></div><b>${esc(x.amt)}</b></div>`).join('')||'<div class="mut">لا يوجد</div>'}</div></section>
    <section class="panel"><h3>الحركة آخر 6 شهور <span class="mut" style="font-weight:400;font-size:12.5px">بالدرهم · وارد وصادر الحسابات</span></h3>${bars(D.months.flatMap(m=>[{l:monthLabel(m.k)+' ↑',v:Math.round(m.in),c:'#2f7a5b'},{l:'↓',v:Math.round(m.out),c:'#7a1f33'}]),{h:120})}</section>
   </div><div class="dcol">
+   ${monthPanel()}
    ${hbDash()}
    ${members().length?(()=>{const mk=monthKey(),M=members().map(p=>[p,sum(memTx(p.id).filter(t=>ym(t.date)===mk),memAmt)]);return `<section class="panel" style="cursor:pointer" onclick="go('family')"><h3>👨‍👩‍👧 مصروف العائلة هالشهر <b style="float:left">${fmt(sum(M,x=>x[1]),0)} د</b></h3><div class="sumlist">${M.filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>`<div><span>${esc(x[0].name)}</span><b>${fmt(x[1],0)}</b></div>`).join('')||'<div><span class="mut">ما فيه مصاريف هالشهر</span><b></b></div>'}</div></section>`})():''}
    <section class="panel"><h3>إضافة سريعة</h3><div class="quick">${quick}</div><a class="lnk" onclick="go('entry')">كل أنواع الإدخال ←</a></section>
@@ -1688,7 +1689,7 @@ R.settings=()=>{const c=cfgS(),T=ST.stab;
   if(T==='security')return tabs+navSw+`<div class="grid2"><section class="panel"><h3>الحساب</h3><label for="s_em">إيميل الاسترجاع</label><input id="s_em" dir="ltr" value="${esc(c.email||'')}"><label for="s_lk">القفل التلقائي بعد (دقائق)</label><input type="number" id="s_lk" value="${c.lockMin||10}">
     <div class="dft" style="padding:0;margin-top:10px"><button class="btn sm" onclick="A.saveSet()">حفظ</button><button class="btn sec sm" onclick="A.chgPw()">تغيير الباسورد</button><button class="btn sec sm" onclick="A.newRec()">مفتاح استرجاع جديد</button>${pkSetHTML()}</div></section>
    <section class="panel"><h3>الحفظ والنسخ</h3><div class="mut" style="font-size:13px;line-height:1.8">${MODE==='dbx'?'☁️ البيانات محفوظة مشفّرة على Dropbox وبتتزامن مع الجوال.':'📁 البيانات محفوظة بملف على هذا الكمبيوتر.'}<br>آخر نسخة احتياطية يدوية: ${esc(c.lastBackup||'—')}</div>
-    <div class="dft" style="padding:0;margin-top:10px"><button class="btn sec sm" onclick="download()">⬇ نسخة احتياطية مشفّرة</button><button class="btn sec sm" onclick="persist()">حفظ الآن</button>${MODE==='dbx'?'<button class="btn sec sm" onclick="dbxReload(true)">↻ حمّل آخر نسخة</button><button class="btn red sm" onclick="dbxUnlink()">قطع ربط Dropbox</button>':'<button class="btn sm" onclick="A.toDbx()">☁️ انقل البيانات لـ Dropbox</button>'}</div></section></div>`;
+    <div class="dft" style="padding:0;margin-top:10px"><button class="btn sec sm" onclick="download()">⬇ نسخة احتياطية مشفّرة</button>${snapBtn()}<button class="btn sec sm" onclick="persist()">حفظ الآن</button>${MODE==='dbx'?'<button class="btn sec sm" onclick="dbxReload(true)">↻ حمّل آخر نسخة</button><button class="btn red sm" onclick="dbxUnlink()">قطع ربط Dropbox</button>':'<button class="btn sm" onclick="A.toDbx()">☁️ انقل البيانات لـ Dropbox</button>'}</div></section></div>`;
   if(T==='data')return tabs+`<section class="panel"><h3>تصدير (غير مشفّر)</h3><div class="dft" style="padding:0"><button class="btn sec sm" onclick="A.csvTx()">السجل CSV</button><button class="btn sec sm" onclick="csv('people')">جهات التعامل CSV</button><button class="btn sec sm" onclick="csv('accounts')">الحسابات CSV</button></div><div class="note">ملفات CSV مش مشفّرة. احذفها بعد الاستخدام.</div></section>
    ${S.legacyHome?`<section class="panel" style="margin-top:12px"><h3>نسخة الحبايل القديمة</h3><div class="mut" style="font-size:13px;line-height:1.8">كان فيه نسخة منسوخة من بيانات الحبايل داخل هذا الملف (${(S.legacyHome.data.expenses||[]).length} مصروف). صارت محفوظة جانباً وما بتنعرض، لأن الحبايل إله تطبيقه وبياناته على Dropbox. بالمرحلة الجاية بينربط ملخصه مباشرة.</div><div class="dft" style="padding:0;margin-top:8px"><button class="btn red sm" onclick="A.dropLegacy()">حذف النسخة القديمة</button></div></section>`:''}`;
   return tabs+banksPanel()+`<section class="panel"><div class="mut" style="font-size:12.5px;margin-bottom:6px">اكتب الاسم واضغط إضافة (أو Enter). اضغط على الاسم لتعديله (بيتعدّل بكل السجلات)، و✕ للحذف. الرقم الصغير = عدد مرات الاستخدام.</div><div class="grid2"><div>${chips('tags')}${chips('rels')}${chips('countries')}</div><div>${chips('currencies')}${chips('cats')}${chips('docTypes')}${chips('occTypes')}${chips('occRoles')}${chips('memCats')}${(tripCats(),chips('tripCats'))}${(eduCats(),chips('eduCats'))}${(carCats(),chips('carCats'))}</div></div></section>`};
@@ -1711,7 +1712,7 @@ A.sRun=()=>{
   const raw=$('#sq').value.trim(),q=nz(raw),dig=raw.replace(/[,\s]/g,''),isNum=/^\d+(\.\d+)?$/.test(dig),n=isNum?parseFloat(dig):null;
   const m=(txt,...amts)=>!q?false:(nz(txt).includes(q)||(isNum&&amts.some(a=>a!=null&&(Math.abs(+a-n)<0.5||String(Math.round(+a)).includes(dig)))));
   const G=[];const add=(g,items)=>{if(items.length)G.push([g,items.slice(0,6),items.length])};
-  const cmds=[...Object.keys(TY).map(k=>[TY[k].ic,TY[k].l,()=>openEntry(null,{type:k})]),['👤','شخص جديد',()=>C.people.add()],['🪪','وثيقة جديدة',()=>C.docs.add()],['🏦','حساب بنكي جديد',()=>C.accounts.add()],['◐','الوضع الليلي',()=>A.theme()],['⬇','نسخة احتياطية مشفّرة',()=>download()],['🔒','قفل',()=>A.lock()]];
+  const cmds=[...Object.keys(TY).map(k=>[TY[k].ic,TY[k].l,()=>openEntry(null,{type:k})]),['👤','شخص جديد',()=>C.people.add()],['🪪','وثيقة جديدة',()=>C.docs.add()],['🏦','حساب بنكي جديد',()=>C.accounts.add()],['◐','الوضع الليلي',()=>A.theme()],['🙈','إخفاء / إظهار المبالغ',()=>A.hid()],['🛟','نسخ الأمان',()=>A.snaps()],['⬇','نسخة احتياطية مشفّرة',()=>download()],['🔒','قفل',()=>A.lock()]];
   add('أوامر',(q?cmds.filter(c=>nz(c[1]).includes(q)):cmds.slice(0,4)).map(c=>({ic:c[0],t:c[1],run:c[2]})));
   add('الصفحات',PAGES.filter(p=>q&&nz(p[1]).includes(q)).map(p=>({ic:p[1].split(' ')[0],t:p[1].replace(/^\S+\s/,''),run:()=>go(p[0])})));
   add('الناس',S.people.filter(p=>m([p.name,p.rel,p.tag,p.phone].join(' '))).map(p=>{const b=partyBals(p);return{ic:'👤',t:p.name,sub:[p.tag,ctry(p.country)].filter(Boolean).join(' · '),amt:Object.keys(b).map(c=>fmt(Math.abs(b[c]))+' '+c).join(' · '),run:()=>{ST.person=p.id;go('people');render()}}}));
@@ -3506,8 +3507,8 @@ function mtopRender(){const top=document.querySelector('#app main .top');if(!top
   const tile=k=>{const p=k==='hb'?['','🏗','الحبايل']:lb(k);if(!p)return '';const inf=tileInfo(k);return `<button type="button" class="mtile ${page===k?'on':''}" onclick="UI.mG=null;${k==='hb'?"location.href='./#dash'":`go('${k}')`}"><i>${p[1]}</i><b>${esc(p[2])}</b>${inf?`<small>${esc(inf)}</small>`:''}</button>`};
   const sl=m.querySelector('.mtabs')?m.querySelector('.mtabs').scrollLeft:null,h=new Date().getHours();
   m.innerHTML=`<div class="mhd"><button type="button" class="mic" onclick="${home?'A.lock()':'UI.mG=null;history.back()'}" aria-label="${home?'قفل البرنامج':'رجوع'}">${home?'🔒':'›'}</button>
-    <div class="mtt">${home?`<b>${h<12?'صباح الخير':'مساء الخير'}</b><small>${UI.prevIn?'آخر دخول '+esc(UI.prevIn):'Jourish Life'}</small>`:`<b>${esc(pg?pg[1]:'')}</b><small id="msav">${esc(($('#savest')||{}).textContent||'')}</small>`}</div>
-    <button type="button" class="mic" onclick="A.search()" aria-label="بحث">🔍</button><button type="button" class="mic" onclick="A.bell(event)" aria-label="التنبيهات">🔔${n?`<em>${n}</em>`:''}</button>
+    <div class="mtt">${home?`<b>${h<12?'صباح الخير':'مساء الخير'}</b><small>${esc(hijri(new Date()).replace(' هـ',''))||'Jourish Life'}</small>`:`<b>${esc(pg?pg[1]:'')}</b><small id="msav">${esc(($('#savest')||{}).textContent||'')}</small>`}</div>
+    ${home?hidBtn('mic'):''}<button type="button" class="mic" onclick="A.search()" aria-label="بحث">🔍</button><button type="button" class="mic" onclick="A.bell(event)" aria-label="التنبيهات">🔔${n?`<em>${n}</em>`:''}</button>
     <button type="button" class="mic mob" onclick="$('#nav').classList.toggle('open')" aria-label="كل القوائم">☰</button></div>
    <div class="mtabs"><button type="button" class="mtab ${home&&!og?'on':''}" onclick="UI.mG=null;go('dash')">🏠 الرئيسية</button>${G.map(([g])=>`<button type="button" class="mtab ${g===og||(!og&&!home&&g===cur)?'on':''}" aria-expanded="${g===og}" onclick="UI.mG=${g===og?'null':`'${g}'`};mtopRender()">${esc(g)}</button>`).join('')}</div>
    ${grp?`<div class="mtiles">${grp[1].map(tile).join('')}</div>`:''}`;
@@ -3546,7 +3547,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>.hbcb{color:var(--amb);font
  #app main .top{height:0;min-height:0;padding:0!important;border:0;overflow:visible;backdrop-filter:none;-webkit-backdrop-filter:none;transform:none}
  #app main .top>*:not(.bellw),#app main .top .bellw>.icob,#app main .top .bellw>.dot{display:none!important}
  #mtop{display:block;position:sticky;top:0;z-index:40;color:#fff;background:repeating-radial-gradient(circle at 0 120%,rgba(255,255,255,.05) 0 1px,transparent 1px 11px),linear-gradient(135deg,#1b1a20,#33161f);padding:calc(8px + env(safe-area-inset-top,0px)) 12px 10px;border-bottom:4px solid #c9a063}
- .mhd{display:flex;align-items:center;gap:8px}.mtt{flex:1;min-width:0}.mtt b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mtt small{font-size:11.5px;opacity:.8}
+ .mhd{display:flex;align-items:center;gap:8px}.mtt{flex:1;min-width:0}.mtt b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mtt small{font-size:11.5px;opacity:.8;white-space:nowrap}
  .mic{position:relative;flex:none;width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#fff;font-size:19px;cursor:pointer;padding:0}
  .mic em{position:absolute;bottom:-5px;right:-5px;background:#c62828;color:#fff;font:700 11px/18px sans-serif;min-width:18px;border-radius:9px;padding:0 3px}
  .mtabs{display:flex;gap:8px;overflow-x:auto;margin-top:10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.mtabs::-webkit-scrollbar{display:none}
@@ -4011,6 +4012,18 @@ document.head.insertAdjacentHTML('beforeend',`<style>.mmhd{display:flex;align-it
 .mmm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px;color:var(--mut)}.mmp{display:inline-flex;gap:5px;align-items:center;background:var(--sunk);color:var(--ink);border-radius:20px;padding:4px 10px}.mmp img{width:20px;height:20px;border-radius:50%;object-fit:cover}.mmpx{display:inline-flex;align-items:center}.mmpx button,.mmpb{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:6px;min-height:32px}.mmpb{padding:0}
 .mmmd{display:flex;flex-wrap:wrap;gap:6px}.mmmd button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;font:inherit;font-size:18px;min-width:44px;min-height:42px;cursor:pointer}.mmmd .on{border-color:#a8527c;box-shadow:0 0 0 2px #a8527c55;background:var(--sunk)}.mmtx{white-space:pre-wrap;line-height:2.1;font-size:15.5px;overflow-wrap:anywhere;background:var(--sunk);border-radius:14px;padding:16px}@media(max-width:560px){.mmc{flex-direction:column;gap:6px}.mmd{width:auto;display:flex;gap:8px;align-items:center;text-align:start}}</style>`);
 
+/* ========= 📅 ملخص الشهر بالرئيسية: وارد وصادر هالشهر مقابل نفس الأيام من الشهر اللي قبله ========= */
+const hijri=d=>{try{return new Intl.DateTimeFormat('ar-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'long',year:'numeric'}).format(d).replace(/\s*هـ$/,'')+' هـ'}catch(e){return ''}};
+const dayLine=()=>{const d=new Date();return new Intl.DateTimeFormat('ar',{weekday:'long'}).format(d)+' ⁦'+d.getDate()+' '+MON[d.getMonth()+1]+' '+d.getFullYear()+'⁩'+(hijri(d)?' · ⁧'+hijri(d)+'⁩':'')};
+function monthSum(mk,upto){let inn=0,out=0;const cats={};S.tx.filter(txCountryOK).forEach(t=>{if(ym(t.date)!==mk||+String(t.date).slice(8,10)>upto)return;const fa=t.frm&&t.frm.kind==='acct',ta=t.to&&t.to.kind==='acct';
+  if(ta&&!fa)inn+=toAED(+t.to.amt||0,t.to.cur,t.date);
+  if(fa&&!ta){const v=toAED((+t.frm.amt||0)+(+t.fee||0),t.frm.cur,t.date);out+=v;const k=t.type==='exp'?(t.cat||'بدون تصنيف'):t.type==='t_pay'?'دفعات لأشخاص':tyL(t.type);cats[k]=(cats[k]||0)+v}});
+  return{inn,out,net:inn-out,cats}}
+function monthPanel(){const n=new Date(),d=n.getDate(),k=x=>iso(x).slice(0,7),pd=new Date(n.getFullYear(),n.getMonth()-1,1),a=monthSum(k(n),d),b=monthSum(k(pd),d);
+  const cmp=(x,y,goodUp)=>{if(y<1)return '';const p=Math.round((x-y)/y*100);if(!p)return '<small class="mut">زي الشهر اللي قبله</small>';return `<small class="${(p>0)===goodUp?'pos':'neg'}">${p>0?'▲ أكثر':'▼ أقل'} بـ ${Math.abs(p)}%</small>`};
+  const top=Object.entries(a.cats).sort((x,y)=>y[1]-x[1]).slice(0,3);
+  return `<section class="panel msum"><h3>📅 هالشهر <span class="mut" style="font-weight:400;font-size:12.5px">${esc(dayLine())}</span></h3><div class="sumlist"><div><span>↑ دخل حساباتك ${cmp(a.inn,b.inn,true)}</span><b class="pos">${fmt(a.inn,0)} د</b></div><div><span>↓ طلع منها ${cmp(a.out,b.out,false)}</span><b class="neg">${fmt(a.out,0)} د</b></div><div><span><b>الفرق</b></span><b class="${a.net<0?'neg':'pos'}"><bdi dir="ltr">${fmt(a.net,0)}</bdi> د</b></div></div>${top.length?`<div class="mut" style="font-size:12.5px;margin-top:8px">أكثر شي صرفت عليه: ${top.map(x=>esc(x[0])+' <b>'+fmt(x[1],0)+' د</b>').join('، ')}</div>`:''}<div class="mut" style="font-size:12px;margin-top:6px">المقارنة لنفس الأيام (1 – ${d}) من ${MON[pd.getMonth()+1]}.</div></section>`}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -4216,6 +4229,64 @@ document.addEventListener('scroll',e=>{if(CB&&!CB.box.contains(e.target)&&e.targ
 addEventListener('resize',()=>cbClose());addEventListener('hashchange',()=>cbClose());
 document.head.insertAdjacentHTML('beforeend',`<style>input[list],input[data-cb]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:left 10px center!important;padding-left:28px!important}input[list]::-webkit-calendar-picker-indicator{display:none!important}
 .cbx{position:fixed;z-index:400;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:5px;box-sizing:border-box}.cbo{padding:9px 12px;border-radius:8px;cursor:pointer;font-size:14px}.cbo:hover,.cbo.hi{background:var(--sunk)}.cbo.on{font-weight:700}</style>`);
+/* ========= 🛟 نسخ أمان على الجهاز: البيانات مشفّرة زي ما هي، وبدون أي باسورد معها ========= */
+const SNAP_MAX=7;
+async function idbDel(k){try{const d=await idb();await new Promise(r=>{const t=d.transaction('k','readwrite');t.objectStore('k').delete(k);t.oncomplete=t.onerror=t.onabort=r})}catch(e){}}
+const snapList=async()=>(await idbGet('snapL'))||[];
+let snapQ=Promise.resolve();
+function snapAdd(d,why,day){return snapQ=snapQ.then(async()=>{if(!d)return;const L=await snapList(),id='snap:'+Date.now()+'_'+L.length;await idbSet(id,d);const n=[{id,at:Date.now(),why,day:day||''},...L],keep=[],cnt={};
+  n.forEach(x=>{const g=x.day?'d':'s';cnt[g]=(cnt[g]||0)+1;if(cnt[g]<=(x.day?SNAP_MAX:5))keep.push(x)});
+  await idbSet('snapL',keep);for(const x of n)if(!keep.includes(x))await idbDel(x.id)}).catch(()=>{})}
+/* أول فتحة كل يوم: نسخة قبل ما تعدّل شي */
+async function snapDay(){if(!FILE||!FILE.d)return;const d=FILE.d,L=await snapList();if(!L.some(x=>x.day===today()))await snapAdd(d,'أول فتحة باليوم',today())}
+/* تعديلات ما وصلت Dropbox (انقطع النت): بتضل على الجهاز لحد ما ترجعها */
+async function pendCheck(){if(!DEK||MODE!=='dbx')return;const p=await idbGet('pend');if(!p||!p.d||dirty)return;
+  let st;try{st=JSON.parse(td.decode(await aesDec(DEK,p.d)))}catch(e){return}
+  const same=p.rev&&p.rev===DBX.rev,when=snapT(p.at);
+  const y=await ask('في تعديلات من '+when+' ما وصلت Dropbox (غالباً انقطع النت). '+(same?'ما حدا عدّل بعدها، فرجوعها آمن.':'⚠️ بس في تعديل ثاني انحفظ بعدها من جهاز ثاني، وإذا رجّعتها رح تنكتب فوقه.')+' إذا ما رجّعتها، بتلاقيها بالإعدادات ضمن نسخ الأمان.',{title:'🛟 تعديلات ما انحفظت',ok:'رجّعها',cancel:'مش هلق',danger:!same});
+  if(!S||!DEK)return;if(y){if(!same)await snapAdd(FILE.d,'قبل ما نرجّع التعديلات');S=st;S.settings=Object.assign(emptyState().settings,S.settings);migrate();save();render();toast('✓ رجعت التعديلات')}
+  else{await snapAdd(p.d,'تعديلات ما وصلت Dropbox');await idbDel('pend')}}
+const snapT=t=>{const d=new Date(t);return iso(d)+' '+d.toTimeString().slice(0,5)};
+A.snaps=async()=>{const L=await snapList();dlg(`<div class="dhd"><h3>🛟 نسخ الأمان على هالجهاز</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div><p class="dmsg">كل يوم أول ما تفتح البرنامج بتنحفظ نسخة لحالها (آخر ${SNAP_MAX} أيام). مشفّرة، وما بتطلع من الجهاز.</p>${L.map(x=>`<div class="snr"><div><b dir="ltr">${snapT(x.at)}</b><small>${esc(x.why)}</small></div><button type="button" class="btn sec sm" onclick="A.snapDl('${x.id}')">⬇ نزّل</button><button type="button" class="btn sm" onclick="A.snapBack('${x.id}')">↩ ارجع لها</button></div>`).join('')||'<div class="mut">لسا ما فيه نسخ.</div>'}<div class="dft"><button type="button" class="btn sec" onclick="dlgCancel()">إغلاق</button></div>`)};
+A.snapDl=async id=>{const d=await idbGet(id);if(!d)return;await saveFile(new Blob([JSON.stringify({...FILE,d})],{type:'application/octet-stream'}),'Jourish_'+today()+'.data')};
+A.snapBack=async id=>{const L=await snapList(),x=L.find(y=>y.id===id),d=await idbGet(id);if(!x||!d)return;
+  let st;try{st=JSON.parse(td.decode(await aesDec(DEK,d)))}catch(e){return info('هالنسخة بمفتاح قديم وما بتنفتح.')}
+  if(!(await ask('كل البيانات رح ترجع زي ما كانت بتاريخ '+snapT(x.at)+'. بنحفظ وضعك الحالي كمان، فبتقدر ترجع له.',{title:'↩ رجوع لنسخة قديمة',ok:'ارجع لها',danger:true})))return;
+  await snapAdd(await aesEnc(DEK,te.encode(JSON.stringify(S))),'قبل الرجوع لنسخة قديمة');S=st;S.settings=Object.assign(emptyState().settings,S.settings);migrate();save();render();toast('✓ رجعت البيانات لتاريخ '+snapT(x.at))};
+const snapBtn=()=>'<button class="btn sec sm" onclick="A.snaps()">🛟 نسخ الأمان</button>';
+{const en=A.enter;A.enter=()=>{en();setTimeout(()=>{snapDay();pendCheck()},1200)}}
+/* ========= 🙈 إخفاء المبالغ عن اللي جنبك (الشاشة بس؛ الطباعة والتصدير عاديين) ========= */
+const HD_RE=/[-+]?\d[\d,]*(?:\.\d+)?\s?(?:AED|JOD|ILS|USD|SAR|EUR|EGP|GBP|درهم|دينار|شيكل|دولار|ريال|₪|\$|د(?![\u0600-\u06FF]))/g;
+const hidOn=()=>document.body.classList.contains('hid');
+function hidWrap(root){if(!root||root.nodeType!==1)return;if(root.closest('#login,script,style,textarea,select,.hm,#paper'))return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),L=[];while(w.nextNode()){const n=w.currentNode;HD_RE.lastIndex=0;if(HD_RE.test(n.data)&&!n.parentElement.closest('script,style,textarea,select,.hm,#paper,svg'))L.push(n)}
+  L.forEach(n=>{const f=document.createDocumentFragment();let i=0;n.data.replace(HD_RE,(m,p)=>{f.append(n.data.slice(i,p));const s=document.createElement('bdi');s.className='hm';s.textContent=m;f.append(s);i=p+m.length});f.append(n.data.slice(i));n.replaceWith(f)})}
+const hidObs=new MutationObserver(ms=>{hidObs.disconnect();ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.isConnected)hidWrap(n.nodeType===1?n:n.parentElement)}));hidObs.takeRecords();hidObs.observe(document.body,{childList:true,subtree:true})});
+function hidSet(on,quiet){document.body.classList.toggle('hid',on);try{localStorage.setItem('jh_hid',on?'1':'')}catch(e){}hidObs.disconnect();if(on){hidWrap($('#app'));hidWrap($('#modal'));hidWrap($('#dlg'));hidObs.observe(document.body,{childList:true,subtree:true})}
+  document.querySelectorAll('.hidb').forEach(b=>{b.textContent=on?'🙈':'👁';b.setAttribute('aria-pressed',on)});if(!quiet)toast(on?'🙈 المبالغ مخفية على الشاشة':'👁 المبالغ ظاهرة')}
+A.hid=()=>hidSet(!hidOn());
+const hidBtn=cls=>`<button type="button" class="${cls} hidb" onclick="A.hid()" title="إخفاء / إظهار المبالغ" aria-label="إخفاء أو إظهار المبالغ" aria-pressed="${hidOn()}">${hidOn()?'🙈':'👁'}</button>`;
+{const t=document.querySelector('.top button[onclick="A.theme()"]');if(t)t.insertAdjacentHTML('beforebegin',hidBtn('icob'));let v='';try{v=localStorage.getItem('jh_hid')}catch(e){}if(v)hidSet(true,true)}
+document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&e.code==='KeyH'&&S){e.preventDefault();A.hid()}});
+/* ========= 📱 فلاتر الجوال بزر واحد ========= */
+function fltFold(){document.querySelectorAll('#page .tool').forEach((t,ix)=>{const F=[...t.children].filter(e=>e.matches('select,input[type=date],input[type=month]'));if(F.length<3||t.querySelector('.fltb'))return;
+  const k=page+ix,n=F.filter(e=>e.tagName==='SELECT'?e.selectedIndex>0:e.value).length,b=document.createElement('button');b.type='button';b.className='btn sec fltb';UI.flt=UI.flt||{};
+  const dr=()=>{const o=!!UI.flt[k];t.classList.toggle('open',o);b.setAttribute('aria-expanded',o);b.textContent=(o?'▲ ':'▼ ')+'فلاتر'+(n?' ('+n+')':'')};
+  t.classList.add('flt');b.onclick=()=>{UI.flt[k]=!UI.flt[k];dr()};F[0].before(b);dr()})}
+/* كل حقل بدون عنوان بياخذ اسم لقارئ الشاشة */
+function ariaFill(){document.querySelectorAll('#page select:not([aria-label]),#page input:not([aria-label]):not([placeholder]):not([title])').forEach(e=>{if(e.labels&&e.labels.length)return;const o=e.tagName==='SELECT'&&e.options[0];e.setAttribute('aria-label',o?o.textContent:e.type==='date'?'تاريخ':'قيمة')})}
+{const fp=fitPage;fitPage=function(){fltFold();ariaFill();fp()}}
+/* التواريخ والمبالغ السالبة ما تنكسر ولا تنقلب جوا النص العربي */
+const bdiN=s=>String(s).replace(/(\d{4}-\d\d-\d\d|-?\d[\d,]*(?:\.\d+)?\s(?:AED|JOD|ILS|USD|SAR|EUR)\b|-\d[\d,]*(?:\.\d+)?)/g,'<bdi dir="ltr" class="nw">$1</bdi>');
+document.head.insertAdjacentHTML('beforeend',`<style>
+.nw{white-space:nowrap}#bulk:not(.on){display:none}#login .btn.full{white-space:normal}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.snr{display:flex;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.snr>div{flex:1;min-width:0}.snr small{display:block;color:var(--mut)}
+.fltb{display:none}
+body.hid .hm,body.hid .kpi>b,body.hid .sumbox .sgrid b,body.hid .sch b,body.hid td.n,body.hid .sumlist>div>b,body.hid .feed .fi>b,body.hid #page svg text[font-size="10"]:not([fill="var(--mut)"]),body.hid #nav em,body.hid #tnav em{filter:blur(7px);user-select:none}
+@media print{body.hid .hm,body.hid .kpi>b,body.hid .sumbox .sgrid b,body.hid td.n,body.hid .sumlist>div>b,body.hid .feed .fi>b,body.hid svg text{filter:none}}
+body.hid #paper *{filter:none!important}
+@media(max-width:820px){.tool.flt .fltb{display:inline-flex}.tool.flt:not(.open)>select,.tool.flt:not(.open)>input[type=date],.tool.flt:not(.open)>input[type=month]{display:none}.tool>input:not([type]),.tool>input[type=text],.tool>input[type=search]{flex:1 1 100%}.tool.flt.open>select{flex:1 1 40%}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis>:last-child:nth-child(odd){grid-column:1/-1}}
+</style>`);
 /* ⌨️ الكيبورد حسب الحقل (كمبيوتر): حقل عربي بيكتب عربي، وحقل الأرقام/الإنجليزي بيكتب إنجليزي. المتصفح ما بيقدر يغيّر لغة الجهاز، فبنترجم الزر نفسه. */
 const AR_K={KeyQ:'ض',KeyW:'ص',KeyE:'ث',KeyR:'ق',KeyT:'ف',KeyY:'غ',KeyU:'ع',KeyI:'ه',KeyO:'خ',KeyP:'ح',BracketLeft:'ج',BracketRight:'د',KeyA:'ش',KeyS:'س',KeyD:'ي',KeyF:'ب',KeyG:'ل',KeyH:'ا',KeyJ:'ت',KeyK:'ن',KeyL:'م',Semicolon:'ك',Quote:'ط',KeyZ:'ئ',KeyX:'ء',KeyC:'ؤ',KeyV:'ر',KeyB:'لا',KeyN:'ى',KeyM:'ة',Comma:'و',Period:'ز',Slash:'ظ',Backquote:'ذ'};
 const AR_S={KeyH:'أ',KeyY:'إ',KeyN:'آ',KeyG:'لأ',KeyT:'لإ',KeyB:'لآ',KeyJ:'ـ',KeyK:'،',KeyP:'؛'};
@@ -4269,11 +4340,11 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L69';
+const APP_VER='L70';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
-  try{const t=await fetch('p.html?ck='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const APP_VER='([^']+)'/);
-    if(!m||m[1]===APP_VER)return;UI.updShown=1;
+  try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
+    if(!m||m===APP_VER)return;UI.updShown=1;
     const el=document.createElement('div');el.className='toast';el.style.bottom='calc(90px + env(safe-area-inset-bottom,0px))';
     el.innerHTML='<span>✨ فيه نسخة جديدة من التطبيق</span><button type="button">حدّث الآن</button>';
     el.querySelector('button').onclick=async()=>{if(S&&dirty){clearTimeout(saveT);await persist()}location.reload()};
