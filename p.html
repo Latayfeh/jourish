@@ -3500,7 +3500,7 @@ function tileInfo(k){try{const D=()=>UI.mD||(UI.mD=dashData()),f=v=>fmt(v,0);swi
   case'docs':{const n=S.docs.map(d=>d.exp).filter(Boolean).sort()[0];return S.docs.length?S.docs.length+' وثيقة'+(n?' · أقربها '+n:''):'ما فيه وثائق'}
   case'cars':{const L=CARS().filter(c=>!carSold(c)),n=L.flatMap(carRen).filter(r=>r.n<=30).length;return L.length+' عندي'+(n?' · ⏰ '+n+' تجديد':'')}
   case'props':return S.props.length+' عقار';case'trips':return (S.trips||[]).length+' سفرة';case'family':return members().length+' أفراد';case'mort':return (S.mort||[]).length+' اسم';case'diwan':return f(dwSum().tot)+' '+dwSum().cur;
-  case'assets':return (S.stocks||[]).length+' سهم · '+S.deposits.length+' وديعة';case'occ':return S.occ.length+' مناسبة';case'memo':case'reg':case'heritage':case'tree':case'emerg':case'hb':return '🔒 محمي';default:return ''}}catch(e){return ''}}
+  case'assets':return (S.stocks||[]).length+' سهم · '+S.deposits.length+' وديعة';case'occ':return S.occ.length+' مناسبة';case'memo':case'will':case'reg':case'heritage':case'tree':case'emerg':case'hb':return '🔒 محمي';default:return ''}}catch(e){return ''}}
 function mtopRender(){const top=document.querySelector('#app main .top');if(!top)return;let m=$('#mtop');if(!m){m=document.createElement('div');m.id='mtop';top.before(m);const st=$('#savest');if(st)new MutationObserver(()=>{const x=$('#msav');if(x)x.textContent=st.textContent}).observe(st,{childList:true,characterData:true,subtree:true})}
   UI.mD=null;const cur=navGroupOf(page),og=UI.mG||null,G=NAVG.filter(x=>x[0]),pg=PAGES.find(x=>x[0]===page),n=getAlerts().length,home=page==='dash';
   const lb=k=>{const p=PAGES.find(x=>x[0]===k);return p?p[1].match(/^(\S+)\s(.+)$/):null},grp=G.find(x=>x[0]===og);
@@ -4294,6 +4294,157 @@ A.hbCustPick=i=>{const c=hbFree()[i];if(!c)return;openForm('🏗 مين أمين
 const hbFreeHtml=()=>{const L=hbFree();return L.length?`<section class="panel"><h3>🏗 عُهد بالحبايل مش مربوطة بحدا (${L.length})</h3>${L.map((c,i)=>`<div class="rgd"><b>${esc(c)}</b><span class="rgb"><button class="btn sec sm" onclick="A.hbCustPick(${i})">🔗 اختار الشخص</button></span></div>`).join('')}</section>`:''};
 document.head.insertAdjacentHTML('beforeend',`<style>.ppf{background:var(--sunk);border-radius:12px;padding:8px 12px 12px}.ppf .ppq{width:100%;background:var(--card)}.ppl{margin-top:6px;font-size:13.5px}.ppl:empty{display:none}.ppg{min-width:0;display:flex;gap:4px}.ppg select{width:100%}#o_gifts [data-gi]{align-items:end}</style>`);
 
+/* ========= 📜 وصيتي (مقفولة بالباسورد أو البصمة / الوجه) =========
+   S.will={me:{name,origin,res,idNo,pass},date,tableDate,heirs:[{id,pid,name,rel,shares}],
+     assets:[{id,name,loc,total,note,prop,own:{heirId:نصيب}}],conds:[{id,title,text}],
+     roles:{exec,exec2,nazir,nazir2,guard,guard2,special,copies},vers:[{id,at,label,snap}]}
+   نصيب الوارث بالملك: '' أو 'شائع' = حصة شائعة بنسبة الحصص · 'كامل' · رقم بالمتر (790 م²) · أي نص (ربع، نص…) */
+const WL=()=>{const w=S.will=S.will||{};w.me=w.me||{};w.heirs=w.heirs||[];w.assets=w.assets||[];w.conds=w.conds||[];w.roles=w.roles||{};w.vers=w.vers||[];return w};
+const wlOpen=()=>!!ST.wlOpen&&ST.wlOpen===DEK;
+const WL_DOTS='............................';
+const WL_REL=['ابن','ابنة','زوجة','زوج','أب','أم','أخ','أخت','أخرى'];
+const WL_PARTS=['شائع','كامل','نص','ثلث','ربع'];
+const WL_ROLES=[['exec','منفّذ الوصية'],['exec2','منفّذ بديل'],['nazir','ناظر الصدقة / الوقف'],['nazir2','ناظر بديل'],['special','الأبناء ذوو الحالة الخاصة'],['guard','القيّم على حصتهم'],['guard2','قيّم بديل'],['copies','عدد النسخ الأصلية']];
+const wlH=id=>WL().heirs.find(h=>h.id===id),wlA=id=>WL().assets.find(a=>a.id===id);
+const wlNm=h=>{if(!h)return '—';const p=h.pid&&person(h.pid);return (h.name||(p&&p.name)||'—').trim()};
+const wlSum=()=>WL().heirs.reduce((s,h)=>s+(+h.shares||0),0);
+const wlPct=h=>{const t=wlSum();return t?Math.round((+h.shares||0)/t*10000)/100:0};
+const wlOwn=a=>Object.keys(a.own||{}).filter(wlH);
+const wlArea=x=>{const m=String(x||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/,/g,'').match(/^\s*(\d+(?:\.\d+)?)\s*(م²|م2|م|متر)?\s*$/);return m?+m[1]:null};
+const wlMine=h=>WL().assets.filter(a=>a.own&&h.id in a.own);
+/* جملة نصيب الوارث بالملك */
+function wlLine(a,hid,partners=true){const p=String(a.own[hid]||'').trim(),nm=a.name+(a.loc?' – '+a.loc:''),ar=wlArea(p);
+  let t=!p||p==='شائع'?'حصة شائعة في '+nm:p==='كامل'?nm+'، كاملاً':ar!==null?'مساحة ('+p.replace(/\s*(م²|م2|م|متر)\s*$/,'')+') م² من '+nm:p+' من '+nm;
+  if(ar!==null&&wlArea(a.total)!==null)t+=' البالغة مساحتها الإجمالية ('+wlArea(a.total)+') م²';
+  const o=wlOwn(a).filter(x=>x!==hid).map(x=>wlNm(wlH(x)));if(partners&&o.length&&p!=='كامل')t+='، مشاركةً مع: '+o.join('، ');return t+'.'}
+/* قيمة نصيب الوارث من قيمة العقار المربوط بالأملاك */
+function wlVal(a,hid){const pr=a.prop&&prop(a.prop);if(!pr||!(+pr.value))return null;const p=String(a.own[hid]||'').trim(),v=+pr.value,ar=wlArea(p),tot=wlArea(a.total),fr={'نص':1/2,'ثلث':1/3,'ربع':1/4}[p];
+  let x=null;if(p==='كامل')x=v;else if(ar!==null&&tot)x=v*ar/tot;else if(fr)x=v*fr;else if(!p||p==='شائع'){const O=wlOwn(a).filter(k=>{const q=String(a.own[k]||'').trim();return !q||q==='شائع'}),t=O.reduce((s,k)=>s+(+wlH(k).shares||0),0);x=t?v*(+wlH(hid).shares||0)/t:null}
+  return x===null?null:{v:Math.round(x),cur:pr.cur||'JOD'}}
+/* 🔍 فحص الوصية */
+function wlCheck(){const w=WL(),E=[],R=[];
+  if(!w.me.name)E.push('اكتب اسمك ببيانات الموصي، لأنه بيطلع تحت بالتوقيع.');
+  if(!w.heirs.length)E.push('ما في ورثة لسا.');
+  w.heirs.forEach(h=>{if(!(+h.shares>0))E.push('«'+wlNm(h)+'» ما إله عدد حصص.')});
+  const sons=w.heirs.filter(h=>h.rel==='ابن'),dau=w.heirs.filter(h=>h.rel==='ابنة');
+  if(sons.length&&dau.length&&sons.some(s=>dau.some(d=>Math.abs((+s.shares||0)-2*(+d.shares||0))>0.001)))E.push('حصة الابن لازم تكون ضعف حصة البنت شرعاً، والأرقام هون مش هيك.');
+  const wv=w.heirs.filter(h=>h.rel==='زوجة');if(wv.length>1&&new Set(wv.map(h=>+h.shares||0)).size>1)E.push('الزوجات بيتقاسموا نصيبهن بالتساوي، والحصص هون مختلفة.');
+  w.assets.forEach(a=>{const O=wlOwn(a);if(!O.length)return E.push('«'+a.name+'» مش موزّع على حدا.');
+    if(O.filter(k=>String(a.own[k]).trim()==='كامل').length>1)E.push('«'+a.name+'»: أكثر من واحد مكتوب إله «كامل».');
+    const tot=wlArea(a.total),ar=O.map(k=>wlArea(a.own[k]));if(tot&&ar.every(x=>x!==null)){const s=ar.reduce((x,y)=>x+y,0);if(Math.abs(s-tot)>0.01)E.push('«'+a.name+'»: مجموع المساحات '+s+' م² والمساحة الكاملة '+tot+' م².')}});
+  w.heirs.filter(h=>!wlMine(h).length).forEach(h=>R.push('«'+wlNm(h)+'» ما إله ولا ملك مخصص (بياخذ من الأموال النقدية بس).'));
+  const miss=WL_ROLES.filter(([k])=>!(w.roles[k]||'').trim()).map(r=>r[1]);if(miss.length)R.push('لسا فاضي: '+miss.join('، ')+'. بيطلعوا بالوثيقة نقاط لتعبّيهم بعدين.');
+  if(!w.me.idNo||!w.me.pass)R.push('رقم الهوية أو الجواز فاضي.');
+  return {E,R}}
+
+PK_LOCKS.wl_pw='wlOpen';
+A.wlUnlock=async()=>{const pw=$('#wl_pw').value;if(!pw)return;$('#wl_err').textContent='جاري التحقق…';try{await unwrap(pw,FILE.pw);ST.wlOpen=DEK;render()}catch(e){await new Promise(r=>setTimeout(r,800));if($('#wl_err')){$('#wl_err').textContent='الباسورد خطأ';$('#wl_pw').select()}}};
+A.wlLock=()=>{ST.wlOpen=null;closeM(true);render();toast('🔒 انقفلت الوصية')};
+{const o=showPage;showPage=function(p){if(page==='will'&&p!=='will')ST.wlOpen=null;return o(p)}}
+{const i=PAGES.findIndex(p=>p[0]==='emerg');PAGES.splice(i+1,0,['will','📜 وصيتي']);const g=NAVG.find(x=>x[1].includes('emerg'));if(g)g[1].push('will')}
+
+R.will=()=>{if(!wlOpen())return `<section class="panel hlock"><div class="hli">📜🔒</div><h3>الوصية مقفولة</h3><div class="mut" style="font-size:13px;line-height:1.8">افتحها بباسورد البرنامج أو بالبصمة / الوجه، وبتنقفل لحالها لما تطلع منها.</div><input type="password" id="wl_pw" style="margin-top:12px" onkeydown="if(event.key==='Enter')A.wlUnlock()" aria-label="الباسورد" autocomplete="current-password"><div class="err" id="wl_err"></div><button class="btn full" onclick="A.wlUnlock()">فتح</button></section>`;
+  const w=WL(),t=wlSum(),C=wlCheck(),me=w.me,rl=w.roles;
+  const heirs=w.heirs.map(h=>`<tr><td><b>${esc(wlNm(h))}</b>${h.pid?' <span class="mut" title="مربوط بملفه">🔗</span>':''}</td><td>${esc(h.rel||'')}</td><td class="num">${fmt(+h.shares||0,2).replace(/\.00$/,'')}</td><td class="num">${wlPct(h)}%</td><td class="num">${wlMine(h).length}</td><td class="wlb"><button class="btn sec sm" onclick="A.wlHeir('${h.id}')">✏️</button><button class="btn sec sm" onclick="A.wlHeirRep('${h.id}')">🖨 تقريره</button></td></tr>`).join('');
+  const assets=w.assets.map(a=>{const O=wlOwn(a);return `<div class="wla"><div class="wlah"><b>${esc(a.name)}</b>${a.loc?`<span class="mut">📍 ${esc(a.loc)}</span>`:''}${a.total?`<span class="pill">${esc(a.total)}</span>`:''}${a.prop&&prop(a.prop)?`<span class="pill" title="مربوط بالأملاك">🏘 ${esc(prop(a.prop).name)}</span>`:''}<span class="sp"></span><button class="btn sec sm" onclick="A.wlAsset('${a.id}')">✏️</button></div>
+    <div class="wlo">${O.length?O.map(k=>`<span class="pill">${esc(wlNm(wlH(k)))}${String(a.own[k]||'').trim()?' · '+esc(a.own[k]):''}</span>`).join(''):'<span class="neg">مش موزّع على حدا</span>'}</div>${a.note?`<div class="mut wln">📌 ${esc(a.note)}</div>`:''}</div>`}).join('');
+  return `<section class="mmhd"><div><b>📜 وصيتي</b><span>${w.heirs.length} وارث · ${w.assets.length} ملك${w.date?' · بتاريخ '+esc(w.date):''}</span></div><button class="btn sec sm" onclick="A.wlLock()">🔒 اقفل</button></section>
+  <div class="dft wltop"><button class="btn" onclick="A.wlDocRep()">🖨 الوثيقة كاملة</button><button class="btn sec" onclick="A.wlAnnex()">🖨 جدول الأملاك</button><button class="btn sec" onclick="A.wlVer()">💾 احفظ نسخة</button><button class="btn sec" onclick="A.wlImport()">⬆ استيراد من ملف</button></div>
+  ${C.E.length?`<section class="panel wlerr"><h3>⚠️ لازم تنتبه (${C.E.length})</h3>${C.E.map(x=>`<div>• ${esc(x)}</div>`).join('')}</section>`:w.heirs.length?`<div class="note">✓ الحصص والتوزيع متطابقين.</div>`:''}
+  ${C.R.length?`<section class="panel wlrem"><h3>📝 لسا ناقص (مش ضروري هلق)</h3>${C.R.map(x=>`<div>• ${esc(x)}</div>`).join('')}</section>`:''}
+  <section class="panel"><h3>👤 بيانات الموصي <button class="btn sec sm" onclick="A.wlMe()">✏️ تعديل</button></h3><div class="sumlist"><div><span>الاسم</span><b>${esc(me.name||'—')}</b></div><div><span>الأصل</span><b>${esc(me.origin||'—')}</b></div><div><span>الإقامة</span><b>${esc(me.res||'—')}</b></div><div><span>رقم الهوية</span><b>${esc(me.idNo||'—')}</b></div><div><span>رقم الجواز</span><b>${esc(me.pass||'—')}</b></div><div><span>تاريخ الوصية</span><b>${esc(w.date||'—')}</b></div><div><span>تاريخ جدول تفصيل القسمة</span><b>${esc(w.tableDate||'—')}</b></div></div></section>
+  <section class="panel"><h3>👨‍👩‍👧‍👦 الورثة والحصص <button class="btn sm" onclick="A.wlHeir()">＋ وارث</button></h3>${w.heirs.length?`<div class="tblw"><table class="wlt"><thead><tr><th>الوارث</th><th>الصلة</th><th>الحصص</th><th>النسبة</th><th>أملاك</th><th></th></tr></thead><tbody>${heirs}<tr class="wltot"><td>المجموع</td><td></td><td class="num">${fmt(t,2).replace(/\.00$/,'')}</td><td class="num">${t?'100%':'—'}</td><td></td><td></td></tr></tbody></table></div>`:'<div class="mut">ضيف الورثة وعدد حصص كل واحد، والنسبة بتنحسب لحالها.</div>'}</section>
+  <section class="panel"><h3>🏘 الأملاك ولمين بتروح <button class="btn sm" onclick="A.wlAsset()">＋ ملك</button></h3>${assets||'<div class="mut">لكل ملك بتكتب أصحابه ونصيب كل واحد. هيك ما بيصير ملك مكتوب عند واحد ومنسي عند شريكه.</div>'}</section>
+  <section class="panel"><h3>🧑‍⚖️ المنفّذ والناظر والقيّم <button class="btn sec sm" onclick="A.wlRoles()">✏️ تعبئة</button></h3><div class="sumlist">${WL_ROLES.map(([k,l])=>`<div><span>${l}</span><b class="${(rl[k]||'').trim()?'':'mut'}">${esc((rl[k]||'').trim()||'لسا ما تحدد')}</b></div>`).join('')}</div></section>
+  <section class="panel"><h3>📌 شروط وبنود خاصة <button class="btn sm" onclick="A.wlCond()">＋ بند</button></h3>${w.conds.length?w.conds.map(c=>`<div class="wla"><div class="wlah"><b>${esc(c.title||'بند')}</b><span class="sp"></span><button class="btn sec sm" onclick="A.wlCond('${c.id}')">✏️</button></div><div class="wln">${esc(c.text||'')}</div></div>`).join(''):'<div class="mut">مثل شرط سطح الروف، أو الصدقة الجارية من إيراد محل.</div>'}</section>
+  ${w.vers.length?`<section class="panel"><h3>🗂 النسخ المحفوظة (${w.vers.length})</h3>${w.vers.slice().reverse().map(v=>`<div class="wla"><div class="wlah"><b>${esc(v.label||'نسخة')}</b><span class="mut">${esc((v.at||'').replace('T',' ').slice(0,16))}</span><span class="sp"></span><button class="btn sec sm" onclick="A.wlVerRep('${v.id}')">🖨</button><button class="btn sec sm" onclick="A.wlVerBack('${v.id}')">↩ رجّعها</button><button class="btn sec sm" onclick="A.wlVerDel('${v.id}')">🗑</button></div></div>`).join('')}</section>`:''}`};
+
+/* ✏️ النماذج */
+A.wlMe=()=>{const w=WL();openForm('👤 بيانات الموصي',[{k:'name',l:'الاسم الكامل (بيطلع تحت بالتوقيع)',t:'text',req:1,wide:1},{k:'origin',l:'الأصل',t:'text'},{k:'res',l:'الإقامة',t:'text'},{k:'idNo',l:'رقم الهوية',t:'text'},{k:'pass',l:'رقم الجواز',t:'text'},{k:'date',l:'تاريخ الوصية',t:'date'},{k:'tableDate',l:'تاريخ جدول تفصيل القسمة',t:'date'}],{...w.me,date:w.date,tableDate:w.tableDate},o=>{w.me={name:o.name,origin:o.origin,res:o.res,idNo:o.idNo,pass:o.pass};w.date=o.date;w.tableDate=o.tableDate})};
+A.wlHeir=id=>{const w=WL(),h=id?wlH(id):null,others=[...S.people].filter(p=>p.kind!=='item').sort(byName);
+  openForm(h?'✏️ '+esc(wlNm(h)):'＋ وارث',[{k:'pid',l:'ملفه (اختياري)',t:'select',o:()=>[{v:'',l:'—'},...others.map(p=>({v:p.id,l:p.name}))],addP:1,wide:1},{k:'name',l:'الاسم بالوصية (إذا فاضي بياخذ اسم ملفه)',t:'text',wide:1},{k:'rel',l:'الصلة',t:'select',o:()=>WL_REL},{k:'shares',l:'عدد الحصص',t:'number',req:1}],h||{rel:'ابن'},o=>{
+    if(!o.name&&!o.pid)return;const x=h||{id:uid()};x.pid=o.pid||'';x.name=o.name||((person(o.pid)||{}).name)||'';x.rel=o.rel;x.shares=num(o.shares);if(!h)w.heirs.push(x)});
+  if(h){$('#fagain')&&$('#fagain').remove();$('#fft .sp').insertAdjacentHTML('afterend',`<button type="button" class="btn red sm" onclick="A.wlHeirDel('${h.id}')">🗑 حذف</button>`)}};
+A.wlHeirDel=async id=>{const h=wlH(id);if(!h||!(await ask('بدك تحذف «'+wlNm(h)+'» من الوصية؟ بينشال كمان من أصحاب كل الأملاك.',{danger:true,ok:'احذف'})))return;const w=WL();w.heirs=w.heirs.filter(x=>x.id!==id);w.assets.forEach(a=>{if(a.own)delete a.own[id]});closeM(true);save();render()};
+A.wlAsset=id=>{const w=WL(),a=id?wlA(id):null;if(!w.heirs.length)return info('ضيف الورثة أول، بعدين الأملاك.');
+  const F=[{k:'name',l:'الملك',t:'text',req:1,wide:1},{k:'loc',l:'الموقع',t:'text'},{k:'total',l:'المساحة الكاملة (اختياري، مثلاً 3000 م²)',t:'text'},{k:'prop',l:'مربوط بالأملاك (للقيمة، اختياري)',t:'select',o:()=>[{v:'',l:'—'},...S.props.map(p=>({v:p.id,l:p.name}))]},
+    ...w.heirs.map(h=>({k:'o_'+h.id,l:'نصيب '+wlNm(h),t:'list',o:()=>WL_PARTS})),{k:'note',l:'شرط أو ملاحظة على هالملك',t:'textarea',wide:1}];
+  const row=a?{...a,...Object.fromEntries(Object.entries(a.own||{}).map(([k,v])=>['o_'+k,v===''?'شائع':v]))}:{};
+  openForm(a?'✏️ '+esc(a.name):'＋ ملك',F,row,o=>{const x=a||{id:uid()};x.name=o.name;x.loc=o.loc;x.total=o.total;x.prop=o.prop||'';x.note=(o.note||'').trim();x.own={};w.heirs.forEach(h=>{const v=(o['o_'+h.id]||'').trim();if(v)x.own[h.id]=v==='شائع'?'':v});if(!a)w.assets.push(x)});
+  const g=$('#modal .fgrid');if(g)g.insertAdjacentHTML('beforeend',`<div class="fw mut" style="font-size:12.5px;line-height:1.8">اترك نصيب الوارث فاضي إذا الملك مش إله. «شائع» يعني شريك بنسبة حصصه. أو اكتب «كامل»، أو المساحة مثل «790 م²»، أو «ربع».</div>`);
+  if(a){$('#fagain')&&$('#fagain').remove();$('#fft .sp').insertAdjacentHTML('afterend',`<button type="button" class="btn red sm" onclick="A.wlAssetDel('${a.id}')">🗑 حذف</button>`)}};
+A.wlAssetDel=async id=>{const a=wlA(id);if(!a||!(await ask('بدك تحذف «'+a.name+'» من الوصية؟',{danger:true,ok:'احذف'})))return;const w=WL();w.assets=w.assets.filter(x=>x.id!==id);closeM(true);save();render()};
+A.wlRoles=()=>{const w=WL();openForm('🧑‍⚖️ المنفّذ والناظر والقيّم',WL_ROLES.map(([k,l])=>({k,l,t:'text'})),{...w.roles},o=>{WL_ROLES.forEach(([k])=>w.roles[k]=(o[k]||'').trim())});
+  const g=$('#modal .fgrid');if(g)g.insertAdjacentHTML('afterbegin',`<div class="fw mut" style="font-size:12.5px">كلها اختيارية. اللي بتتركه فاضي بيطلع بالوثيقة نقاط (....) لتعبّيه بعدين.</div>`)};
+A.wlCond=id=>{const w=WL(),c=id?w.conds.find(x=>x.id===id):null;openForm(c?'✏️ بند':'＋ بند خاص',[{k:'title',l:'العنوان',t:'text',req:1,wide:1},{k:'text',l:'نص البند',t:'textarea',req:1,wide:1}],c||{},o=>{const x=c||{id:uid()};x.title=o.title;x.text=o.text;if(!c)w.conds.push(x)});
+  if(c){$('#fagain')&&$('#fagain').remove();$('#fft .sp').insertAdjacentHTML('afterend',`<button type="button" class="btn red sm" onclick="A.wlCondDel('${c.id}')">🗑 حذف</button>`)}};
+A.wlCondDel=async id=>{if(!(await ask('بدك تحذف هالبند؟',{danger:true,ok:'احذف'})))return;const w=WL();w.conds=w.conds.filter(x=>x.id!==id);closeM(true);save();render()};
+
+/* 🗂 النسخ */
+const wlSnap=()=>{const {vers,...x}=WL();return JSON.parse(JSON.stringify(x))};
+A.wlVer=()=>openForm('💾 احفظ نسخة من الوصية',[{k:'label',l:'اسم النسخة',t:'text',req:1,wide:1}],{label:'نسخة '+today()},o=>{WL().vers.push({id:uid(),at:new Date().toISOString(),label:o.label,snap:wlSnap()})});
+A.wlVerBack=async id=>{const w=WL(),v=w.vers.find(x=>x.id===id);if(!v||!(await ask('بترجع الوصية لنسخة «'+v.label+'». الوضع الحالي بينحفظ نسخة قبلها، فما بيضيع شي.',{ok:'رجّعها'})))return;w.vers.push({id:uid(),at:new Date().toISOString(),label:'قبل الرجوع لـ «'+v.label+'»',snap:wlSnap()});const vs=w.vers;S.will={...JSON.parse(JSON.stringify(v.snap)),vers:vs};save();render();toast('✓ رجعت للنسخة')};
+A.wlVerDel=async id=>{if(!(await ask('بدك تحذف هالنسخة؟',{danger:true,ok:'احذف'})))return;const w=WL();w.vers=w.vers.filter(x=>x.id!==id);save();render()};
+A.wlVerRep=id=>{const v=WL().vers.find(x=>x.id===id);if(!v)return;const cur=S.will;S.will={...JSON.parse(JSON.stringify(v.snap)),vers:[]};try{wlDocWin('الوصية – '+v.label)}finally{S.will=cur}};
+
+/* ⬆ استيراد من ملف JSON محلي */
+A.wlImport=()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{const f=i.files[0];if(!f)return;let d;try{d=JSON.parse(await f.text());d=d.will||d}catch(e){return info('الملف مش مقروء.')}return wlImportData(d)};i.click()};
+async function wlImportData(d){
+  if(!d||!Array.isArray(d.heirs)||!Array.isArray(d.assets))return info('الملف ما فيه ورثة وأملاك بالشكل المطلوب.');const w=WL();
+  if((w.heirs.length||w.assets.length)&&!(await ask('عندك وصية مدخلة. الاستيراد بيحطّ مكانها، والحالية بتنحفظ نسخة قبلها.',{ok:'استورد'})))return;
+  if(w.heirs.length||w.assets.length)w.vers.push({id:uid(),at:new Date().toISOString(),label:'قبل الاستيراد',snap:wlSnap()});
+  const vs=w.vers,ids={};const H=d.heirs.map(h=>{const x={id:uid(),pid:'',name:String(h.name||'').trim(),rel:h.rel||'',shares:num(h.shares)};ids[h.id||h.name]=x.id;const p=S.people.find(p=>p.kind!=='item'&&nz(p.name)===nz(x.name));if(p)x.pid=p.id;return x});
+  const As=d.assets.map(a=>{const own={};Object.entries(a.own||{}).forEach(([k,v])=>{if(ids[k])own[ids[k]]=v==='شائع'?'':String(v||'')});return {id:uid(),name:String(a.name||''),loc:a.loc||'',total:a.total||'',note:a.note||'',prop:'',own}});
+  S.will={me:d.me||{},date:d.date||'',tableDate:d.tableDate||'',heirs:H,assets:As,conds:(d.conds||[]).map(c=>({id:uid(),title:c.title||'',text:c.text||''})),roles:d.roles||{},vers:vs};
+  save();render();toast('✓ انستوردت: '+H.length+' وارث و'+As.length+' ملك')}
+
+/* 🖨 الوثيقة */
+const wlB=x=>(x||'').trim()?esc(x.trim()):'<span class="wldots">'+WL_DOTS+'</span>';
+function wlDocHtml(){const w=WL(),me=w.me,rl=w.roles,t=wlSum();let n=0;const cl=(h,b)=>`<h3>البند ${['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر','الثالث عشر','الرابع عشر','الخامس عشر','السادس عشر'][n++]||n}: ${h}</h3>${b}`;
+  const ul=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`,ol=a=>`<ol>${a.map(x=>`<li>${x}</li>`).join('')}</ol>`;
+  const notes=w.assets.filter(a=>a.note).map(a=>'<b>'+esc(a.name)+':</b> '+esc(a.note));
+  let h=`<div class="wldoc"><p class="c"><b>بسم الله الرحمن الرحيم</b></p><p class="c sm">﴿كُتِبَ عَلَيْكُمْ إِذَا حَضَرَ أَحَدَكُمُ الْمَوْتُ إِنْ تَرَكَ خَيْرًا الْوَصِيَّةُ لِلْوَالِدَيْنِ وَالْأَقْرَبِينَ بِالْمَعْرُوفِ﴾ سورة البقرة (180)</p><h2>وثيقة وصية شرعية</h2>
+  <h3>بيانات الموصي</h3>${ul(['الاسم: '+wlB(me.name),'الأصل: '+wlB(me.origin),'الإقامة: '+wlB(me.res),'رقم الهوية: '+wlB(me.idNo),'رقم جواز السفر: '+wlB(me.pass)])}
+  <h3>الإقرار</h3><p>أُقرّ أنا الموقّع أدناه، ${wlB(me.name)}، وأنا بكامل قواي العقلية وأهليتي المعتبرة شرعاً وقانوناً، مختاراً غير مُكره، بأن هذه وصيتي، يُعمل بها بعد وفاتي وفق أحكام الشريعة الإسلامية والقوانين النافذة وقت الوفاة.</p>`;
+  h+=cl('إلغاء الوصايا السابقة','<p>أُلغي كل وصية أو تصرّف مضاف إلى ما بعد الموت صدر مني قبل تاريخ هذه الوصية، وتكون هذه الوصية وحدها المعتمدة.</p>');
+  h+=cl('ترتيب الحقوق في التركة','<p>تُخرج من تركتي الحقوق التالية بالترتيب:</p>'+ol(['نفقات التجهيز والدفن بالمعروف.','الديون الثابتة عليّ، لله وللناس.','الوصية الخيرية المذكورة في هذه الوصية، بما لا يزيد على ثلث ما يبقى بعد الديون.','يُقسم ما بقي على الورثة وفق الأنصبة المبينة أدناه.']));
+  h+=cl('الورثة وأنصبتهم',`<table class="wlt"><thead><tr><th>الوارث</th><th>الصلة</th><th>عدد الحصص</th><th>النسبة</th></tr></thead><tbody>${w.heirs.map(x=>`<tr><td>${esc(wlNm(x))}</td><td>${esc(x.rel||'')}</td><td>${+x.shares||0}</td><td>${wlPct(x)}%</td></tr>`).join('')}<tr class="wltot"><td>المجموع</td><td></td><td>${t}</td><td>100%</td></tr></tbody></table><p>هذه الأنصبة مطابقة للفريضة الشرعية على أساس الورثة الأحياء بتاريخ هذه الوصية. فإن تغيّر الورثة عند الوفاة، يُعاد حساب الأنصبة شرعاً، وتعود الأملاك المخصصة لمن توفي قبلي إلى التركة وتُقسم بين ورثتي الشرعيين.</p>`);
+  h+=cl('تخصيص الأملاك والعقارات',`<p>أوصي بأن تُقسم أملاكي وعقاراتي بين الورثة على النحو المبين أدناه${w.tableDate?'، ووفقاً لجدول «تفصيل القسمة» المؤرخ في '+esc(w.tableDate)+' المرفق بهذه الوصية، والذي يُعدّ جزءاً لا يتجزأ منها':''}.</p>`+w.heirs.filter(x=>wlMine(x).length).map((x,i)=>`<h4>${i+1}) ${esc(x.rel||'')} ${esc(wlNm(x))} (${+x.shares||0} حصة – ${wlPct(x)}%)</h4>${ul(wlMine(x).map(a=>esc(wlLine(a,x.id))))}`).join('')
+   +`<h4>أحكام عامة للتخصيص</h4>${ol([...notes,'ما لم يُذكر خلاف ذلك، تكون الأملاك المشتركة على الشيوع بين الشركاء المذكورين، كلٌّ بنسبة عدد حصصه المبينة أعلاه.','قصدتُ بهذا التخصيص تيسير القسمة ومنع النزاع. فإن زادت قيمة ما خُصص لوارث عن نصيبه الشرعي أو نقصت عنه، يُسوّى الفرق بالتراضي أو نقداً من الأموال النقدية. ولا تنفذ الزيادة لأي وارث إلا بإجازة باقي الورثة البالغين الراشدين بعد وفاتي.'])}`);
+  h+=cl('الأموال النقدية والأسهم','<p>تُقسم جميع المبالغ النقدية والأسهم والسندات والأرصدة البنكية، الحالية والمستقبلية، بعد إخراج الحقوق المذكورة في ترتيب الحقوق، على جميع الورثة بنسبة عدد حصص كل منهم.</p>');
+  w.conds.forEach(c=>h+=cl(esc(c.title||'بند خاص'),`<p>${esc(c.text||'')}</p>`));
+  h+=cl('الصدقة الجارية والوقف',`<p>أُعيّن ${wlB(rl.nazir)} ناظراً على ما أوصيتُ به من صدقة جارية أو وقف، ومن بعده ${wlB(rl.nazir2)}، على ألا يتجاوز ذلك ثلث التركة.</p>`);
+  h+=cl('راتب الضمان الاجتماعي','<p>راتب الضمان الاجتماعي لا يدخل في التركة، ويُصرف لمن يستحقه من الورثة وفق القانون النافذ وقت الوفاة.</p>');
+  h+=cl('رعاية أبنائي ذوي الحالة الخاصة',`<p>مراعاةً للحالة الخاصة لأبنائي ${wlB(rl.special)}، أُعيّن ${wlB(rl.guard)} قيّماً على إدارة أنصبتهم ورعاية مصالحهم، ومن بعده ${wlB(rl.guard2)}، وذلك تحت إشراف المحكمة المختصة.</p>`);
+  h+=cl('منفّذ الوصية',`<p>أُعيّن ${wlB(rl.exec)} منفّذاً لهذه الوصية، ومن بعده ${wlB(rl.exec2)}، وله أن يتخذ ما يلزم لتنفيذها أمام الجهات الرسمية.</p>`);
+  h+=cl('أحكام ختامية',ol(['تخضع العقارات لقانون البلد الذي تقع فيه، ويُستكمل تسجيل ما يلزم منها لدى الجهات المختصة هناك.','يُحلّ أي خلاف بين الورثة بالتراضي أولاً، فإن تعذّر فالمرجع المحكمة الشرعية المختصة.','حُررت هذه الوصية من ('+((rl.copies||'').trim()?esc(rl.copies):'<span class="wldots">....</span>')+') نسخ أصلية'+(w.tableDate?'، ويُرفق بكل نسخة جدول «تفصيل القسمة»':'')+'.']));
+  h+=`<h3>ملحق: جدول الأملاك ولمن تؤول</h3>${wlAnnexHtml()}
+  <h3>التوقيع</h3><p><b>الموصي:</b> ${wlB(me.name)}</p><p><b>التوقيع:</b> <span class="wldots">..................................</span> &nbsp;&nbsp; <b>التاريخ:</b> ${w.date?esc(w.date):'<span class="wldots">....../....../..........</span>'}</p>
+  <table class="wlt wlw"><thead><tr><th></th><th>الشاهد الأول</th><th>الشاهد الثاني</th></tr></thead><tbody><tr><td><b>الاسم</b></td><td></td><td></td></tr><tr><td><b>رقم الهوية</b></td><td></td><td></td></tr><tr><td><b>التوقيع</b></td><td></td><td></td></tr></tbody></table></div>`;
+  return h}
+const wlAnnexHtml=()=>`<table class="wlt"><thead><tr><th>الملك</th><th>الموقع</th><th>لمن يؤول</th></tr></thead><tbody>${WL().assets.map(a=>`<tr><td>${esc(a.name)}${a.total?' ('+esc(a.total)+')':''}</td><td>${esc(a.loc||'—')}</td><td>${wlOwn(a).map(k=>esc(wlNm(wlH(k)))+(String(a.own[k]||'').trim()?' '+esc(a.own[k]):'')).join('، ')||'—'}</td></tr>`).join('')}</tbody></table>`;
+function wlDocWin(title){repWin(title||'الوصية',WL().me.name||'',wlDocHtml())}
+A.wlDocRep=()=>{const C=wlCheck();if(C.E.length)toast('⚠️ في '+C.E.length+' ملاحظة بالفحص. الوثيقة طلعت، بس راجعها',null,true);wlDocWin('الوصية')};
+A.wlAnnex=()=>repWin('جدول الأملاك ولمن تؤول',WL().me.name||'',`<div class="wldoc">${wlAnnexHtml()}</div>`);
+/* 🖨 تقرير لكل وارث، بخيارات */
+A.wlHeirRep=id=>{const h=wlH(id);if(!h)return;dlg(`<div class="dhd"><h3>🖨 تقرير ${esc(wlNm(h))}</h3><button type="button" class="x" onclick="dlgClose()" aria-label="إغلاق">✕</button></div><div style="display:grid;gap:10px;padding:6px 2px 12px">
+  <label><input type="checkbox" id="wlo_pct" checked> الحصص والنسبة</label><label><input type="checkbox" id="wlo_par" checked> أسماء الشركاء</label><label><input type="checkbox" id="wlo_val"> القيمة التقديرية (من الأملاك المربوطة)</label><label><input type="checkbox" id="wlo_all"> جدول حصص كل الورثة</label><label><input type="checkbox" id="wlo_sig" checked> اسمي والتوقيع تحت</label></div>
+  <div class="dft"><button class="btn" type="button" onclick="A.wlHeirGo('${id}')">🖨 اطلع التقرير</button><button class="btn sec" type="button" onclick="dlgClose()">إلغاء</button></div>`)};
+A.wlHeirGo=id=>{const h=wlH(id),o=k=>!!($('#wlo_'+k)||{}).checked,op={pct:o('pct'),par:o('par'),val:o('val'),all:o('all'),sig:o('sig')};dlgClose();if(h)repWin('نصيب '+wlNm(h)+' من الوصية',WL().me.name||'',wlHeirHtml(h,op))};
+function wlHeirHtml(h,op){const w=WL(),M=wlMine(h),V={};let r=`<div class="wldoc"><h2>نصيب ${esc(h.rel||'')} ${esc(wlNm(h))}</h2>`;
+  if(op.pct)r+=`<div class="sumlist"><div><span>عدد الحصص</span><b>${+h.shares||0} من ${wlSum()}</b></div><div><span>النسبة من التركة</span><b>${wlPct(h)}%</b></div></div>`;
+  r+=`<h3>الأملاك المخصصة (${M.length})</h3>`+(M.length?`<ul>${M.map(a=>{const v=op.val&&wlVal(a,h.id);if(v)V[v.cur]=(V[v.cur]||0)+v.v;return `<li>${esc(wlLine(a,h.id,op.par))}${v?` <b>≈ ${fmt(v.v)} ${esc(v.cur)}</b>`:''}${a.note?`<div class="sm">📌 ${esc(a.note)}</div>`:''}</li>`}).join('')}</ul>`:'<p>ما في أملاك مخصصة. النصيب من الأموال النقدية.</p>');
+  if(op.val&&Object.keys(V).length)r+=`<p><b>القيمة التقديرية للأملاك:</b> ${Object.entries(V).map(([c,v])=>fmt(v)+' '+esc(c)).join(' + ')}</p>`;
+  r+=`<p>وله ${op.pct?'بنسبة '+wlPct(h)+'% ':''}من جميع المبالغ النقدية والأسهم والسندات والأرصدة البنكية، بعد إخراج الحقوق المقدّمة.</p>`;
+  const cs=w.conds.filter(c=>nz(c.text+c.title).includes(nz(wlNm(h)))||M.some(a=>nz(c.text+c.title).includes(nz(a.name))));if(cs.length)r+=`<h3>شروط تخصّه</h3><ul>${cs.map(c=>`<li><b>${esc(c.title)}:</b> ${esc(c.text)}</li>`).join('')}</ul>`;
+  if(op.all)r+=`<h3>حصص الورثة</h3><table class="wlt"><thead><tr><th>الوارث</th><th>الصلة</th><th>الحصص</th><th>النسبة</th></tr></thead><tbody>${w.heirs.map(x=>`<tr><td>${esc(wlNm(x))}</td><td>${esc(x.rel||'')}</td><td>${+x.shares||0}</td><td>${wlPct(x)}%</td></tr>`).join('')}</tbody></table>`;
+  if(op.sig)r+=`<p style="margin-top:28px"><b>الموصي:</b> ${wlB(w.me.name)}</p><p><b>التوقيع:</b> <span class="wldots">..................................</span></p>`;
+  return r+'</div>'}
+document.head.insertAdjacentHTML('beforeend',`<style>.wltop{padding:0;margin:0 0 12px;flex-wrap:wrap}.wlerr{border-inline-start:4px solid var(--red,#e03131)}.wlrem{border-inline-start:4px solid #f08c00}.wlerr div,.wlrem div{font-size:13.5px;line-height:1.9}
+.wlt{width:100%;border-collapse:collapse}.wlt th,.wlt td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:start}.wlt .num{font-variant-numeric:tabular-nums}.wltot td{font-weight:700}.wlb{white-space:nowrap;text-align:end}.wlb .btn{margin-inline-start:4px}
+.wla{border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin-bottom:8px}.wlah{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.wlah .sp{flex:1}.wlo{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}.wln{font-size:13px;margin-top:5px;line-height:1.8;white-space:pre-wrap}
+.wldoc{line-height:2;font-size:14.5px}.wldoc h2{text-align:center;margin:6px 0 12px}.wldoc h3{border-bottom:1px solid #8ea9db;color:#1f3864;margin:16px 0 6px;font-size:16px}.wldoc h4{margin:10px 0 2px;font-size:15px}.wldoc p{text-align:justify;margin:4px 0}.wldoc .c{text-align:center}.wldoc .sm{font-size:12.5px}.wldoc ul,.wldoc ol{margin:2px 0;padding-inline-start:22px}.wldoc .wlt th{background:#d9e2f3}.wldoc .wlt td,.wldoc .wlt th{border:1px solid #999}.wlw td{height:34px}.wldots{color:#888;letter-spacing:1px}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -4610,7 +4761,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L76';
+const APP_VER='L77';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
