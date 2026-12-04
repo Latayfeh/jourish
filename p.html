@@ -1055,7 +1055,10 @@ function migrate(){
 const cfgS=()=>S.settings;
 const ctry=c=>(cfgS().countries||{})[c]||c||'';
 const acct=id=>S.accounts.find(a=>a.id===id),person=id=>S.people.find(p=>p.id===id);
-const accLabel=a=>a?`${a.bank} · ${a.name}`:'—';
+const ACC_KINDS=['حساب جاري','توفير','بطاقة ائتمان','بطاقة مسبقة الدفع','وديعة','نقد','أخرى'];
+const accIc=a=>/بطاقة/.test((a&&a.kind)||'')?'💳':(a&&a.kind)==='نقد'?'💵':'';
+const accNm=a=>a?((accIc(a)?accIc(a)+' ':'')+a.name+(a.last4?' •••'+a.last4:'')):'—';
+const accLabel=a=>a?`${a.bank} · ${accNm(a)}`:'—';
 const accFull=a=>a?`${ctry(a.country)} · ${accLabel(a)} (${a.cur})`:'—';
 const accSorted=()=>[...S.accounts].sort((x,y)=>(ctry(x.country)+x.bank+x.name).localeCompare(ctry(y.country)+y.bank+y.name,'ar'));
 const byName=(a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar');
@@ -1112,6 +1115,8 @@ crud('accounts',()=>S.accounts,'حساب بنكي',[
  {k:'country',l:'الدولة',t:'select',addL:'countries',o:countryOpts,req:1},
  {k:'bank',l:'البنك (أو نقداً)',t:'select',addL:'_',o:v=>bankOpts((v&&v.country)||ST.bankC||'UAE'),dep:'country',req:1},
  {k:'name',l:'اسم الحساب (جاري، توفير، بطاقة…)',t:'text',req:1},
+ {k:'kind',l:'النوع',t:'select',o:()=>[{v:'',l:'—'},...ACC_KINDS.map(k=>({v:k,l:k}))]},
+ {k:'last4',l:'آخر 4 أرقام (اختياري)',t:'text'},
  {k:'cur',l:'العملة',t:'select',addL:'currencies',o:curOpts},
  {k:'open',l:'الرصيد الافتتاحي',t:'number',d:0},{k:'note',l:'ملاحظات',t:'textarea',more:1}]);
 crud('people',()=>S.people,'جهة تعامل',[
@@ -1181,7 +1186,7 @@ function acctSel(id,sel){const a0=acct(sel)||accSorted()[0]||{},cs=[...new Set(a
   const pb=(lv,tt)=>`<button type="button" class="btn sec sm" title="${tt}" onclick="A.addAcctEnt('${id}','${lv}')">＋</button>`;
   return `<div class="acas" data-for="${id}"><div style="display:flex;gap:6px"><select data-l="c" aria-label="الدولة" style="flex:1" onchange="acasC('${id}')">${cs.map(c=>`<option value="${esc(c)}" ${c===a0.country?'selected':''}>🌍 ${esc(ctry(c))}</option>`).join('')}</select>${pb('c','دولة جديدة')}</div>
    <div style="display:flex;gap:6px"><select data-l="b" aria-label="البنك" style="flex:1" onchange="acasB('${id}')">${banksOf(a0.country).map(b=>`<option value="${esc(b)}" ${b===a0.bank?'selected':''}>${b==='نقداً'||/نقد|كاش/.test(b)?'💵':'🏦'} ${esc(b)}</option>`).join('')}</select>${pb('b','بنك جديد أو نقداً بهالدولة')}</div>
-   <div style="display:flex;gap:6px"><select id="${id}" aria-label="الحساب" style="flex:1" onchange="entLeg('${id}')">${S.accounts.filter(a=>a.country===a0.country&&a.bank===a0.bank).map(a=>`<option value="${a.id}" ${a.id===a0.id?'selected':''}>${esc(a.name)} (${a.cur})</option>`).join('')}</select>${pb('a','حساب جديد بهالبنك')}</div></div>`}
+   <div style="display:flex;gap:6px"><select id="${id}" aria-label="الحساب" style="flex:1" onchange="entLeg('${id}')">${S.accounts.filter(a=>a.country===a0.country&&a.bank===a0.bank).map(a=>`<option value="${a.id}" ${a.id===a0.id?'selected':''}>${esc(accNm(a))} (${a.cur})</option>`).join('')}</select>${pb('a','حساب جديد بهالبنك')}</div></div>`}
 A.addAcctEnt=async(id,lv)=>{const w0=acasW(id),c0=w0&&w0.querySelector('[data-l=c]').value,b0=w0&&w0.querySelector('[data-l=b]').value;
   const a=await A.addAcct(lv==='a'?{country:c0,bank:b0}:lv==='b'?{country:c0,newBank:1}:{country:''});if(!a)return;const w=acasW(id),c=w.querySelector('[data-l=c]');if(![...c.options].some(o=>o.value===a.country)){const o=document.createElement('option');o.value=a.country;o.textContent='🌍 '+ctry(a.country);c.appendChild(o)}acasSet(id,a.id)};
 const acasW=id=>document.querySelector(`.acas[data-for="${id}"]`);
@@ -1516,7 +1521,7 @@ R.accounts=()=>{
   return `<div class="tabs">${cs.map(c=>`<span class="tab ${c===ST.bankC?'on':''}" data-a="tab" data-t="bankC" data-v="${c}">${ctryF(c)}</span>`).join('')}</div>`+
   sumBox({l:'السيولة في '+esc(ctry(ST.bankC)||''),v:fmt(sum(accs,a=>toAED(accBal(a),a.cur)),0)+' د',s:accs.length+' حساب · '+banks.length+' بنك'},Object.keys(byCur).map(c=>({l:c,v:fmt(byCur[c])})))+
   `<div class="tool"><button class="btn" data-a="add" data-t="accounts">+ حساب بنكي</button><button class="btn sec" onclick="A.setBalances()">✏️ إدخال الأرصدة الحالية</button></div>`+
-  (banks.map(b=>`<section class="panel" style="margin-top:12px"><h3>${esc(b)}</h3>${table([{l:'الحساب',k:'name'},{l:'العملة',k:'cur'},{l:'الرصيد الحالي',n:1,f:a=>`<b>${fmt(accBal(a))}</b>`},{l:'≈ درهم',n:1,f:a=>fmt(toAED(accBal(a),a.cur),0)},{l:'المطابقة',f:a=>{if(a.stmtBal==null)return '<span class="mut">—</span>';const d=Math.round((a.stmtBal-rcBal(a,a.stmtDate))*1000)/1000;return Math.abs(d)<0.01?'<span class="pos">✓ مطابق</span>':`<span class="neg">فرق ${fmt(d)}</span>`}}],accs.filter(a=>a.bank===b),{tab:'accounts',extra:a=>`<button class="btn sm" data-a="acct" data-id="${a.id}">كشف</button> `})}</section>`).join('')||'<div class="mut">ما فيه حسابات</div>');
+  (banks.map(b=>`<section class="panel" style="margin-top:12px"><h3>${esc(b)}</h3>${table([{l:'الحساب',f:a=>esc(accNm(a)),s:a=>accNm(a)},{l:'النوع',f:a=>esc(a.kind||''),s:a=>a.kind||''},{l:'العملة',k:'cur'},{l:'الرصيد الحالي',n:1,f:a=>`<b>${fmt(accBal(a))}</b>`},{l:'≈ درهم',n:1,f:a=>fmt(toAED(accBal(a),a.cur),0)},{l:'المطابقة',f:a=>{if(a.stmtBal==null)return '<span class="mut">—</span>';const d=Math.round((a.stmtBal-rcBal(a,a.stmtDate))*1000)/1000;return Math.abs(d)<0.01?'<span class="pos">✓ مطابق</span>':`<span class="neg">فرق ${fmt(d)}</span>`}}],accs.filter(a=>a.bank===b),{tab:'accounts',extra:a=>`<button class="btn sm" data-a="acct" data-id="${a.id}">كشف</button> `})}</section>`).join('')||'<div class="mut">ما فيه حسابات</div>');
 };
 A.setBalances=()=>{const g={};S.accounts.forEach(a=>(g[a.country]=g[a.country]||[]).push(a));
   $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" style="max-width:640px"><div class="dhd"><h3>الأرصدة الحالية للحسابات</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div><div class="mut" style="font-size:12.5px">اكتب الرصيد الفعلي اليوم (اترك الفارغ زي ما هو). بيتعدّل الرصيد الافتتاحي بحيث الرصيد الحالي يساوي اللي كتبته.</div>
@@ -1813,11 +1818,11 @@ A.addPropSel=async selId=>{const r=await askForm('🏘 عقار جديد',[{k:'n
   const p={id:uid(),name:r.name,kind:r.kind,country:r.country,location:r.location,value:num(r.value),cur:r.cur};S.props.push(p);save();
   const sel=$('#'+selId);if(sel){const o=document.createElement('option');o.value=p.id;o.textContent=p.name+' – '+ctry(p.country);sel.appendChild(o);sel.value=p.id;sel.dispatchEvent(new Event('change',{bubbles:true}))}toast('✓ انضاف '+p.name)};
 A.addAcct=async pre=>{pre=pre||{};const c0=pre.country||ST.ctry||(S.accounts[0]||{}).country||'UAE',cur0=pre.cur||(S.accounts.find(a=>a.country===c0)||{}).cur||'AED';
-  const pr=askForm(pre.bank?'🏦 حساب جديد بـ '+pre.bank:'🏦 بنك / صندوق نقدي جديد',[{k:'country',l:'الدولة',t:'select',addL:'countries',o:countryOpts(),v:c0},{k:'bank',l:'البنك أو نقداً',t:'select',addL:'_',req:1,v:pre.bank||'',o:bankOpts(c0)},{k:'name',l:'اسم الحساب (جاري، توفير، بطاقة، صندوق البيت…)',req:1,v:pre.name||''},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:cfgS().currencies,v:cur0},{k:'open',l:'الرصيد الحالي',t:'number',v:0}],{ok:'إضافة'});
+  const pr=askForm(pre.bank?'🏦 حساب جديد بـ '+pre.bank:'🏦 بنك / صندوق نقدي جديد',[{k:'country',l:'الدولة',t:'select',addL:'countries',o:countryOpts(),v:c0},{k:'bank',l:'البنك أو نقداً',t:'select',addL:'_',req:1,v:pre.bank||'',o:bankOpts(c0)},{k:'name',l:'اسم الحساب (جاري، توفير، بطاقة، صندوق البيت…)',req:1,v:pre.name||''},{k:'kind',l:'النوع',t:'select',o:[{v:'',l:'—'},...ACC_KINDS.map(k=>({v:k,l:k}))],v:pre.kind||''},{k:'last4',l:'آخر 4 أرقام (اختياري)',v:''},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:cfgS().currencies,v:cur0},{k:'open',l:'الرصيد الحالي',t:'number',v:0}],{ok:'إضافة'});
   {const cs=$('#dq_country'),bs=$('#dq_bank');if(cs&&bs){cs.addEventListener('change',()=>{bs.innerHTML=bankOpts(cs.value).map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join('');const a0=S.accounts.find(a=>a.country===cs.value);if(a0&&$('#dq_cur'))$('#dq_cur').value=a0.cur});
     if(pre.newBank)setTimeout(()=>inlAdd('dq_bank','_'),30)}}
   const r=await pr;if(!r)return null;
-  const a={id:uid(),country:r.country,bank:norm(r.bank),name:norm(r.name),cur:r.cur,open:num(r.open)};S.accounts.push(a);save();toast('✓ انضاف '+accFull(a));return a};
+  const a={id:uid(),country:r.country,bank:norm(r.bank),name:norm(r.name),kind:r.kind||'',last4:norm(r.last4||'').replace(/\D/g,'').slice(-4),cur:r.cur,open:num(r.open)};S.accounts.push(a);save();toast('✓ انضاف '+accFull(a));return a};
 A.addAcctSel=async selId=>{const a=await A.addAcct();if(!a)return;const sel=$('#'+selId);if(sel){const o=document.createElement('option');o.value=sel.id==='f_collect'?'acct:'+a.id:a.id;o.textContent='🏦 '+accFull(a);sel.appendChild(o);sel.value=o.value}};
 A.leaseDoc=id=>{const L=attsOf('leases',id);if(!L.length)return A.attAdd('leases',id);if(L.length===1)return A.attView(L[0].id);
   UI.res=null;dlg(`<div class="dhd"><h3>📄 مرفقات العقد</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${L.map(a=>`<button type="button" class="attrow" onclick="dlgClose();A.attView('${a.id}')"><span>${attIcon(a)}</span><span class="an">${esc(a.name)}</span><small>${fmtSize(a.size)} · ${esc(a.date)}</small></button>`).join('')}<div class="dft"><button class="btn sec" type="button" onclick="dlgClose();A.attAdd('leases','${id}')">+ إرفاق ملف</button><button class="btn sec" type="button" onclick="dlgCancel()">إغلاق</button></div>`)};
@@ -4529,6 +4534,15 @@ document.head.insertAdjacentHTML('beforeend',`<style>.wlvl{display:grid;gap:6px}
 .wlft .num{white-space:nowrap}.wlnum{unicode-bidi:isolate;display:inline-block}.wlft .sm{font-size:11.5px}.wlok td:nth-child(6){color:#2b8a3e}.wlup td:nth-child(6){color:#e8590c}.wldn td:nth-child(6){color:#c92a2a}.wlfb{position:relative;height:9px;margin-top:4px;max-width:160px}.wlfb i{position:absolute;inset-inline-start:0;height:4px;border-radius:3px}.wlfb .g{top:0;background:var(--acc,#4c6ef5)}.wlfb .d{top:5px;background:color-mix(in srgb,var(--acc,#4c6ef5) 35%,transparent)}
 @media(max-width:600px){.wlvr{grid-template-columns:1fr 110px}.wlvx{grid-column:1/-1}}</style>`);
 
+/* ========= ↩ الرجوع من الصفحات الفرعية =========
+   لما تفتح حساب أو جهة تعامل أو عقار أو فرد من العائلة، بيطلع زر «→ كل …» فوق، وزر الرجوع اللي فوق بيرجعك للقائمة أول. */
+const SUBS=[['accounts','acct','كل الحسابات'],['people','person','كل جهات التعامل'],['props','prop','كل الأملاك'],['family','mem','كل العائلة']];
+const subNow=()=>SUBS.find(([p,k])=>page===p&&ST[k]);
+A.subBack=()=>{const s=subNow();if(!s)return false;ST[s[1]]=null;render();window.scrollTo(0,0);return true};
+SUBS.forEach(([p,k,l])=>{const o=R[p];if(!o)return;R[p]=(...a)=>{const h=o(...a);return ST[k]&&page===p?`<div class="subback"><button type="button" class="btn sec sm" onclick="A.subBack()">→ ${l}</button></div>`+h:h}});
+{const b=$('#backb');if(b)b.onclick=()=>{if(!A.subBack())history.back()}}
+document.head.insertAdjacentHTML('beforeend','<style>.subback{margin:0 0 10px}</style>');
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -4846,7 +4860,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L81';
+const APP_VER='L82';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
