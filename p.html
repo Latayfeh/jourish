@@ -4723,6 +4723,99 @@ A.anPrint=()=>{const D=anData();repWin('🧭 التحليل الموحّد',anSu
 {const o=A.repHere;A.repHere=(...a)=>page==='an'?A.anPrint():o(...a)}
 document.head.insertAdjacentHTML('beforeend','<style>.antb tr.ang td{background:var(--sunk)}.antb tr.ans td:first-child{padding-inline-start:22px}.antb tr.ans.on td{background:color-mix(in srgb,var(--pri) 12%,transparent)}.antb td,.antb th{white-space:nowrap}.anx thead th{position:static;top:auto}.antb td.ant{background:color-mix(in srgb,var(--pri) 7%,transparent)}.antb tfoot td{border-top:2px solid var(--line)}</style>');
 
+/* ========= 🪪 الوثائق: حسب الشخص والدولة + قراءة من صورة + استيراد دفعة بدون تكرار =========
+   القراءة كلها على الجهاز (idCanvas/idOcr من life_idc.js)، والصور ما بتطلع إلا مشفّرة لـ Dropbox إذا اخترت تحفظها. */
+const dcCtry=c=>{const k=(MZ_NAT[c]||[])[1]||'';return k&&cfgS().countries[k]?k:'Other'};
+const dcType=r=>r.kind==='P'?'جواز سفر':'هوية';
+const dcEn=r=>r.nameEn||[r.giv,r.sur].filter(Boolean).join(' ');
+/* صاحب الوثيقة: نفس الرقم عند حدا ← هو، وإلا نفس الاسم (درجة 2 فما فوق) */
+function dcMatch(r){const n=pxNum(r.num),x=n&&S.docs.find(d=>pxNum(d.num)===n&&person(d.person));if(x)return x.person;
+  const id=pxNum(r.idNo);if(id){const p=S.people.find(p=>pxNum(p.idNo)===id);if(p)return p.id}
+  try{const M=pxFind('p',{name:[r.full,dcEn(r)].filter(Boolean),dob:r.dob,ids:[r.num,r.idNo].filter(Boolean)}).filter(m=>m.lv>=2);for(const m of M){const q=(m.g||[]).find(z=>z.s==='p'&&person(z.id));if(q)return q.id}}catch(e){}
+  return ''}
+
+/* --- 📷 داخل نموذج الوثيقة --- */
+function dcApply(r){const set=(k,v)=>{const e=$('#f_'+k);if(e&&v){e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}))}};
+  const ty=$('#f_type');if(ty&&!ty.value)set('type',dcType(r));set('country',dcCtry(r.iss||r.nat));set('num',r.num);set('issue',r.issue);set('exp',r.exp);
+  const ps=$('#f_person'),free=ps&&(!ps.value||UI.dcNew);let who='';if(free){const pid=dcMatch(r);if(pid){set('person',pid);who=pName(pid)}}
+  const o=$('#dcfo');if(o)o.innerHTML=(r.num?`<span class="${r.ok?'pos':''}">${r.ok?'✓ انقرأت وأرقام التحقق طابقت':'⚠️ انقرأت تقريباً، راجع الرقم والتواريخ'}</span>`:'⚠️ ما انقرأ الرقم، عبّيه بإيدك')+(who?' · صاحبها: <b>'+esc(who)+'</b>':free&&(r.full||dcEn(r))?' · الاسم بالوثيقة: <bdi>'+esc(r.full||dcEn(r))+'</bdi> (اختاره أو ضيفه)':'')}
+A.dcFormRead=cam=>{const i=document.createElement('input');i.type='file';i.accept=cam?'image/*':'image/*,application/pdf';if(cam)i.capture='environment';
+  i.onchange=async()=>{const f=i.files[0],o=$('#dcfo');if(!f||!o)return;const tok=UI.dcF={f};const live=()=>UI.dcF===tok&&!!$('#dcfo'),say=t=>{if(live())$('#dcfo').textContent='⏳ '+t};
+    try{say('جاري فتح الصورة…');const r=await idOcr(await idCanvas(f),say,live);if(!live())return;if(!r){$('#dcfo').textContent='⚠️ ما قدرنا نقرأ';return}dcApply(r);const a=$('#dcfa');if(a)a.classList.remove('hide')}
+    catch(e){console.warn(e);if(live())$('#dcfo').textContent='⚠️ ما قدرنا نقرأ. تأكد من الإنترنت (القارئ بيتحمّل أول مرة) ومن إن الملف صورة أو PDF مش مقفول.'}};i.click()};
+{const of=openForm;openForm=function(t,F,row,fn){UI.dcF=null;UI.dcNew=!(row&&row.id);of(t,F,row,fn);if(F.px!=='d')return;const g=$('#modal .fgrid'),b=$('#fsave');if(!g||!b)return;
+  g.insertAdjacentHTML('beforebegin',`<div class="dcfr"><div class="tool" style="margin:0">${isTouch()?'<button class="btn sec sm" type="button" onclick="A.dcFormRead(1)">📷 صوّر الوثيقة</button>':''}<button class="btn sec sm" type="button" onclick="A.dcFormRead()">🖼 اقرأ من صورة أو PDF</button></div><div id="dcfo" class="mut" aria-live="polite" style="font-size:12.5px;margin-top:4px">بيعبّي النوع والرقم والتواريخ والدولة وصاحب الوثيقة. القراءة على جهازك.</div>${MODE==='dbx'?'<label id="dcfa" class="hide" style="display:flex;gap:8px;align-items:center;margin-top:4px;font-size:12.5px"><input type="checkbox" id="dcfat" checked style="width:18px;min-height:0"> احفظ الصورة مشفّرة مع الوثيقة</label>':''}</div>`);
+  const old=b.onclick;b.onclick=async(...a)=>{const u=UI.dcF,n=pxNum(($('#f_num')||{}).value),at=u&&$('#dcfat')&&$('#dcfat').checked;await old(...a);
+    if(u&&at&&n&&!$('#dcfo')){const d=[...S.docs].reverse().find(d=>pxNum(d.num)===n);if(d)attUpload([u.f],'docs',d.id)}}}}
+
+/* --- 📥 استيراد دفعة --- */
+const DCB_ST={new:['✅ جديدة','pos'],renew:['🔄 تجديد','pos'],dup:['⏭ موجودة',''],twice:['⏭ مكررة بالدفعة',''],fail:['⚠️ ما انقرأت','neg'],who:['👤 اختار الشخص','neg']};
+function dcbEval(){const U=UI.dcb;if(!U)return;const seen=new Set();U.rows.forEach(x=>{if(x.busy)return;const n=pxNum(x.num),was=x.st;x.dupId='';
+  if(!n)x.st='fail';else if(seen.has(n))x.st='twice';else{seen.add(n);const d=S.docs.find(d=>pxNum(d.num)===n);
+    if(d){x.dupId=d.id;x.st=x.exp&&(!d.exp||x.exp>d.exp)?'renew':'dup'}else x.st=x.pid?'new':'who'}
+  if(was!==x.st)x.on=x.st==='new'||x.st==='renew'})}
+function dcbAdd(f,r){const U=UI.dcb;if(!U)return;r=r||{};const pid=dcMatch(r);
+  U.rows.push({f,name:f.name||'',ok:!!r.ok,num:r.num||'',type:r.num?dcType(r):'',country:r.num?dcCtry(r.iss||r.nat):'',exp:r.exp||'',issue:r.issue||'',pid,nn:pid?'':norm(r.full||dcEn(r)||''),st:'',on:false});dcbEval()}
+const dcbPeople=()=>[...S.people].filter(p=>p.kind!=='item').sort(byName);
+function dcbDraw(){const U=UI.dcb,o=$('#dcbt');if(!U||!o)return;const P=dcbPeople(),n=U.rows.filter(x=>x.on).length;
+  o.innerHTML=U.rows.length?`<div style="overflow-x:auto"><table class="dcbt"><thead><tr><th></th><th>الملف</th><th>الحالة</th><th>صاحب الوثيقة</th><th>النوع</th><th>الدولة</th><th>الرقم</th><th>الانتهاء</th></tr></thead><tbody>${U.rows.map((x,i)=>x.busy?`<tr><td></td><td>${esc(x.name)}</td><td colspan="6" class="mut">⏳ جاري القراءة…</td></tr>`:
+   `<tr class="${x.on?'':'off'}"><td><input type="checkbox" ${x.on?'checked':''} ${['new','renew'].includes(x.st)?'':'disabled'} onchange="UI.dcb.rows[${i}].on=this.checked;dcbDraw()" aria-label="اختيار" style="width:18px;min-height:0"></td><td><small>${esc(x.name)}</small></td>
+   <td><span class="${(DCB_ST[x.st]||[])[1]||''}">${(DCB_ST[x.st]||['؟'])[0]}</span>${x.dupId?`<br><small class="mut">${esc(pName((S.docs.find(d=>d.id===x.dupId)||{}).person))}${x.st==='renew'?' · كانت '+esc((S.docs.find(d=>d.id===x.dupId)||{}).exp||'—'):''}</small>`:''}${x.num&&!x.ok&&x.st!=='fail'?'<br><small class="neg">راجع الرقم</small>':''}</td>
+   <td><select onchange="A.dcbSet(${i},'pid',this.value)" ${x.dupId?'disabled':''}><option value="">— اختار</option>${x.nn?`<option value="+" ${x.pid==='+'?'selected':''}>➕ جديد: ${esc(x.nn)}</option>`:''}${P.map(p=>`<option value="${p.id}" ${p.id===x.pid?'selected':''}>${esc(p.name)}</option>`).join('')}</select></td>
+   <td><input value="${esc(x.type)}" list="dl_dctypes" onchange="A.dcbSet(${i},'type',this.value)" style="min-width:110px"></td>
+   <td><select onchange="A.dcbSet(${i},'country',this.value)">${countryOpts().map(c=>`<option value="${c.v}" ${c.v===x.country?'selected':''}>${esc(c.l)}</option>`).join('')}</select></td>
+   <td><input dir="ltr" value="${esc(x.num)}" onchange="A.dcbSet(${i},'num',this.value)" style="min-width:120px"></td><td><input type="date" value="${esc(x.exp)}" onchange="A.dcbSet(${i},'exp',this.value)"></td></tr>`).join('')}</tbody></table></div>
+   <datalist id="dl_dctypes">${cfgS().docTypes.map(t=>`<option value="${esc(t)}">`).join('')}</datalist>`:'';
+  const s=$('#dcbs');if(s){s.disabled=!n||U.rows.some(x=>x.busy);s.textContent='✓ احفظ المعلّم ('+n+')'}}
+A.dcbSet=(i,k,v)=>{const x=UI.dcb&&UI.dcb.rows[i];if(!x)return;x[k]=k==='num'?norm(v):v;dcbEval();if(k==='pid'&&x.st==='new')x.on=true;dcbDraw()};
+A.dcBatch=()=>{UI.dcb={rows:[]};
+  $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true" style="max-width:980px"><div class="dhd"><h3>📥 استيراد وثائق دفعة وحدة</h3><button type="button" class="x" onclick="closeM(true)" aria-label="إغلاق">✕</button></div>
+   <div class="note">اختار صور الوثائق (أو مجلد كامل). البرنامج بيقرأ كل وحدة على جهازك، وبيقارن رقمها بالموجود: <b>الموجودة ما بتتكرر</b>، واللي انتهاؤها أحدث بتتحدّث. راجع الجدول وعلّم اللي بدك إياه.</div>
+   <div class="tool"><button class="btn" type="button" onclick="A.dcbPick()">🖼 اختار صور أو PDF</button>${isTouch()?'':'<button class="btn sec" type="button" onclick="A.dcbPick(1)">📁 اختار مجلد</button>'}
+   ${MODE==='dbx'?'<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="dcbat" checked style="width:18px;min-height:0"> احفظ الصور مشفّرة مع الوثائق</label>':''}</div>
+   <div id="dcbp" class="mut" aria-live="polite"></div><div id="dcbt"></div>
+   <div class="dft"><button class="btn" id="dcbs" type="button" disabled onclick="A.dcbSave()">✓ احفظ المعلّم (0)</button><button class="btn sec" type="button" onclick="closeM(true)">إلغاء</button></div></div></div>`;UI.fd=false};
+A.dcbPick=dir=>{const i=document.createElement('input');i.type='file';i.multiple=true;if(dir)i.webkitdirectory=true;else i.accept='image/*,application/pdf';
+  i.onchange=()=>{const fs=[...i.files].filter(f=>/^image\//.test(f.type||'')||/\.(pdf|jpe?g|png|heic|webp)$/i.test(f.name||''));if(!fs.length)return toast('ما فيه صور أو PDF بالاختيار',null,1);dcbRun(fs)};i.click()};
+async function dcbRun(fs){const U=UI.dcb;if(!U)return;const live=()=>UI.dcb===U&&!!$('#dcbt');let k=0;
+  for(const f of fs){if(!live())return;k++;const row={f,name:f.name,busy:1};U.rows.push(row);dcbDraw();const p=$('#dcbp'),say=t=>{if(live()&&p)p.textContent='⏳ '+k+' من '+fs.length+': '+t};
+    let r=null;try{say('جاري فتح الصورة…');r=await idOcr(await idCanvas(f),say,live)}catch(e){console.warn(e)}
+    if(!live())return;U.rows.splice(U.rows.indexOf(row),1);dcbAdd(f,r);dcbDraw()}
+  const p=$('#dcbp');if(p)p.textContent='✓ خلصت القراءة: '+fs.length+' ملف. راجع الجدول.'}
+A.dcbSave=async()=>{const U=UI.dcb;if(!U)return;const at=!!$('#dcbat')&&$('#dcbat').checked&&MODE==='dbx',up=[];let nw=0,rn=0,np=0;
+  for(const x of U.rows.filter(x=>x.on&&!x.busy)){
+    if(x.st==='renew'){const d=S.docs.find(d=>d.id===x.dupId);if(!d)continue;d.exp=x.exp;if(x.issue)d.issue=x.issue;rn++;if(at)up.push([x.f,d.id]);continue}
+    if(x.st!=='new')continue;let pid=x.pid;if(pid==='+'){const p={id:uid(),name:x.nn,tag:'متعامل',rel:'',country:x.country==='Other'?'':x.country,cur:'AED',phone:'',note:'',created:today()};S.people.push(p);pid=p.id;np++;U.rows.forEach(y=>{if(y.pid==='+'&&y.nn===x.nn)y.pid=pid})}
+    if(!person(pid))continue;const ty=norm(x.type)||'وثيقة';const d={id:uid(),person:pid,type:ty,country:x.country||'Other',num:x.num,issue:x.issue||'',exp:x.exp||'',issuer:'',note:''};S.docs.push(d);learn('docTypes',ty);nw++;if(at)up.push([x.f,d.id])}
+  UI.dcb=null;closeM(true);save();render();toast('✓ '+[nw&&nw+' وثيقة جديدة',rn&&rn+' تجديد',np&&np+' شخص جديد'].filter(Boolean).join(' · ')||'ما انحفظ إشي');
+  for(const [f,id] of up)await attUpload([f],'docs',id)};
+
+/* --- 👤 العرض حسب الشخص والدولة --- */
+A.dcAddFor=pid=>{const o=C.docs.pre;C.docs.pre=()=>({person:pid,country:ST.dc||''});try{C.docs.add()}finally{C.docs.pre=o}};
+function dcPersonView(rows){const cols=docCols(),numF=cols[3].f,expF=cols[4].f,attF=cols[5].f,M=members(),ord=id=>{const i=M.findIndex(p=>p.id===id);return i<0?999:i};
+  const by={};rows.forEach(d=>(by[d.person]=by[d.person]||[]).push(d));
+  const ids=Object.keys(by).sort((a,b)=>ord(a)-ord(b)||pName(a).localeCompare(pName(b),'ar'));
+  if(!ids.length)return '<section class="panel"><div class="mut">ما فيه وثائق بهالاختيار.</div></section>';
+  return `<div class="dcps">${ids.map(pid=>{const L=by[pid],warn=L.filter(d=>{const n=daysTo(d.exp);return n!==null&&n<=90}).length,cs={};L.forEach(d=>(cs[d.country||'']=cs[d.country||'']||[]).push(d));
+    return `<section class="panel dcp"><div class="dcph"><h3><a class="lnk" data-a="person" data-id="${pid}">${esc(pName(pid))}</a> <span class="mut" style="font-weight:400">(${L.length})</span>${warn?` <span class="neg" style="font-size:12.5px">⚠️ ${warn} بدها تجديد</span>`:''}</h3><button type="button" class="btn sec sm" onclick="A.dcAddFor('${pid}')">+ وثيقة</button></div>
+     ${Object.keys(cs).sort((a,b)=>(a==='')-(b==='')||ctry(a).localeCompare(ctry(b),'ar')).map(c=>`<div class="dcc"><div class="dcch">${c?ctryF(c):'بدون دولة'} <span class="mut">(${cs[c].length})</span></div>${cs[c].sort((a,b)=>(a.type||'').localeCompare(b.type||'','ar')).map(d=>`<div class="dcr" onclick="C.docs.edit('${d.id}')" role="button" tabindex="0"><b>${esc(d.type||'')}</b><span>${numF(d)}</span><span>${expF(d)||'<span class="mut">بدون انتهاء</span>'}</span><span onclick="event.stopPropagation()">${attF(d)}</span></div>`).join('')}</div>`).join('')}</section>`}).join('')}</div>`}
+{const o=R.docs,ADD='<button class="btn" data-a="add" data-t="docs">+ وثيقة</button>';
+  R.docs=(...a)=>{let h=o(...a);h=h.replace(ADD,ADD+`<button class="btn sec" onclick="A.dcBatch()">📥 استيراد دفعة</button>`);
+    const vt=`<div class="tabs dcvt"><span class="tab ${ST.dv!=='t'?'on':''}" data-a="tab" data-t="dv" data-v="">👤 حسب الشخص والدولة</span><span class="tab ${ST.dv==='t'?'on':''}" data-a="tab" data-t="dv" data-v="t">📋 جدول</span></div>`;
+    const i=h.indexOf('<div class="tool">'),j=i<0?-1:h.indexOf('</div>',i)+6,k=h.lastIndexOf('<div class="note">');
+    if(ST.dv==='t'||j<6||k<j)return h.slice(0,Math.max(0,j))+vt+h.slice(Math.max(0,j));
+    const rows=S.docs.filter(d=>(!ST.dc||d.country===ST.dc)&&inC(d.country)&&(!ST.dp||d.person===ST.dp));
+    return h.slice(0,j)+vt+dcPersonView(rows)+h.slice(k)}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.dcfr{border:1px dashed var(--line);border-radius:12px;padding:10px;margin:0 0 12px;background:var(--sunk)}
+.dcps{display:grid;gap:12px}.dcph{display:flex;justify-content:space-between;align-items:center;gap:8px}.dcph h3{margin:0}
+.dcc{margin-top:10px}.dcch{font-weight:600;font-size:13px;padding:4px 0;border-bottom:1px solid var(--line)}
+.dcr{display:grid;grid-template-columns:minmax(110px,1.2fr) minmax(120px,1fr) minmax(120px,1fr) auto;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13.5px}
+.dcr:hover{background:var(--sunk)}
+@media(max-width:600px){.dcr{grid-template-columns:1fr 1fr}}
+.dcbt{min-width:100%;font-size:13px}.dcbt td,.dcbt th{padding:5px 6px;vertical-align:middle}.dcbt tr.off td{opacity:.6}.dcbt select{min-width:105px}.dcbt input,.dcbt select{min-height:32px;padding:4px 6px;font-size:13px}
+</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -5040,7 +5133,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L85';
+const APP_VER='L86';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
