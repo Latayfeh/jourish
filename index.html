@@ -412,7 +412,7 @@ let IDB_=null;function idb(){if(IDB_)return Promise.resolve(IDB_);return new Pro
 async function idbGet(k){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
 async function idbSet(k,v){try{const d=await idb();d.transaction('k','readwrite').objectStore('k').put(v,k)}catch(e){}}
 function emptyState(){return{v:1,expenses:[],custody:[],vendors:[],vledger:[],transfers:[],rent:[],rentPays:[],land:[],budget:[],bank:[],
- settings:{rates:{ILS:1,JOD:5.22,USD:3.65,AED:0.99},ratesConfirmed:false,sources:['جمال','قيصل','تامر','تغريد'],categories:[],custodians:['ابوعادل','ام سامح','ابوعمار'],
+ settings:{rates:{ILS:1,JOD:5.22,USD:3.65,AED:0.99},ratesConfirmed:false,sources:[],categories:[],custodians:[],
  banks:{UAE:[],Jordan:[],Palestine:[]},countries:{UAE:'الإمارات',Jordan:'الأردن',Palestine:'فلسطين'},email:'',lockMin:10,lastBackup:'',
  phases:[{id:'p0',short:'العامة',name:'المرحلة العامة',desc:'الهيكل ومواد البناء والأعمال المشتركة'},{id:'p1',short:'الأولى',name:'المرحلة الأولى',desc:'المحلات وتشطيباتها'},{id:'p2',short:'الثانية',name:'المرحلة الثانية',desc:'تشطيبات الشقق والروف'},{id:'px',short:'خارجي',name:'خارج المراحل',desc:'مصاريف ما تتبع أي مرحلة'}],
  generalKeys:['حفر','باجر','معلم بناء','معلم - البناء','مواد بناء','قصارة خارجي','قصير خارجي','حديد','باطون','اسمنت','طوب','بلوك','رمل','حصمة','صبة','عظم'],
@@ -1254,7 +1254,7 @@ function mvToOpts(){return [{v:'exp',l:'🧾 مصروف مباشر (مواد، �
   ...ACC().map(a=>({v:'acc:'+a.id,l:'🏛 '+a.name,g:'حساب بنك'})),
   ...[...new Set([...cfgS().sources,...cfgS().parties])].filter(n=>!cfgS().custodians.includes(n)).map(n=>({v:'per:'+n,l:'👤 '+n,g:'شخص / جهة'}))]}
 function mvFromOpts(){return [...paySrcOpts(),...S.rent.filter(r=>r.status!=='منهي').map(r=>({v:'ten:'+r.id,l:'🏪 '+r.name+(r.shop?' – محل '+r.shop:''),g:'مستأجر (إيجار)'}))]}
-const rentDest=()=>{const c=cfgS().custodians;return 'cust:'+(c.includes('ابوعادل')?'ابوعادل':(c[0]||''))};
+const rentDest=()=>{const c=cfgS().custodians,l=[...S.rentPays].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).find(r=>c.includes(r.by));return 'cust:'+(l?l.by:(c[0]||''))};
 const tenRem=(id,lk)=>{const r=S.rent.find(x=>x.id===id)||{};return (+r.rent||0)-sum(S.rentPays.filter(p=>p.tenant===id&&(!lk||p.link!==lk)),p=>p.amt)};
 const mvKT=k=>{const i=k.indexOf(':');return i<0?[k,'']:[k.slice(0,i),k.slice(i+1)]};
 const mvLabel=k=>{const[t,v]=mvKT(k);return t==='acc'?accOf(v).name:t==='ven'?((S.vendors.find(x=>x.id===v)||{}).name||''):t==='exp'?'مصروف':t==='ten'?((S.rent.find(x=>x.id===v)||{}).name||''):v};
@@ -2449,7 +2449,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v43';
+const APP_VER='v44';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
