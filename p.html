@@ -4538,6 +4538,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>.wlvl{display:grid;gap:6px}
    V.lk={assetId:heirId} ملك مثبّت لوارث معيّن (اختياري).
    الاقتراح بيوزّع الأملاك المقيّمة (مش اللي خارج القسمة) على الورثة حتى يقرب كل واحد من حقه بنسبة حصصه.
    الأرض اللي مساحتها الكاملة مكتوبة بالمتر بتنقسم بالمتر (بلا قطع أصغر من 5% منها)، وغيرها بيروح كامل لواحد. الفرق الباقي بيتسوّى من النقد.
+   ➕ زيادة بس (wlSugAdd): المحدد لكل واحد بيضل متل ما هو، وبنزيد للناقص من الأملاك اللي مش موزّعة وباقي الأرض غير الموزّع والنقد (V.cp خطة النقد).
    ثلاث اقتراحات: الأقرب للعدل · كل ملك لشخص واحد · أقل تغيير على التوزيع الحالي. ما بيتغيّر شي إلا بـ «طبّق». */
 const wlDivOk=a=>{const t=wlArea(a.total);return t!==null&&t>=2};
 function wlSugBase(V){const w=WL(),S=wlSum(),H=w.heirs.filter(h=>+h.shares>0),lk=V.lk||{};
@@ -4551,10 +4552,10 @@ function wlEval(B,asg,fix,pool){const g={};B.H.forEach(h=>g[h.id]=fix[h.id]||0);
   const X=wlFill(B,g,pool.reduce((s,i)=>s+B.it[i].v,0));let q=0,mx=0;
   B.H.forEach(h=>{const x=g[h.id]+(X[h.id]||0)-B.due[h.id];q+=x*x;const pc=B.due[h.id]?Math.abs(x)/B.due[h.id]:0;if(pc>mx)mx=pc});return {g,X,q,mx}}
 /* تحسين محلي: نقل ملك لوارث ثاني أو تبديل ملكين، كل مرة الأحسن */
-function wlLS(B,asg,fix,pool,mov,maxN=400,stop=0){let cur=wlEval(B,asg,fix,pool),n=0;
+function wlLS(B,asg,fix,pool,mov,maxN=400,stop=0,ev=wlEval){let cur=ev(B,asg,fix,pool),n=0;
   while(n<maxN&&cur.mx>stop){let best=null;
-    for(const i of mov){const o=asg[i];for(const h of B.H){if(h.id===o)continue;asg[i]=h.id;const e=wlEval(B,asg,fix,pool);if(e.q<cur.q-1e-6&&(!best||e.q<best.e.q))best={e,i,h:h.id}}asg[i]=o}
-    for(let x=0;x<mov.length;x++)for(let y=x+1;y<mov.length;y++){const a=mov[x],b=mov[y];if(asg[a]===asg[b])continue;[asg[a],asg[b]]=[asg[b],asg[a]];const e=wlEval(B,asg,fix,pool);if(e.q<cur.q-1e-6&&(!best||e.q<best.e.q))best={e,a,b};[asg[a],asg[b]]=[asg[b],asg[a]]}
+    for(const i of mov){const o=asg[i];for(const h of B.H){if(h.id===o)continue;asg[i]=h.id;const e=ev(B,asg,fix,pool);if(e.q<cur.q-1e-6&&(!best||e.q<best.e.q))best={e,i,h:h.id}}asg[i]=o}
+    for(let x=0;x<mov.length;x++)for(let y=x+1;y<mov.length;y++){const a=mov[x],b=mov[y];if(asg[a]===asg[b])continue;[asg[a],asg[b]]=[asg[b],asg[a]];const e=ev(B,asg,fix,pool);if(e.q<cur.q-1e-6&&(!best||e.q<best.e.q))best={e,a,b};[asg[a],asg[b]]=[asg[b],asg[a]]}
     if(!best)break;if('i' in best)asg[best.i]=best.h;else[asg[best.a],asg[best.b]]=[asg[best.b],asg[best.a]];cur=best.e;n++}
   return cur}
 /* الأكبر أول لصاحب أكبر نقص */
@@ -4591,8 +4592,46 @@ function wlSuggest(V){const B=wlSugBase(V);if(!B.H.length||!B.T)return {B,L:[]};
       else{keep.add(i);Object.entries(wlSplit(x.a,x.v)).forEach(([k,v])=>{if(k in f2)f2[k]+=v})}});
     const g0=wlGreedy(B,mov.filter(i=>!asg[i]),f2,[]);Object.assign(asg,g0);wlLS(B,asg,f2,[],mov,15,0.05);
     L.push(wlSugBuild(B,asg,keep,[],{},'min','✋ أقل تغيير على توزيعك','بيغيّر أقل عدد ممكن من الأملاك لحد ما يصير الفرق تحت 5%'))}
-  const seen=new Set();return {B,L:L.filter(s=>{const k=JSON.stringify(Object.keys(s.own).sort().map(a=>[a,wlNorm(s.own[a])]));if(seen.has(k))return false;seen.add(k);return true})}}
-const wlSugSig=V=>JSON.stringify([V.id,V.v,V.ex,V.lk||{},WL().heirs.map(h=>[h.id,h.shares]),WL().assets.map(a=>[a.id,a.total,a.own])]);
+  L.unshift(wlSugAdd(V,B));const seen=new Set();return {B,L:L.filter(s=>{const k=JSON.stringify(Object.keys(s.own).sort().map(a=>[a,wlNorm(s.own[a])]));if(seen.has(k))return false;seen.add(k);return true})}}
+/* ➕ زيادة بس: اللي محدد لكل واحد ما بينشال. بنزيد للناقص من: الأملاك اللي مش موزّعة، الباقي غير الموزّع من الأراضي (بالمتر)، والنقد.
+   الحق بيتحسب من (الأملاك + النقد)، والتعبئة بالنسبة: الأنقص بالنسبة لحقه بياخذ أول، لحد ما يتساووا. */
+function wlFillP(H,due,g,D){const X={};if(!(D>0))return X;const sd=H.reduce((s,h)=>s+due[h.id],0);if(!sd)return X;
+  let lo=0,hi=Math.max(...H.map(h=>due[h.id]?(g[h.id]+D)/due[h.id]:0),1);
+  for(let i=0;i<60;i++){const m=(lo+hi)/2,s=H.reduce((t,h)=>t+Math.max(0,m*due[h.id]-g[h.id]),0);if(s>D)hi=m;else lo=m}
+  H.forEach(h=>X[h.id]=Math.max(0,lo*due[h.id]-g[h.id]));const s=H.reduce((t,h)=>t+X[h.id],0);if(s>0&&s>D)H.forEach(h=>X[h.id]*=D/s);return X}
+function wlSugAdd(V,B){const S=wlSum(),cash=+V.cash||0,all=B.T+cash,due={},g={};B.H.forEach(h=>{due[h.id]=S?all*(+h.shares)/S:0;g[h.id]=0});
+  const own={},free=[],pool=[];
+  B.it.forEach((x,i)=>{const O=wlOwn(x.a);
+    if(!O.length){if(x.lock){own[x.a.id]={[x.lock]:'كامل'};g[x.lock]+=x.v}else if(x.div)pool.push({x,ar:wlArea(x.a.total),v:x.v,base:{}});else free.push(i);return}
+    own[x.a.id]={...x.a.own};Object.entries(wlSplit(x.a,x.v)).forEach(([k,v])=>{if(k in g)g[k]+=v});
+    const A=wlArea(x.a.total);if(x.div&&O.every(k=>wlArea(x.a.own[k])!==null)){const u=O.reduce((s,k)=>s+wlArea(x.a.own[k]),0);if(A-u>=1)pool.push({x,ar:A-u,v:x.v*(A-u)/A,base:{...x.a.own}})}});
+  const D=pool.reduce((s,p)=>s+p.v,0)+cash,B2={...B,due};
+  const ev=(B_,asg)=>{const q2={...g};for(const i in asg)q2[asg[i]]+=B.it[i].v;const X=wlFillP(B.H,due,q2,D);let q=0,mx=0;
+    B.H.forEach(h=>{const t=q2[h.id]+(X[h.id]||0),d=due[h.id];if(!d)return;const r=t/d-1;q+=d*r*r;if(Math.abs(r)>mx)mx=Math.abs(r)});return {X,q,mx}};
+  const asg=wlGreedy(B2,free,g,[]);const e=wlLS(B2,asg,g,[],free,400,0,ev);
+  free.forEach(i=>own[B.it[i].a.id]={[asg[i]]:'كامل'});
+  /* الأرض أول بالمتر، والباقي من النقد */
+  const X={...e.X},need=B.H.map(h=>({k:h.id,r:X[h.id]||0})).filter(n=>n.r>0.5).sort((a,b)=>b.r-a.r);
+  pool.sort((a,b)=>b.v-a.v).forEach(p=>{const per=p.v/p.ar,mn=Math.max(1,p.ar*0.05);let cap=p.ar;const parts=[];
+    while(cap>0&&need.length){const n=need[0];let m=Math.round(n.r/per);if(m>=cap||cap-m<mn)m=cap;if(m<mn&&m<cap){need.shift();continue}
+      parts.push([n.k,m]);cap-=m;n.r-=m*per;if(n.r<per/2)need.shift()}
+    if(cap>0){if(parts.length)parts[parts.length-1][1]+=cap;else parts.push([B.H.reduce((b,h)=>(X[h.id]||0)>(X[b.id]||0)?h:b).id,cap])}
+    const o={...p.base};parts.forEach(([k,m])=>{const a0=wlArea(o[k]);o[k]=(a0||0)+m});
+    const full=wlArea(p.x.a.total),ks=Object.keys(o);own[p.x.a.id]=ks.length===1&&!Object.keys(p.base).length?{[ks[0]]:'كامل'}:Object.fromEntries(ks.map(k=>[k,typeof o[k]==='number'?o[k]+' م²':o[k]]))});
+  const got={};B.H.forEach(h=>got[h.id]=0);let sh=0,ch=0;
+  B.it.forEach(x=>{const o=own[x.a.id];if(!o)return;if(Object.keys(o).length>1)sh++;if(wlNorm(o)!==wlNorm(x.a.own))ch++;Object.entries(wlSplit({...x.a,own:o},x.v)).forEach(([k,v])=>{if(k in got)got[k]+=v})});
+  /* النقد: لحد حق كل واحد، بالنسبة، من النقد المكتوب بس */
+  const cp=wlFillP(B.H,due,got,cash);
+  const rows=B.H.map(h=>{const d=due[h.id],ca=cp[h.id]||0,diff=got[h.id]+ca-d;return {h,due:d,got:got[h.id],ca,diff,pc:d?diff/d*100:0}});
+  return {key:'add',lab:'➕ زيادة بس، بلا ما ينشال شي',note:'اللي حددته لكل واحد بيضل إله، والناقص بياخذ من الأملاك غير الموزّعة وباقي الأراضي والنقد',own,rows,cp,
+    mx:Math.max(0,...rows.map(r=>Math.abs(r.pc))),cash:Object.values(cp).reduce((s,v)=>s+v,0),sh,ch,free:free.length+pool.length}}
+function wlAddNote(s,V,c){const up=s.rows.filter(r=>r.pc>2),dn=s.rows.filter(r=>r.pc<-2);let t=[];
+  if(!s.free&&!(+V.cash))t.push('كل الأملاك محددة وما في نقد مكتوب بالتقييم، فما في شي ينزاد منه. اكتب مبلغ النقد والأرصدة فوق، أو ضيف ملك مش موزّع.');
+  if(s.cash>0.5)t.push(`من النقد: ${wlM(s.cash,c)} من أصل ${wlM(+V.cash||0,c)} بيتوزع على الناقصين حسب عمود «➕ من النقد»، والباقي بيتوزع على الكل بنسبة الحصص.`);
+  if(up.length)t.push(`${up.map(r=>esc(wlNm(r.h))).join('، ')} أخذ أكثر من حقه بالأملاك المحددة. ما شِلنا منه شي، فالزيادة بتنفذ بإجازة باقي الورثة متل ما مكتوب بالوصية.`);
+  if(dn.length)t.push(`${dn.map(r=>esc(wlNm(r.h))).join('، ')} لسا ناقص عن حقه لأنه ما في شي كافي ينزاد. بتقدر تكمّل له بزيادة النقد أو بتخصيص ملك ثاني إله.`);
+  if(!t.length)t.push('كل واحد صار على حقه تقريباً بدون ما ينشال شي من حدا.');return t.join('<br>')}
+const wlSugSig=V=>JSON.stringify([V.id,V.v,V.ex,V.cash||0,V.lk||{},WL().heirs.map(h=>[h.id,h.shares]),WL().assets.map(a=>[a.id,a.total,a.own])]);
 const wlOwnTxt=o=>Object.keys(o).filter(wlH).map(k=>esc(wlNm(wlH(k)))+(String(o[k]).trim()&&o[k]!=='كامل'?' <span class="mut">('+esc(o[k])+')</span>':'')).join('، ')||'—';
 
 function wlSugHtml(V){const w=WL(),c=V.cur||'',lk=V.lk||{},S=UI.wlSug&&UI.wlSug.sig===wlSugSig(V)?UI.wlSug:null,nl=Object.keys(lk).filter(k=>wlA(k)&&wlH(lk[k])).length;
@@ -4602,10 +4641,10 @@ function wlSugHtml(V){const w=WL(),c=V.cur||'',lk=V.lk||{},S=UI.wlSug&&UI.wlSug.
    <div class="dft" style="padding:8px 0 0"><button class="btn" onclick="A.wlSug()" ${its.length?'':'disabled'}>💡 ${S?'اقترح من جديد':'اقترح قسمة'}</button></div>`;
   if(S){if(!S.L.length)h+=`<div class="mut" style="margin-top:8px">ما في ورثة إلهم حصص أو أملاك مقيّمة.</div>`;
     else h+=`<div class="wlsc">${S.L.map((s,i)=>`<div class="wlsk ${UI.wlSugO===i?'on':''}" onclick="A.wlSugOpen(${i})"><b>${s.lab}</b><span class="mut">${esc(s.note)}</span>
-      <div class="wlsb"><span class="pill ${s.mx<=5?'ok':''}">أكبر فرق ${fmt(s.mx,1)}%</span><span class="pill">تسوية ${wlM(s.cash,c)}</span><span class="pill">${s.sh?s.sh+' ملك مشترك':'بلا شراكة'}</span><span class="pill">${s.ch?'بيغيّر '+s.ch+' ملك':'نفس توزيعك'}</span></div></div>`).join('')}</div>`;
+      <div class="wlsb"><span class="pill ${s.mx<=5?'ok':''}">أكبر فرق ${fmt(s.mx,1)}%</span><span class="pill">${s.cp?'من النقد '+wlM(s.cash,c):'تسوية '+wlM(s.cash,c)}</span><span class="pill">${s.sh?s.sh+' ملك مشترك':'بلا شراكة'}</span><span class="pill">${s.ch?'بيغيّر '+s.ch+' ملك':'نفس توزيعك'}</span></div></div>`).join('')}</div>`;
     const s=S.L[UI.wlSugO];if(s)h+=`<div class="wlsd"><h4>${s.lab}</h4><div class="tblw"><table class="wlt"><thead><tr><th>الملك</th><th>القيمة</th><th>لمين</th></tr></thead><tbody>${S.B.it.map(x=>{const o=s.own[x.a.id]||{},chg=wlNorm(o)!==wlNorm(x.a.own);return `<tr${chg?' class="wlchg"':''}><td>${esc(x.a.name)}${x.lock?' 🔒':''}</td><td class="num">${wlM(x.v,c)}</td><td>${wlOwnTxt(o)}${chg?`<div class="mut sm">كان: ${wlOwnTxt(x.a.own||{})}</div>`:''}</td></tr>`}).join('')}</tbody></table></div>
-     <div class="tblw"><table class="wlt wlft"><thead><tr><th>الوارث</th><th>حقه</th><th>بياخذ</th><th>الفرق</th></tr></thead><tbody>${s.rows.map(r=>`<tr class="wl${wlSt(r)[0]}"><td><b>${esc(wlNm(r.h))}</b></td><td class="num">${wlM(r.due,c)}</td><td class="num">${wlM(r.got,c)}</td><td class="num">${wlM(r.diff,c,r.diff>=0?'+':'−')} <span class="mut sm" dir="ltr">${Math.abs(r.pc)<0.05?'0':(r.pc>=0?'+':'−')+fmt(Math.abs(r.pc),1)}%</span></td></tr>`).join('')}</tbody></table></div>
-     <div class="mut" style="font-size:12.5px;line-height:1.8">${s.cash>0.5?`حتى يصير كل واحد على حقه بالضبط لازم تسوية نقدية حوالي ${wlM(s.cash,c)}${V.cash?(V.cash>=s.cash?'، والنقد المكتوب بالتقييم بيكفي.':'، والنقد المكتوب بالتقييم ما بيكفي، فالزايد بيدفع للناقص.'):'، من النقد أو من الزايد للناقص.'}`:'كل واحد على حقه تقريباً بدون تسوية نقدية.'}</div>
+     <div class="tblw"><table class="wlt wlft"><thead><tr><th>الوارث</th><th>حقه</th><th>${s.cp?'أملاكه':'بياخذ'}</th>${s.cp?'<th>➕ من النقد</th>':''}<th>الفرق</th></tr></thead><tbody>${s.rows.map(r=>`<tr class="wl${wlSt(r)[0]}"><td><b>${esc(wlNm(r.h))}</b></td><td class="num">${wlM(r.due,c)}</td><td class="num">${wlM(r.got,c)}</td>${s.cp?`<td class="num">${r.ca>0.5?wlM(r.ca,c):'—'}</td>`:''}<td class="num">${wlM(r.diff,c,r.diff>=0?'+':'−')} <span class="mut sm" dir="ltr">${Math.abs(r.pc)<0.05?'0':(r.pc>=0?'+':'−')+fmt(Math.abs(r.pc),1)}%</span></td></tr>`).join('')}</tbody></table></div>
+     <div class="mut" style="font-size:12.5px;line-height:1.8">${s.cp?wlAddNote(s,V,c):s.cash>0.5?`حتى يصير كل واحد على حقه بالضبط لازم تسوية نقدية حوالي ${wlM(s.cash,c)}${V.cash?(V.cash>=s.cash?'، والنقد المكتوب بالتقييم بيكفي.':'، والنقد المكتوب بالتقييم ما بيكفي، فالزايد بيدفع للناقص.'):'، من النقد أو من الزايد للناقص.'}`:'كل واحد على حقه تقريباً بدون تسوية نقدية.'}</div>
      <div class="dft" style="padding:8px 0 0"><button class="btn" onclick="A.wlSugApply(${UI.wlSugO})">✅ طبّق هالاقتراح على الوصية</button><button class="btn sec" onclick="A.wlSugOpen(-1)">إخفاء</button></div></div>`}
   return h+'</section>'}
 
@@ -4615,11 +4654,13 @@ A.wlSug=()=>{const V=wlV();if(!V)return;UI.wlSug={sig:wlSugSig(V),...wlSuggest(V
 A.wlSugOpen=i=>{UI.wlSugO=UI.wlSugO===i?-1:i;wlSugDraw()};
 A.wlLock=(id,hid)=>{const V=wlV();if(!V)return;V.lk=V.lk||{};if(hid)V.lk[id]=hid;else delete V.lk[id];save();if(UI.wlSug)A.wlSug();else wlSugDraw()};
 A.wlSugApply=async i=>{const V=wlV(),S=UI.wlSug,s=S&&S.L[i];if(!V||!s||S.sig!==wlSugSig(V))return wlSugDraw();
-  const w=WL(),chg=S.B.it.filter(x=>s.own[x.a.id]&&wlNorm(s.own[x.a.id])!==wlNorm(x.a.own));if(!chg.length)return toast('هاد نفس توزيعك الحالي');
-  if(!(await ask(`بيتغيّر توزيع ${chg.length} ملك بالوصية حسب «${s.lab.replace(/^\S+\s/,'')}». الوضع الحالي بينحفظ نسخة «قبل اقتراح القسمة»، وبتقدر ترجعله من تبويب «التقارير والنسخ».`,{title:'تطبيق الاقتراح',ok:'طبّق'})))return;
+  const w=WL(),chg=S.B.it.filter(x=>s.own[x.a.id]&&wlNorm(s.own[x.a.id])!==wlNorm(x.a.own)),cp=s.cp&&Object.values(s.cp).some(v=>v>0.5);if(!chg.length&&!cp)return toast('هاد نفس توزيعك الحالي، وما في شي ينزاد');
+  if(!(await ask(`${chg.length?`بيتغيّر توزيع ${chg.length} ملك بالوصية`:'ما في ملك بيتغيّر'}${cp?'، وبتنحفظ خطة توزيع النقد للتسوية بالتقييم':''} حسب «${s.lab.replace(/^\S+\s/,'')}». الوضع الحالي بينحفظ نسخة «قبل اقتراح القسمة»، وبتقدر ترجعله من تبويب «التقارير والنسخ».`,{title:'تطبيق الاقتراح',ok:'طبّق'})))return;
   w.vers.push({id:uid(),at:new Date().toISOString(),label:'قبل اقتراح القسمة '+today(),snap:wlSnap()});
-  chg.forEach(x=>{x.a.own={...s.own[x.a.id]}});UI.wlSug=null;UI.wlSugO=-1;save();render();toast('✓ انطبق الاقتراح على '+chg.length+' ملك')};
+  chg.forEach(x=>{x.a.own={...s.own[x.a.id]}});if(s.cp)V.cp={date:today(),c:Object.fromEntries(Object.entries(s.cp).filter(([k,v])=>v>0.5).map(([k,v])=>[k,Math.round(v)]))};UI.wlSug=null;UI.wlSugO=-1;save();render();toast('✓ انطبق الاقتراح'+(chg.length?' على '+chg.length+' ملك':''))};
 /* ربط بالتبويب: بعد جدول الإنصاف، وبيتحدّث مع كل تعديل بالقيم */
+{const r0=A.wlValRep;A.wlValRep=()=>{r0();const V=wlV(),P=$('#paper .wldoc');if(!V||!V.cp||!P)return;const E=Object.entries(V.cp.c||{}).filter(([k])=>wlH(k));if(!E.length)return;
+  const f=P.querySelector('p:last-of-type');(f||P).insertAdjacentHTML(f?'beforebegin':'beforeend',`<h3>توزيع النقد للتسوية (اقتراح ${esc(V.cp.date||'')})</h3><table class="wlt"><thead><tr><th>الوارث</th><th>من النقد</th></tr></thead><tbody>${E.map(([k,v])=>`<tr><td>${esc(wlNm(wlH(k)))}</td><td class="num">${wlM(v,V.cur)}</td></tr>`).join('')}</tbody></table><p>وباقي النقد بعد ذلك يُوزَّع على جميع الورثة بنسبة حصصهم.</p>`)}}
 {const o=WL_R.val;WL_R.val=(w,C)=>{const h=o(w,C),V=wlV();return V&&w.assets.length?h+`<div id="wlsug">${wlSugHtml(V)}</div>`:h}}
 {const s=A.wlValSet,e=A.wlValEx;A.wlValSet=(...a)=>{s(...a);wlSugDraw()};A.wlValEx=(...a)=>{e(...a);wlSugDraw()}}
 document.head.insertAdjacentHTML('beforeend',`<style>.wlsl{margin-top:8px}.wlsl summary{cursor:pointer;font-weight:600;font-size:13.5px;padding:4px 0}.wlsr{display:grid;grid-template-columns:1fr 190px;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:5px 0}
@@ -5245,7 +5286,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L88';
+const APP_VER='L89';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
