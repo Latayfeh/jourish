@@ -4398,9 +4398,9 @@ A.wlCond=id=>{const w=WL(),c=id?w.conds.find(x=>x.id===id):null;openForm(c?'✏�
 A.wlCondDel=async id=>{if(!(await ask('بدك تحذف هالبند؟',{danger:true,ok:'احذف'})))return;const w=WL();w.conds=w.conds.filter(x=>x.id!==id);closeM(true);save();render()};
 
 /* 🗂 النسخ */
-const wlSnap=()=>{const {vers,...x}=WL();return JSON.parse(JSON.stringify(x))};
+const wlSnap=()=>{const {vers,vals,...x}=WL();return JSON.parse(JSON.stringify(x))};
 A.wlVer=()=>openForm('💾 احفظ نسخة من الوصية',[{k:'label',l:'اسم النسخة',t:'text',req:1,wide:1}],{label:'نسخة '+today()},o=>{WL().vers.push({id:uid(),at:new Date().toISOString(),label:o.label,snap:wlSnap()})});
-A.wlVerBack=async id=>{const w=WL(),v=w.vers.find(x=>x.id===id);if(!v||!(await ask('بترجع الوصية لنسخة «'+v.label+'». الوضع الحالي بينحفظ نسخة قبلها، فما بيضيع شي.',{ok:'رجّعها'})))return;w.vers.push({id:uid(),at:new Date().toISOString(),label:'قبل الرجوع لـ «'+v.label+'»',snap:wlSnap()});const vs=w.vers;S.will={...JSON.parse(JSON.stringify(v.snap)),vers:vs};save();render();toast('✓ رجعت للنسخة')};
+A.wlVerBack=async id=>{const w=WL(),v=w.vers.find(x=>x.id===id);if(!v||!(await ask('بترجع الوصية لنسخة «'+v.label+'». الوضع الحالي بينحفظ نسخة قبلها، فما بيضيع شي.',{ok:'رجّعها'})))return;w.vers.push({id:uid(),at:new Date().toISOString(),label:'قبل الرجوع لـ «'+v.label+'»',snap:wlSnap()});const vs=w.vers;S.will={...JSON.parse(JSON.stringify(v.snap)),vers:vs,vals:w.vals||[]};save();render();toast('✓ رجعت للنسخة')};
 A.wlVerDel=async id=>{if(!(await ask('بدك تحذف هالنسخة؟',{danger:true,ok:'احذف'})))return;const w=WL();w.vers=w.vers.filter(x=>x.id!==id);save();render()};
 A.wlVerRep=id=>{const v=WL().vers.find(x=>x.id===id);if(!v)return;const cur=S.will;S.will={...JSON.parse(JSON.stringify(v.snap)),vers:[]};try{wlDocWin('الوصية – '+v.label)}finally{S.will=cur}};
 
@@ -4412,7 +4412,7 @@ async function wlImportData(d){
   if(w.heirs.length||w.assets.length)w.vers.push({id:uid(),at:new Date().toISOString(),label:'قبل الاستيراد',snap:wlSnap()});
   const vs=w.vers,ids={};const H=d.heirs.map(h=>{const x={id:uid(),pid:'',name:String(h.name||'').trim(),rel:h.rel||'',shares:num(h.shares)};ids[h.id||h.name]=x.id;const p=S.people.find(p=>p.kind!=='item'&&nz(p.name)===nz(x.name));if(p)x.pid=p.id;return x});
   const As=d.assets.map(a=>{const own={};Object.entries(a.own||{}).forEach(([k,v])=>{if(ids[k])own[ids[k]]=v==='شائع'?'':String(v||'')});return {id:uid(),name:String(a.name||''),loc:a.loc||'',total:a.total||'',note:a.note||'',prop:'',own}});
-  S.will={me:d.me||{},date:d.date||'',tableDate:d.tableDate||'',heirs:H,assets:As,conds:(d.conds||[]).map(c=>({id:uid(),title:c.title||'',text:c.text||''})),roles:d.roles||{},vers:vs};
+  S.will={me:d.me||{},date:d.date||'',tableDate:d.tableDate||'',heirs:H,assets:As,conds:(d.conds||[]).map(c=>({id:uid(),title:c.title||'',text:c.text||''})),roles:d.roles||{},vers:vs,vals:w.vals||[]};
   ST.wlTab='sum';ST.wlHv=null;save();render();toast('✓ انستوردت: '+H.length+' وارث و'+As.length+' ملك')}
 
 /* 🖨 الوثيقة */
@@ -4462,6 +4462,72 @@ document.head.insertAdjacentHTML('beforeend',`<style>.wltabs{margin:0 0 12px;fle
 .wlt{width:100%;border-collapse:collapse}.wlt th,.wlt td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:start}.wlt .num{font-variant-numeric:tabular-nums}.wltot td{font-weight:700}.wlb{white-space:nowrap;text-align:end}.wlb .btn{margin-inline-start:4px}
 .wla{border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin-bottom:8px}.wlah{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.wlah .sp{flex:1}.wlo{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}.wln{font-size:13px;margin-top:5px;line-height:1.8;white-space:pre-wrap}
 .wldoc{line-height:2;font-size:14.5px}.wldoc h2{text-align:center;margin:6px 0 12px}.wldoc h3{border-bottom:1px solid #8ea9db;color:#1f3864;margin:16px 0 6px;font-size:16px}.wldoc h4{margin:10px 0 2px;font-size:15px}.wldoc p{text-align:justify;margin:4px 0}.wldoc .c{text-align:center}.wldoc .sm{font-size:12.5px}.wldoc ul,.wldoc ol{margin:2px 0;padding-inline-start:22px}.wldoc .wlt th{background:#d9e2f3}.wldoc .wlt td,.wldoc .wlt th{border:1px solid #999}.wlw td{height:34px}.wldots{color:#888;letter-spacing:1px}</style>`);
+
+/* ========= ⚖️ وصيتي: القيمة التقديرية والإنصاف =========
+   S.will.vals=[{id,date,cur,cash,v:{assetId:قيمة},ex:{assetId:true}}]
+   كل تقييم بتاريخ. قيمة كل ملك بتتوزع على أصحابه حسب نصيبهم بالملك، وبعدين بنقارن اللي أخذه كل وارث مع حقه بنسبة حصصه. */
+const WLV=()=>{const w=WL();w.vals=w.vals||[];return w.vals};
+const wlV=()=>{const L=WLV();return L.find(x=>x.id===ST.wlVal)||L[L.length-1]||null};
+const WL_FR={'نص':1/2,'ثلث':1/3,'ربع':1/4};
+/* توزيع قيمة ملك على أصحابه: كامل، مساحة من المساحة الكاملة، كسر، والباقي شائع بنسبة الحصص */
+function wlSplit(a,val){const O=wlOwn(a),R={};if(!(val>0)||!O.length)return R;const tot=wlArea(a.total),sh=[];let used=0;
+  O.forEach(k=>{const p=String(a.own[k]||'').trim(),ar=wlArea(p),fr=WL_FR[p];
+    if(p==='كامل')R[k]=val;else if(ar!==null&&tot)R[k]=val*ar/tot;else if(fr)R[k]=val*fr;else return sh.push(k);used+=R[k]});
+  if(sh.length){const rest=Math.max(0,val-used),t=sh.reduce((s,k)=>s+(+wlH(k).shares||0),0);sh.forEach(k=>R[k]=t?rest*(+wlH(k).shares||0)/t:rest/sh.length)}
+  return R}
+/* حساب الإنصاف لتقييم معيّن */
+function wlFair(V){const w=WL(),G={},D={};w.heirs.forEach(h=>{G[h.id]=0;D[h.id]=[]});let T=0;const miss=[],out=[];
+  w.assets.forEach(a=>{const v=+V.v[a.id]||0;if(V.ex[a.id])return out.push(a);if(!v)return miss.push(a);T+=v;Object.entries(wlSplit(a,v)).forEach(([k,x])=>{if(k in G){G[k]+=x;D[k].push({a,x})}})});
+  const S=wlSum(),cash=+V.cash||0,all=T+cash;
+  const rows=w.heirs.map(h=>{const p=S?(+h.shares||0)/S:0,due=T*p,got=G[h.id],diff=got-due,fix=all*p-got;return {h,p,due,got,diff,pc:due?diff/due*100:(got?100:0),fix,items:D[h.id]}});
+  return {T,cash,all,rows,miss,out}}
+const wlSt=r=>Math.abs(r.pc)<=5?['ok','✓ قريب من حقه']:r.diff>0?['up','⬆ أخذ زيادة']:['dn','⬇ أخذ أقل'];
+const wlM=(v,c,sg='')=>`<span dir="ltr" class="wlnum">${sg}${fmt(Math.round(Math.abs(v)),0)} ${esc(c||'')}</span>`;
+
+{const i=WL_TABS.findIndex(x=>x[0]==='docs');WL_TABS.splice(i,0,['val','⚖️ التقييم والإنصاف'])}
+WL_R.val=w=>{const L=WLV(),V=wlV();
+  if(!w.assets.length)return `<section class="panel"><div class="mut">ضيف الأملاك أول من تبويب «الأملاك»، بعدين قيّمها هون.</div></section>`;
+  if(!V)return `<section class="panel"><h3>⚖️ هل القسمة منصفة؟</h3><div class="mut" style="line-height:1.9">بتكتب قيمة تقديرية لكل ملك بتاريخ معيّن، حسب ما بتشوف السعر اليوم. البرنامج بيوزّع القيمة على أصحاب كل ملك، وبيقارن اللي أخذه كل وارث مع حقه بنسبة حصصه.</div><div class="dft" style="padding:10px 0 0"><button class="btn" onclick="A.wlValNew()">＋ تقييم جديد</button></div></section>`;
+  return `<section class="panel"><h3>⚖️ التقييم بتاريخ ${esc(V.date||'—')} <span class="pill">${esc(V.cur||'')}</span></h3>
+   <div class="dft wltop">${L.length>1?`<select aria-label="التقييمات" onchange="ST.wlVal=this.value;render()">${L.map(x=>`<option value="${x.id}" ${x.id===V.id?'selected':''}>${esc(x.date||'—')} · ${esc(x.cur||'')}</option>`).join('')}</select>`:''}
+   <button class="btn" onclick="A.wlValRep()">🖨 تقرير الإنصاف</button><button class="btn sec" onclick="A.wlValNew()">＋ تقييم بتاريخ جديد</button><button class="btn sec" onclick="A.wlValEd()">✏️ التاريخ والعملة</button><button class="btn sec" onclick="A.wlValDel()">🗑</button></div>
+   <div class="mut" style="font-size:12.5px;line-height:1.8">اكتب قيمة كل ملك كامل (مش نصيب حدا) بعملة التقييم. علّم «خارج القسمة» للملك اللي هو وقف أو صدقة من الثلث، مثل محل الوقف.</div></section>
+  <section class="panel"><h3>🏘 قيمة كل ملك</h3><div class="wlvl">${w.assets.map(a=>{const pr=a.prop&&prop(a.prop),hint=pr&&+pr.value?'بالأملاك: '+fmt(+pr.value,0)+' '+(pr.cur||''):'';
+    return `<div class="wlvr"><div class="wlvn"><b>${esc(a.name)}</b><span class="mut">${esc(wlOwn(a).map(k=>wlNm(wlH(k)).split(' ')[0]+(String(a.own[k]||'').trim()?' '+a.own[k]:'')).join('، ')||'مش موزّع')}</span></div>
+     <input type="number" inputmode="decimal" step="any" min="0" id="wv_${a.id}" value="${V.v[a.id]??''}" placeholder="${esc(hint||'القيمة')}" aria-label="قيمة ${esc(a.name)}" onchange="A.wlValSet('${a.id}',this.value)">
+     <label class="wlvx"><input type="checkbox" ${V.ex[a.id]?'checked':''} onchange="A.wlValEx('${a.id}',this.checked)"> خارج القسمة</label></div>`}).join('')}
+   <div class="wlvr wlvc"><div class="wlvn"><b>💵 النقد والأسهم والأرصدة (تقديري، اختياري)</b><span class="mut">بيتوزع بنسبة الحصص، وبنستعمله لتعويض اللي أخذ أقل</span></div><input type="number" inputmode="decimal" step="any" min="0" id="wv_cash" value="${V.cash||''}" placeholder="المبلغ" aria-label="النقد" onchange="A.wlValSet('cash',this.value)"><span></span></div></div></section>
+  <div id="wlfair">${wlFairHtml(V)}</div>`};
+
+function wlFairHtml(V,rep){const F=wlFair(V),c=V.cur||'';
+  if(!F.T)return `<section class="panel"><div class="mut">اكتب قيمة ملك واحد على الأقل، وبيطلع الحساب هون.</div></section>`;
+  const mx=Math.max(...F.rows.map(r=>Math.max(r.got,r.due)),1);
+  let h=`<section class="panel"><h3>📊 هل القسمة منصفة؟</h3><div class="sumlist"><div><span>قيمة الأملاك المقيّمة</span><b>${wlM(F.T,c)}</b></div>${F.cash?`<div><span>النقد والأرصدة</span><b>${wlM(F.cash,c)}</b></div><div><span>المجموع</span><b>${wlM(F.all,c)}</b></div>`:''}</div>
+  ${F.miss.length?`<div class="note" style="margin-top:8px">⚠️ في ${F.miss.length} ملك بدون قيمة، فالحساب مش كامل: ${F.miss.map(a=>esc(a.name)).join('، ')}</div>`:''}
+  ${F.out.length?`<div class="mut" style="font-size:12.5px;margin-top:6px">خارج القسمة: ${F.out.map(a=>esc(a.name)).join('، ')}</div>`:''}
+  <div class="tblw"><table class="wlt wlft"><thead><tr><th>الوارث</th><th>النسبة</th><th>حقه من الأملاك</th><th>اللي أخذه</th><th>الفرق</th><th>الحالة</th>${F.cash?'<th>من النقد للتسوية</th>':''}</tr></thead><tbody>
+  ${F.rows.map(r=>{const s=wlSt(r);return `<tr class="wl${s[0]}"><td><b>${esc(wlNm(r.h))}</b>${rep?'':`<div class="wlfb"><i class="g" style="width:${r.got/mx*100}%"></i><i class="d" style="width:${r.due/mx*100}%"></i></div>`}</td><td class="num">${wlPct(r.h)}%</td><td class="num">${wlM(r.due,c)}</td><td class="num">${wlM(r.got,c)}</td><td class="num">${wlM(r.diff,c,r.diff>=0?'+':'−')}<div class="mut sm" dir="ltr">${r.pc>=0?'+':'−'}${fmt(Math.abs(r.pc),1)}%</div></td><td>${s[1]}</td>${F.cash?`<td class="num">${r.fix>=0?wlM(r.fix,c):'<span class="neg">بيرجّع '+wlM(-r.fix,c)+'</span>'}</td>`:''}</tr>`}).join('')}
+  </tbody></table></div>${rep?'':'<div class="mut" style="font-size:12px;margin-top:6px">الخط الغامق = اللي أخذه، والفاتح = حقه. «قريب من حقه» يعني الفرق أقل من 5%.</div>'}
+  ${F.cash?`<div class="mut" style="font-size:12.5px;line-height:1.8;margin-top:6px">عمود «من النقد للتسوية»: قديش بياخذ كل وارث من النقد حتى يصير مجموع نصيبه (أملاك + نقد) مساوي لحقه بالضبط. إذا طلع «بيرجّع»، يعني أخذ أملاك أكثر من حقه حتى مع النقد.</div>`:''}</section>`;
+  return h}
+
+/* ✏️ الأفعال */
+const wlValSave=()=>{save();const f=$('#wlfair'),V=wlV();if(f&&V)f.innerHTML=wlFairHtml(V)};
+A.wlValSet=(id,x)=>{const V=wlV();if(!V)return;const n=num(x);if(id==='cash')V.cash=n>0?n:0;else if(n>0)V.v[id]=n;else delete V.v[id];wlValSave()};
+A.wlValEx=(id,on)=>{const V=wlV();if(!V)return;if(on)V.ex[id]=true;else delete V.ex[id];wlValSave()};
+A.wlValNew=()=>{const L=WLV(),P=wlV();openForm('＋ تقييم بتاريخ جديد',[{k:'date',l:'تاريخ التقييم',t:'date',req:1},{k:'cur',l:'العملة',t:'select',o:()=>Object.keys(CURS).map(c=>({v:c,l:CURS[c]}))},...(P?[{k:'copy',l:'ابدأ من قيم التقييم السابق ('+(P.date||'')+')؟',t:'select',o:()=>[{v:'1',l:'نعم، انسخ القيم'},{v:'',l:'لا، ابدأ فاضي'}]}]:[])],{date:today(),cur:(P&&P.cur)||'JOD',copy:'1'},o=>{
+  const ex={};if(!P)WL().assets.forEach(a=>{if(/وقف/.test((a.note||'')+a.name))ex[a.id]=true});
+  const x={id:uid(),date:o.date,cur:o.cur,cash:P&&o.copy?P.cash||0:0,v:P&&o.copy?{...P.v}:{},ex:P?{...P.ex}:ex};L.push(x);ST.wlVal=x.id});$('#fagain')&&$('#fagain').remove()};
+A.wlValEd=()=>{const V=wlV();if(!V)return;openForm('✏️ التقييم',[{k:'date',l:'تاريخ التقييم',t:'date',req:1},{k:'cur',l:'العملة',t:'select',o:()=>Object.keys(CURS).map(c=>({v:c,l:CURS[c]}))}],V,o=>{V.date=o.date;V.cur=o.cur})};
+A.wlValDel=async()=>{const V=wlV();if(!V||!(await ask('بدك تحذف تقييم '+(V.date||'')+'؟',{danger:true,ok:'احذف'})))return;const w=WL();w.vals=w.vals.filter(x=>x.id!==V.id);ST.wlVal=null;save();render()};
+/* 🖨 تقرير الإنصاف */
+A.wlValRep=()=>{const V=wlV();if(!V)return;const w=WL(),c=V.cur||'',F=wlFair(V);
+  const tbl=`<table class="wlt"><thead><tr><th>الملك</th><th>القيمة</th><th>لمن يؤول</th></tr></thead><tbody>${w.assets.map(a=>{const v=+V.v[a.id]||0,s=wlSplit(a,v);return `<tr><td>${esc(a.name)}</td><td class="num">${V.ex[a.id]?'خارج القسمة':v?wlM(v,c):'—'}</td><td>${wlOwn(a).map(k=>esc(wlNm(wlH(k)))+(v&&!V.ex[a.id]&&s[k]?' ('+wlM(s[k],c)+')':'')).join('، ')}</td></tr>`}).join('')}</tbody></table>`;
+  const det=F.rows.map(r=>`<h4>${esc(wlNm(r.h))}: أخذ ${wlM(r.got,c)} من حق ${wlM(r.due,c)}</h4>${r.items.length?`<ul>${r.items.map(i=>`<li>${esc(i.a.name)}: ${wlM(i.x,c)}</li>`).join('')}</ul>`:'<p>ما إله أملاك مقيّمة.</p>'}`).join('');
+  repWin('تقرير الإنصاف – تقييم '+(V.date||''),w.me.name||'',`<div class="wldoc"><p>القيم في هذا التقرير تقديرية بتاريخ ${esc(V.date||'')}، بعملة ${esc(CURS[c]||c)}، وهي لغرض المقارنة فقط ولا تُعدّ جزءاً من الوصية.</p>${wlFairHtml(V,1)}<h3>قيمة الأملاك وتوزيعها</h3>${tbl}<h3>تفصيل كل وارث</h3>${det}<p style="margin-top:24px"><b>الموصي:</b> ${wlB(w.me.name)}</p></div>`)};
+document.head.insertAdjacentHTML('beforeend',`<style>.wlvl{display:grid;gap:6px}.wlvr{display:grid;grid-template-columns:1fr 150px auto;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}.wlvn{display:grid;gap:1px;min-width:0}.wlvn .mut{font-size:12px}.wlvx{display:flex;gap:4px;align-items:center;font-size:12.5px;white-space:nowrap}.wlvc{border-bottom:0;background:var(--sunk);border-radius:10px;padding:8px}
+.wlft .num{white-space:nowrap}.wlnum{unicode-bidi:isolate;display:inline-block}.wlft .sm{font-size:11.5px}.wlok td:nth-child(6){color:#2b8a3e}.wlup td:nth-child(6){color:#e8590c}.wldn td:nth-child(6){color:#c92a2a}.wlfb{position:relative;height:9px;margin-top:4px;max-width:160px}.wlfb i{position:absolute;inset-inline-start:0;height:4px;border-radius:3px}.wlfb .g{top:0;background:var(--acc,#4c6ef5)}.wlfb .d{top:5px;background:color-mix(in srgb,var(--acc,#4c6ef5) 35%,transparent)}
+@media(max-width:600px){.wlvr{grid-template-columns:1fr 110px}.wlvx{grid-column:1/-1}}</style>`);
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -4780,7 +4846,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L80';
+const APP_VER='L81';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
