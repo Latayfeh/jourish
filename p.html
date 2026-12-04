@@ -1304,7 +1304,7 @@ async function entSave(){
   if(T.f){const af=num($('#e_amt_from').value);if(!(af>0))return E2('اكتب المبلغ');t.frm={kind:T.f,id:$('#e_from_id').value,amt:af,cur:$('#e_cur_from').value}}
   if(T.t){const at=T.f?num($('#e_amt_to').value):num($('#e_amt_to').value);if(!(at>0))return E2('اكتب المبلغ');t.to={kind:T.t,id:$('#e_to_id').value,amt:at,cur:$('#e_cur_to').value}}
   if(T.f&&T.t){t.rate=num($('#e_rate').value)||1;if(T.f==='acct')t.fee=num($('#e_fee').value)}else if(T.f==='acct')t.fee=num($('#e_fee').value);
-  if(k==='exp'||k==='inc'||k==='party_cr'){t.cat=norm($('#e_cat').value);if(t.cat)learn('cats',t.cat)}
+  if(k==='exp'||k==='inc'||k==='party_cr'){t.cat=norm($('#e_cat').value);if(t.cat)learn('cats',t.cat)}if(typeof catOnSave==='function')catOnSave(t,k);
   if($('#e_trip')&&$('#e_trip').value)t.trip=$('#e_trip').value;
   if(k==='exp'&&$('#e_car')&&$('#e_car').value)t.car=$('#e_car').value;
   if(k==='exp'&&$('#e_mem')&&$('#e_mem').value){t.mem=$('#e_mem').value;if(t.cat)learn('memCats',t.cat)}
@@ -4543,6 +4543,121 @@ SUBS.forEach(([p,k,l])=>{const o=R[p];if(!o)return;R[p]=(...a)=>{const h=o(...a)
 {const b=$('#backb');if(b)b.onclick=()=>{if(!A.subBack())history.back()}}
 document.head.insertAdjacentHTML('beforeend','<style>.subback{margin:0 0 10px}</style>');
 
+/* ========= 🗂 شجرة التصنيفات: رئيسي ← بند =========
+   S.settings.catTree=[{k,l,dir:'out'|'in',link:'car'|'mem'|'prop'|'trip'|'',subs:[…]}]
+   الحركة: t.cat = البند (زي قبل، فكل الصفحات القديمة بتضل شغّالة)، t.cg = مفتاح المجموعة.
+   التصنيف = «شو انصرف»، والربط (سيارة، فرد، عقار، سفرة) = «على مين»، والبلد من الحساب. */
+const CAT_DEF=[
+ {k:'home',l:'🏠 البيت',dir:'out',subs:['بقالة وتموين','كهرباء ومياه','غاز','إنترنت وجوال','إيجار السكن','صيانة وتصليحات','أثاث وأدوات','تنظيف وعاملة','مصاريف بيت أخرى']},
+ {k:'car',l:'🚗 السيارات',dir:'out',link:'car',subs:['بنزين','صيانة وقطع','تأمين سيارة','ترخيص وتسجيل','مخالفات','رسوم طرق ومواقف','غسيل','قسط سيارة']},
+ {k:'kids',l:'👨‍👩‍👧 الأولاد والعائلة',dir:'out',link:'mem',subs:['أقساط مدرسة وجامعة','كتب وقرطاسية','مواصلات مدرسة','مصروف شخصي','ملابس','نشاطات ودورات','ألعاب وهدايا']},
+ {k:'health',l:'🏥 الصحة',dir:'out',link:'mem',subs:['طبيب ومستشفى','أدوية','أسنان','تأمين صحي','نظارات']},
+ {k:'food',l:'🍽 أكل وطلعات',dir:'out',subs:['مطاعم','قهوة وحلويات','توصيل']},
+ {k:'travel',l:'✈️ السفر',dir:'out',link:'trip',subs:['تذاكر طيران','فنادق','مواصلات','أكل بالسفر','تأشيرات','مصاريف سفر أخرى']},
+ {k:'prop',l:'🏘 العقارات',dir:'out',link:'prop',subs:['صيانة عقار','ضرائب ورسوم عقار','خدمات عقار','عمولات ووساطة','تأمين عقار']},
+ {k:'social',l:'🎁 اجتماعي وواجبات',dir:'out',subs:['واجبات ومناسبات','هدايا','صدقات','زكاة','ديوان العائلة']},
+ {k:'fin',l:'🏦 رسوم مالية',dir:'out',subs:['رسوم بنك','فوائد بطاقات','عمولات تحويل','أقساط قروض']},
+ {k:'personal',l:'👤 شخصي',dir:'out',subs:['ملابس شخصية','حلاقة وعناية','رياضة','اشتراكات','تعليم شخصي']},
+ {k:'gov',l:'🏛 حكومة ووثائق',dir:'out',subs:['إقامة','جوازات وهويات','رسوم حكومية','ضمان اجتماعي']},
+ {k:'work',l:'💼 عمل وتجارة',dir:'out',subs:['مصاريف عمل','بضاعة']},
+ {k:'other',l:'📦 أخرى',dir:'out',subs:['متفرقات']},
+ {k:'sal',l:'💰 رواتب وأجور',dir:'in',subs:['راتب','مكافأة','عمل إضافي']},
+ {k:'rent',l:'🏘 إيجارات',dir:'in',link:'prop',subs:['إيجار']},
+ {k:'inv',l:'📈 أرباح واستثمار',dir:'in',subs:['أرباح','توزيعات أسهم','بيع أصول']},
+ {k:'int',l:'🏦 فوائد وودائع',dir:'in',subs:['فوائد ودائع']},
+ {k:'ref',l:'↩ مستردّات',dir:'in',subs:['استرداد','تعويض تأمين']},
+ {k:'gift',l:'🎁 هدايا ومساعدات',dir:'in',subs:['هدايا مستلمة','مساعدة']},
+ {k:'inoth',l:'📦 دخل آخر',dir:'in',subs:['دخل متفرق']}];
+const CAT_LINK={car:['e_carb','🚗 اختار السيارة'],mem:['e_memb','👨‍👩‍👧 اختار مين من العائلة'],prop:['e_propb','🏘 اختار العقار'],trip:['e_tripb','✈️ اختار السفرة']};
+/* كلمات بالتفاصيل ← اقتراح [اتجاه، مجموعة، بند] */
+const CAT_KW=[[/كهرب|مياه|فاتورة ماء|ديوا|dewa|addc|sewa|سيوا/i,'out','home','كهرباء ومياه'],[/غاز/,'out','home','غاز'],[/انترنت|إنترنت|اتصالات|etisalat|\bdu\b|جوال|موبايل|شحن رصيد/i,'out','home','إنترنت وجوال'],
+ [/بقال|سوبر ?ماركت|كارفور|لولو|تموين|خضار|ملحمة|مخبز|carrefour|lulu/i,'out','home','بقالة وتموين'],[/بنزين|وقود|ادنوك|أدنوك|adnoc|enoc|اينوك|إينوك/i,'out','car','بنزين'],[/سالك|salik|مواقف|باركنج|parking|درب/i,'out','car','رسوم طرق ومواقف'],
+ [/مخالف/,'out','car','مخالفات'],[/ترخيص|تجديد ملكية|تسجيل سيار/,'out','car','ترخيص وتسجيل'],[/غسيل سيار|غسيل/,'out','car','غسيل'],[/تأمين سيار|تامين سيار/,'out','car','تأمين سيارة'],
+ [/مدرس|جامع|رسوم دراس|قسط دراس/,'out','kids','أقساط مدرسة وجامعة'],[/قرطاس|كتب/,'out','kids','كتب وقرطاسية'],[/صيدل|دواء|أدوية|ادوية/,'out','health','أدوية'],[/أسنان|اسنان/,'out','health','أسنان'],
+ [/طبيب|دكتور|مستشفى|عيادة|مختبر|تحاليل/,'out','health','طبيب ومستشفى'],[/طلبات|توصيل|talabat|deliveroo|كريم ?فود/i,'out','food','توصيل'],[/كافيه|قهوة|حلويات|كنافة/,'out','food','قهوة وحلويات'],[/مطعم|عشاء|غداء|فطور/,'out','food','مطاعم'],
+ [/طيران|تذكر|تذاكر|flydubai|emirates|airarabia/i,'out','travel','تذاكر طيران'],[/فندق|hotel/i,'out','travel','فنادق'],[/تأشير|تاشير|فيزا/,'out','travel','تأشيرات'],[/إقامة|اقامة/,'out','gov','إقامة'],[/جواز|هوية/,'out','gov','جوازات وهويات'],
+ [/زكا/,'out','social','زكاة'],[/صدق/,'out','social','صدقات'],[/ديوان/,'out','social','ديوان العائلة'],[/عرس|عزا|واجب|مولود|مناسب/,'out','social','واجبات ومناسبات'],[/هدي/,'out','social','هدايا'],
+ [/رسوم بنك|رسوم حساب|رسوم بطاق/,'out','fin','رسوم بنك'],[/فوائد بطاق|فائدة بطاق/,'out','fin','فوائد بطاقات'],[/حلاق|صالون/,'out','personal','حلاقة وعناية'],[/نادي|جيم|gym/i,'out','personal','رياضة'],[/اشتراك|netflix|نتفلكس|spotify|شاهد/i,'out','personal','اشتراكات'],
+ [/إيجار|ايجار/,'out','home','إيجار السكن'],[/صيانة|تصليح|سباك|كهربائي|دهان/,'out','home','صيانة وتصليحات'],
+ [/راتب|معاش/,'in','sal','راتب'],[/مكافأ|مكافا/,'in','sal','مكافأة'],[/إيجار|ايجار/,'in','rent','إيجار'],[/أرباح|ارباح/,'in','inv','أرباح'],[/فائدة|فوائد/,'in','int','فوائد ودائع'],[/استرد|مرتجع|refund/i,'in','ref','استرداد']];
+
+const CT=()=>{const c=cfgS();if(!Array.isArray(c.catTree)||!c.catTree.length)c.catTree=JSON.parse(JSON.stringify(CAT_DEF));return c.catTree};
+const ctG=k=>CT().find(g=>g.k===k);
+const catDir=k=>k==='inc'?'in':'out';
+/* مجموعة الحركة: المحفوظة، أو اللي فيها البند (بنفس الاتجاه أول) */
+function catGroupOf(t){if(!t)return '';if(t.cg&&ctG(t.cg))return t.cg;const c=t.cat||'';if(!c)return '';const d=t.type?catDir(t.type):'';
+  const g=CT().find(g=>(!d||g.dir===d)&&g.subs.includes(c))||CT().find(g=>g.subs.includes(c));return g?g.k:''}
+const catLbl=t=>{const g=ctG(catGroupOf(t));return g?g.l+(t.cat?' ← '+t.cat:''):(t.cat||'')};
+/* عدد الاستعمال حسب البلد، لترتيب القوائم */
+function catUse(dir,ctryK){const U={};S.tx.forEach(t=>{if(!['exp','inc','party_cr'].includes(t.type)||catDir(t.type)!==dir)return;const a=t.frm&&t.frm.kind==='acct'?acct(t.frm.id):t.to&&t.to.kind==='acct'?acct(t.to.id):null;
+  const w=ctryK&&a&&a.country===ctryK?3:1,g=catGroupOf(t);if(g){U[g]=(U[g]||0)+w;U[g+'|'+t.cat]=(U[g+'|'+t.cat]||0)+w}});return U}
+const entCtry=()=>{const s=$('#e_from_id')||$('#e_to_id'),a=s&&acct(s.value);return a?a.country:''};
+
+/* 💡 اقتراح من التفاصيل: أول شي من حركاتك القديمة، بعدين من الكلمات */
+const CAT_STOP=new Set(['فاتوره','فواتير','دفعه','مصروف','مصاريف','شراء','حساب','الشهر','شهر','دفع','تسديد','ثلاث','شهور']);
+const catWords=x=>String(x||'').split(/\s+/).map(nz).map(w=>w.replace(/^ال/,'')).filter(w=>w.length>=3&&!CAT_STOP.has(w));
+function catSuggest(desc,dir){const w=catWords(desc);if(!w.length)return null;
+  const old=[...S.tx].reverse().find(t=>t.cat&&['exp','inc','party_cr'].includes(t.type)&&catDir(t.type)===dir&&t.desc&&catWords(t.desc).some(x=>w.includes(x)));
+  if(old&&catGroupOf(old))return {cg:catGroupOf(old),cat:old.cat,src:'من حركة قديمة'};
+  const k=CAT_KW.find(([re,dd])=>dd===dir&&re.test(desc));return k&&ctG(k[2])?{cg:k[2],cat:k[3],src:''}:null}
+
+/* ⚡ بفورم الحركة: اختيار المجموعة قبل البند */
+function catUI(){const box=$('#e_catb'),inp=$('#e_cat');if(!box||!inp)return;const k=$('#e_type').value;if(!['exp','inc','party_cr'].includes(k)){$('#e_cgsug')&&($('#e_cgsug').innerHTML='');return}
+  const dir=catDir(k),U=catUse(dir,entCtry()),G=CT().filter(g=>g.dir===dir).map((g,i)=>({g,i,n:U[g.k]||0})).sort((a,b)=>b.n-a.n||a.i-b.i).map(x=>x.g);
+  let sel=$('#e_cg');const cur=sel?sel.value:(UI.cgInit||catGroupOf({cat:inp.value,type:k}));
+  if(!sel){box.querySelector('label').textContent='البند';box.insertAdjacentHTML('afterbegin',`<label for="e_cg">التصنيف</label><select id="e_cg" onchange="catPick()"></select><div id="e_cgsug" class="cgsug" aria-live="polite"></div>`);sel=$('#e_cg');
+    inp.addEventListener('change',catFromSub);inp.placeholder='اختار البند أو اكتب واحد جديد'}
+  sel.innerHTML=`<option value="">— اختار التصنيف</option>`+G.map(g=>`<option value="${g.k}">${esc(g.l)}</option>`).join('');sel.value=G.some(g=>g.k===cur)?cur:'';catSubs();catLink()}
+function catSubs(){const sel=$('#e_cg'),dl=$('#dl_cats');if(!sel||!dl)return;const g=ctG(sel.value),U=catUse(g?g.dir:'out',entCtry());
+  const L=g?g.subs.map((s,i)=>({s,i,n:U[g.k+'|'+s]||0})).sort((a,b)=>b.n-a.n||a.i-b.i).map(x=>x.s):cfgS().cats;dl.innerHTML=L.map(c=>`<option value="${esc(c)}">`).join('')}
+function catPick(){catSubs();catLink();const inp=$('#e_cat'),g=ctG($('#e_cg').value);if(inp&&g&&inp.value&&!g.subs.includes(inp.value)&&CT().some(x=>x.subs.includes(inp.value)))inp.value='';if(inp)setTimeout(()=>{inp.focus();if(typeof cbOpen==='function'&&inp.dataset.cb)cbOpen(inp)},0)}
+function catFromSub(){const sel=$('#e_cg'),v=norm($('#e_cat').value);if(!sel||!v||sel.value)return;const dir=catDir($('#e_type').value),g=CT().find(g=>g.dir===dir&&g.subs.includes(v));if(g){sel.value=g.k;catSubs();catLink()}}
+/* الربط: تصنيف السيارات بيطلب السيارة، الأولاد بيطلب الفرد… */
+function catLink(){document.querySelectorAll('#modal .cglink').forEach(e=>{e.classList.remove('cglink');const h=e.querySelector('.cgh');h&&h.remove()});
+  const g=ctG($('#e_cg')&&$('#e_cg').value),L=g&&CAT_LINK[g.link];if(!L)return;const b=$('#'+L[0]);if(!b||b.classList.contains('hide'))return;b.classList.add('cglink');
+  const s=b.querySelector('select');if(s&&!s.value){const o=[...s.options].filter(o=>o.value);if(o.length===1)s.value=o[0].value;else b.insertAdjacentHTML('beforeend',`<div class="cgh">${L[1]}</div>`)}}
+/* عكسياً: اختار سيارة أو سفرة أو عقار والتصنيف فاضي، بنحط المجموعة */
+document.addEventListener('change',e=>{const id=e.target&&e.target.id,sel=$('#e_cg');if(!sel||!['e_car','e_trip','e_prop','e_mem'].includes(id))return;
+  if(id!=='e_mem'&&e.target.value&&!sel.value){const m={e_car:'car',e_trip:'travel',e_prop:catDir($('#e_type').value)==='in'?'rent':'prop'}[id];if([...sel.options].some(o=>o.value===m)){sel.value=m;catSubs()}}catLink()});
+/* اقتراح من التفاصيل */
+let catT=0;document.addEventListener('input',e=>{if(!e.target||e.target.id!=='e_desc')return;clearTimeout(catT);catT=setTimeout(catHint,350)});
+function catHint(){const box=$('#e_cgsug'),inp=$('#e_cat'),sel=$('#e_cg');if(!box||!inp||!sel)return;if(inp.value||sel.value)return box.innerHTML='';
+  const s=catSuggest($('#e_desc').value,catDir($('#e_type').value));if(!s)return box.innerHTML='';UI.cgSug=s;
+  box.innerHTML=`💡 ${esc(ctG(s.cg).l)} ← <b>${esc(s.cat)}</b>${s.src?' <span class="mut">('+s.src+')</span>':''} <button type="button" class="btn sec sm" onclick="catUseSug()">استعمله</button>`}
+function catUseSug(){const s=UI.cgSug;if(!s)return;$('#e_cg').value=s.cg;catSubs();$('#e_cat').value=s.cat;$('#e_cgsug').innerHTML='';catLink()}
+/* عند الحفظ: life.js بيستدعي catOnSave بعد ما يحط t.cat */
+function catOnSave(t,k){const sel=$('#e_cg'),g=sel&&ctG(sel.value);if(!['exp','inc','party_cr'].includes(k)){delete t.cg;return}
+  if(g){t.cg=g.k;if(t.cat&&!g.subs.includes(t.cat))g.subs.push(t.cat)}else{const x=catGroupOf({cat:t.cat,type:k});if(x)t.cg=x;else delete t.cg}}
+{const o=openEntry;openEntry=function(row,pre){UI.cgSug=null;UI.cgInit=(row||pre||{}).cg||'';const r=o(row,pre);UI.cgInit='';catUI();return r}}
+{const o=entType;entType=function(k,init){const r=o(k,init);if($('#e_cat'))catUI();return r}}
+{const o=typeof entLeg==='function'?entLeg:null;if(o)entLeg=function(...a){const r=o(...a);if($('#e_cg'))catLink();return r}}
+
+/* ⚙️ الإعدادات ← 🗂 التصنيفات */
+const catCount=(k,s)=>S.tx.filter(t=>catGroupOf(t)===k&&(s==null||t.cat===s)).length;
+const catLegacy=()=>{const M={};S.tx.forEach(t=>{if(!['exp','inc','party_cr'].includes(t.type)||catGroupOf(t)||!t.cat)return;const key=catDir(t.type)+'|'+t.cat;M[key]=M[key]||{cat:t.cat,dir:catDir(t.type),n:0};M[key].n++});return Object.values(M).sort((a,b)=>b.n-a.n)};
+function catPanel(){const L=catLegacy(),G=CT();
+  const grp=dir=>G.filter(g=>g.dir===dir).map(g=>{const i=G.indexOf(g);return `<div class="cgrp"><div class="cgrh"><b>${esc(g.l)}</b>${g.link?`<span class="mut sm">بيطلب: ${esc(CAT_LINK[g.link][1].replace(/^\S+ اختار /,''))}</span>`:''}<span class="sp"></span><button class="btn sec sm" onclick="A.cgRen(${i})" title="تعديل الاسم">✏️</button><button class="btn sec sm" onclick="A.cgSubAdd(${i})">＋ بند</button></div>
+   <div class="chips">${g.subs.map((s,j)=>{const n=catCount(g.k,s);return `<span class="chip"><span onclick="A.cgSubRen(${i},${j})" title="اضغط لتعديل الاسم">${esc(s)} <small class="mut">${n||''}</small></span><b onclick="A.cgSubDel(${i},${j})" title="حذف">✕</b></span>`}).join('')}</div></div>`}).join('');
+  return `${L.length?`<section class="panel cgold"><h3>📦 تصنيفات قديمة لسا مش بمجموعة (${L.length})</h3><div class="mut sm" style="margin-bottom:8px;line-height:1.8">هدول تصنيفات من حركاتك القديمة. اختار لكل واحد وين ينحط. البرنامج بيغيّر التصنيف بكل حركاته مرة وحدة، وبتقدر تدمجه ببند موجود.</div>
+   ${L.map((x,i)=>`<div class="cgor"><b>${esc(x.cat)}</b><span class="mut">${x.dir==='in'?'دخل':'مصروف'} · ${x.n} حركة</span><span class="sp"></span><button class="btn sm" onclick="A.cgMove(${i})">📥 انقله</button></div>`).join('')}</section>`:''}
+   <section class="panel"><h3>🗂 شجرة التصنيفات <button class="btn sm" onclick="A.cgAdd()">＋ تصنيف رئيسي</button></h3><div class="mut sm" style="margin-bottom:8px;line-height:1.8">التصنيف بيقول <b>شو</b> انصرف. السيارة، والفرد من العائلة، والعقار، والسفرة بتنختار لحالها بالحركة، والبلد بيجي من الحساب. الرقم الصغير = عدد الحركات.</div>
+   <h4>💸 المصاريف</h4>${grp('out')}<h4 style="margin-top:14px">💰 الدخل</h4>${grp('in')}</section>`}
+A.cgMove=async i=>{const x=catLegacy()[i];if(!x)return;const G=CT().filter(g=>g.dir===x.dir);
+  const r=await askForm('📥 وين ينحط «'+x.cat+'»؟',[{k:'g',l:'التصنيف الرئيسي',t:'select',o:G.map(g=>({v:g.k,l:g.l})),v:G[G.length-1].k},{k:'s',l:'اسم البند (اتركه، أو اكتب اسم بند موجود للدمج)',v:x.cat,req:1}],{ok:'انقل',note:x.n+' حركة رح تنتقل.'});if(!r)return;
+  const g=ctG(r.g),s=norm(r.s);if(!g.subs.includes(s))g.subs.push(s);let n=0;S.tx.forEach(t=>{if(t.cat===x.cat&&['exp','inc','party_cr'].includes(t.type)&&catDir(t.type)===x.dir&&!catGroupOf(t)){t.cat=s;t.cg=g.k;n++}});
+  learn('cats',s);save();render();toast('✓ انتقلت '+n+' حركة لـ '+g.l+' ← '+s)};
+A.cgAdd=async()=>{const r=await askForm('＋ تصنيف رئيسي',[{k:'l',l:'الاسم (ممكن مع رمز، مثلاً 🐾 الحيوانات)',req:1},{k:'dir',l:'النوع',t:'select',o:[{v:'out',l:'مصروف'},{v:'in',l:'دخل'}]},{k:'link',l:'بيطلب كمان (اختياري)',t:'select',o:[{v:'',l:'—'},{v:'car',l:'السيارة'},{v:'mem',l:'فرد من العائلة'},{v:'prop',l:'العقار'},{v:'trip',l:'السفرة'}]}],{ok:'إضافة'});if(!r)return;
+  CT().push({k:'u'+Date.now().toString(36),l:norm(r.l),dir:r.dir,link:r.link||'',subs:[]});save();render()};
+A.cgRen=async i=>{const g=CT()[i];const r=await askForm('✏️ '+g.l,[{k:'l',l:'الاسم',v:g.l,req:1},{k:'link',l:'بيطلب كمان',t:'select',o:[{v:'',l:'—'},{v:'car',l:'السيارة'},{v:'mem',l:'فرد من العائلة'},{v:'prop',l:'العقار'},{v:'trip',l:'السفرة'}],v:g.link||''}],{ok:'حفظ'});if(!r)return;g.l=norm(r.l);g.link=r.link||'';save();render()};
+A.cgSubAdd=async i=>{const g=CT()[i];const r=await askForm('＋ بند بـ '+g.l,[{k:'s',l:'اسم البند',req:1}],{ok:'إضافة'});if(!r)return;const s=norm(r.s);if(g.subs.includes(s))return toast('موجود من قبل',null,1);g.subs.push(s);save();render()};
+A.cgSubRen=async(i,j)=>{const g=CT()[i],old=g.subs[j];const r=await askForm('✏️ '+old,[{k:'s',l:'الاسم الجديد',v:old,req:1}],{ok:'حفظ',note:'بيتغيّر بكل الحركات اللي بهالبند.'});if(!r)return;const s=norm(r.s);if(s===old)return;
+  if(g.subs.includes(s))g.subs.splice(j,1);else g.subs[j]=s;let n=0;S.tx.forEach(t=>{if(t.cat===old&&catGroupOf(t)===g.k){t.cat=s;t.cg=g.k;n++}});save();render();toast('✓ تعدّل'+(n?' ب'+n+' حركة':''))};
+A.cgSubDel=async(i,j)=>{const g=CT()[i],s=g.subs[j],n=catCount(g.k,s);if(n)return info('«'+s+'» عليه '+n+' حركة. غيّر اسمه لبند ثاني (بيندمجوا) بدل الحذف.');if(!(await ask('حذف البند «'+s+'»؟',{danger:true,ok:'احذف'})))return;g.subs.splice(j,1);save();render()};
+{const o=R.settings;R.settings=()=>{if(ST.stab!=='cats'){const h=o();return h.replace('</span></div>',`</span><span class="tab" data-a="tab" data-t="stab" data-v="cats">🗂 التصنيفات${catLegacy().length?' ⚠️':''}</span></div>`)}
+  ST.stab='lists';const h=o();ST.stab='cats';const i=h.indexOf('</div>');return h.slice(0,i).replace(/ on"/,'"')+`<span class="tab on" data-a="tab" data-t="stab" data-v="cats">🗂 التصنيفات</span></div>`+catPanel()}}
+document.head.insertAdjacentHTML('beforeend',`<style>#e_cg{margin-bottom:6px}.cgsug{font-size:13px;margin:4px 0 6px}.cgsug:empty{display:none}.cglink{outline:2px solid var(--acc,#4c6ef5);outline-offset:3px;border-radius:12px}.cgh{font-size:12px;color:var(--acc,#4c6ef5);margin-top:3px}
+.cgrp{border-top:1px solid var(--line);padding:8px 0}.cgrh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.cgrh .sp,.cgor .sp{flex:1}.cgor{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding:7px 0}.cgold{border-inline-start:4px solid #f08c00}.sm{font-size:12.5px}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -4860,7 +4975,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L83';
+const APP_VER='L84';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
