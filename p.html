@@ -4658,6 +4658,71 @@ A.cgSubDel=async(i,j)=>{const g=CT()[i],s=g.subs[j],n=catCount(g.k,s);if(n)retur
 document.head.insertAdjacentHTML('beforeend',`<style>#e_cg{margin-bottom:6px}.cgsug{font-size:13px;margin:4px 0 6px}.cgsug:empty{display:none}.cglink{outline:2px solid var(--acc,#4c6ef5);outline-offset:3px;border-radius:12px}.cgh{font-size:12px;color:var(--acc,#4c6ef5);margin-top:3px}
 .cgrp{border-top:1px solid var(--line);padding:8px 0}.cgrh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.cgrh .sp,.cgor .sp{flex:1}.cgor{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding:7px 0}.cgold{border-inline-start:4px solid #f08c00}.sm{font-size:12.5px}</style>`);
 
+/* ========= 🧭 التحليل الموحّد (المرحلة 2 من التصنيفات) =========
+   كل الدول بعملة وحدة: المصاريف أو الإيرادات حسب التصنيف، البلد، السيارة، الفرد، العقار، السفرة — شهري أو سنوي.
+   المبلغ بالدرهم بسعر يوم كل حركة (t.aed)، وإذا اخترت عملة عرض ثانية بيتحوّل بسعر اليوم. */
+{const i=PAGES.findIndex(p=>p[0]==='pl');PAGES.splice(i+1,0,['an','🧭 التحليل الموحّد']);const g=NAVG.find(x=>x[1].includes('pl'));if(g)g[1].splice(g[1].indexOf('pl')+1,0,'an')}
+const AN_BY=[['cat','🗂 التصنيف'],['ctry','🌍 البلد'],['car','🚗 السيارة'],['mem','👨‍👩‍👧 الفرد'],['prop','🏘 العقار'],['trip','✈️ السفرة']];
+const AN_IN=['cat','ctry','prop'];
+const anSt=()=>ST.an=Object.assign({dir:'out',by:'cat',per:'m',y:'',cur:'AED',open:{},sel:null},ST.an||{});
+const anGrp=t=>['rent','rent_p'].includes(t.type)?'rent':catGroupOf(t)||'';
+const anGL=g=>(ctG(g)||{}).l||'❔ غير مصنّف';
+const anAed=t=>{if(+t.aed)return +t.aed;const b=t.frm||t.to;return b?toAED(+b.amt||0,b.cur,t.date):0};
+function anRows(dir){return S.tx.map(t=>{const p=plOf(t);if(!p||p.s!==(dir==='in'?1:-1))return null;const c=txCountry(t);if(ST.ctry&&c!==ST.ctry)return null;return{t,c,g:anGrp(t),v:anAed(t)}}).filter(Boolean)}
+const anNm={car:id=>(car(id)||{}).name,mem:id=>(person(id)||{}).name,prop:id=>(prop(id)||{}).name,trip:id=>{const x=trip(id);return x&&(x.name||x.dest)}};
+/* مفتاح الصف (رئيسي، فرعي) حسب طريقة العرض، أو null إذا الحركة ما بتخص هالعرض */
+function anKey(r,by){const t=r.t,gl=anGL(r.g);
+  if(by==='cat')return[r.g||'_',gl,t.cat||'—'];
+  if(by==='ctry')return[r.c||'_',r.c?ctry(r.c):'بدون بلد',gl];
+  const id=t[by],lk=(ctG(r.g)||{}).link===by||(by==='prop'&&r.g==='rent');if(!id&&!lk)return null;
+  return[id||'_',id?(anNm[by](id)||'؟'):'❔ مش محدد',t.cat||gl]}
+function anData(){const s=anSt();if(s.dir==='in'&&!AN_IN.includes(s.by))s.by='cat';
+  const all=anRows(s.dir),yrs=[...new Set(all.map(r=>(r.t.date||'').slice(0,4)).filter(Boolean))].sort();
+  const y=s.y&&yrs.includes(s.y)?s.y:(yrs[yrs.length-1]||today().slice(0,4));
+  const cols=s.per==='m'?[...Array(12)].map((_,i)=>y+'-'+String(i+1).padStart(2,'0')):yrs;
+  const colOf=d=>s.per==='m'?ym(d):(d||'').slice(0,4);
+  const k=1/rateAED(s.cur,today()),G={},rows=[];let out=0;
+  all.forEach(r=>{const ck=colOf(r.t.date);if(!cols.includes(ck))return;const key=anKey(r,s.by);if(!key){out+=r.v*k;return}
+    const v=r.v*k;rows.push(Object.assign({key,ck,vv:v},r));
+    const g=G[key[0]]=G[key[0]]||{k:key[0],l:key[1],tot:0,n:0,c:{},subs:{}};g.tot+=v;g.n++;g.c[ck]=(g.c[ck]||0)+v;
+    const u=g.subs[key[2]]=g.subs[key[2]]||{l:key[2],tot:0,n:0,c:{}};u.tot+=v;u.n++;u.c[ck]=(u.c[ck]||0)+v});
+  const list=Object.values(G).sort((a,b)=>b.tot-a.tot);list.forEach(g=>g.sl=Object.values(g.subs).sort((a,b)=>b.tot-a.tot));
+  const tot=sum(list,g=>g.tot),cc={};cols.forEach(c=>cc[c]=sum(list,g=>g.c[c]||0));
+  return{s,y,yrs,cols,list,tot,cc,rows,out}}
+const anColL=(s,c)=>s.per==='m'?MON[+c.slice(5)]:c;
+const anF=v=>v?fmt(v,0):'<span class="mut">—</span>';
+function anTable(D,live){const{s,list,tot,cc}=D,cols=live?D.cols:D.cols.filter(c=>cc[c]),pc=v=>tot?Math.round(v/tot*100)+'%':'';
+  const cl=(r,lbl,cls,on)=>`<tr class="${cls}"${on?` onclick="${on}" style="cursor:pointer"`:''}><td>${lbl}</td><td class="n ant"><b>${fmt(r.tot,0)}</b></td><td class="n mut">${pc(r.tot)}</td>${cols.map(c=>`<td class="n">${anF(r.c[c])}</td>`).join('')}</tr>`;
+  return `<table class="antb"><thead><tr><th>${esc((AN_BY.find(x=>x[0]===s.by)||[])[1]||'')}</th><th class="n">المجموع</th><th class="n">%</th>${cols.map(c=>`<th class="n">${anColL(s,c)}</th>`).join('')}</tr></thead><tbody>`+
+   list.map((g,gi)=>{const op=!live||s.open[g.k];return cl(g,`${live?(op?'▾ ':'▸ '):''}<b>${esc(g.l)}</b> <span class="mut">(${g.n})</span>`,'ang',live?`A.anTog(${gi})`:'')+
+     (op?g.sl.map((u,si)=>cl(u,`<span class="ansub">${esc(u.l)}</span>`,'ans'+(live&&s.sel&&s.sel[0]===g.k&&s.sel[1]===u.l?' on':''),live?`A.anSel(${gi},${si})`:'')).join(''):'')}).join('')+
+   `</tbody><tfoot><tr><td><b>المجموع</b></td><td class="n ant"><b>${fmt(tot,0)}</b></td><td></td>${cols.map(c=>`<td class="n"><b>${anF(cc[c])}</b></td>`).join('')}</tr></tfoot></table>`}
+const anSub=D=>{const s=D.s;return[s.dir==='in'?'الإيرادات':'المصاريف',(AN_BY.find(x=>x[0]===s.by)||[])[1],s.per==='m'?'شهري '+D.y:'سنوي',ST.ctry?ctry(ST.ctry):'كل الدول','بـ '+s.cur].join(' · ')};
+R.an=()=>{const D=anData(),{s,y,yrs,list,tot,cols}=D,tab=(k,v,l,on)=>`<span class="tab ${on?'on':''}" onclick="ST.an.${k}='${v}';ST.an.sel=null;render()">${l}</span>`;
+  const curs=['AED',...new Set(S.rates.map(r=>r.cur))].filter((c,i,a)=>a.indexOf(c)===i);
+  const nm=s.per==='m'?(y===today().slice(0,4)?+today().slice(5,7):12):Math.max(1,cols.length),top=list[0];
+  const byC={};if(!ST.ctry&&s.by!=='ctry')D.rows.forEach(r=>{const l=r.c?ctry(r.c):'بدون بلد';byC[l]=(byC[l]||0)+r.vv});
+  let sel='';if(s.sel){const R_=D.rows.filter(r=>r.key[0]===s.sel[0]&&r.key[2]===s.sel[1]).map(r=>r.t);
+    sel=`<section class="panel" style="margin-top:12px"><h3>الحركات: ${esc(s.sel[1])} <span class="mut" style="font-weight:400">(${R_.length})</span> <button type="button" class="btn sec sm" onclick="ST.an.sel=null;render()">✕ سكّر</button></h3><div class="anx" style="overflow-x:auto">${rt(txCols(),byDate(R_))}</div></section>`}
+  return `${ctryNote()}<div class="tabs">${tab('dir','out','💸 المصاريف',s.dir==='out')}${tab('dir','in','💰 الإيرادات',s.dir==='in')}</div>
+  <div class="tabs">${AN_BY.filter(x=>s.dir==='out'||AN_IN.includes(x[0])).map(([k,l])=>tab('by',k,l,s.by===k)).join('')}</div>
+  <div class="tabs">${tab('per','m','📅 شهري',s.per==='m')}${tab('per','y','🗓 سنوي',s.per==='y')}${s.per==='m'?'<span class="mut" style="margin:0 6px">|</span>'+(yrs.length?yrs:[y]).slice().reverse().map(v=>tab('y',v,v,v===y)).join(''):''}
+   <span style="margin-inline-start:auto"></span><label class="mut" for="an_cur" style="margin:0 6px">العملة</label><select id="an_cur" style="width:auto" onchange="ST.an.cur=this.value;render()">${curs.map(c=>`<option value="${c}" ${c===s.cur?'selected':''}>${esc(CURS[c]||c)}</option>`).join('')}</select></div>`+
+  sumBox({l:(s.dir==='in'?'الإيرادات':'المصاريف')+' · '+(s.per==='m'?y:'كل السنين'),v:fmt(tot,0)+' '+s.cur,s:(ST.ctry?ctry(ST.ctry):'كل الدول')+' · بسعر يوم كل حركة'},
+   [{l:s.per==='m'?'المعدل الشهري':'المعدل السنوي',v:fmt(tot/nm,0)},{l:'عدد الحركات',v:D.rows.length},top?{l:'الأكبر',v:fmt(top.tot,0),s:top.l}:null,D.out>0.5?{l:'مش مربوطة بهالعرض',v:fmt(D.out,0),s:'حركات بدون '+((AN_BY.find(x=>x[0]===s.by)||[])[1]||'').replace(/^\S+\s/,'')}:null],
+   Object.keys(byC).length>1?[chipsRow('حسب البلد',sortedPairs(byC),{tot})]:[])+
+  (list.length?`<section class="panel" style="margin-top:12px"><h3>التوزيع</h3>${hbars(list.slice(0,12).map((g,i)=>({l:g.l,v:g.tot,c:PAL[i%PAL.length]})))}</section>
+  <section class="panel" style="margin-top:12px"><h3>الجدول <span class="mut" style="font-weight:400;font-size:12.5px">اضغط على أي سطر لتفتح بنوده، وعلى البند لتشوف حركاته</span> <button type="button" class="btn sec sm" onclick="A.anAll()">${list.every(g=>s.open[g.k])?'▴ سكّر الكل':'▾ افتح الكل'}</button></h3><div class="anx" style="overflow-x:auto">${anTable(D,1)}</div></section>${sel}
+  <section class="panel" style="margin-top:12px"><h3>${s.per==='m'?'حسب الشهر '+y:'حسب السنة'}</h3>${bars(cols.map(c=>({l:anColL(s,c),v:Math.round(D.cc[c]||0)})),{h:120,color:s.dir==='in'?'#2f7a5b':'var(--pri)'})}</section>`
+   :`<section class="panel" style="margin-top:12px"><div class="mut">ما فيه حركات بهالاختيار.</div></section>`)+
+  `<div class="mut" style="font-size:12px;margin-top:8px">المبالغ محسوبة بالدرهم بسعر يوم كل حركة${s.cur!=='AED'?'، وبعدها محوّلة لـ'+esc(CURS[s.cur]||s.cur)+' بسعر اليوم':''}. بتدخل المصاريف والإيرادات وقبض الإيجارات و«قيد إله» المصنّف، أما التحويلات والديون فما بتدخل. «❔ غير مصنّف» يعني تصنيف قديم لسا ما انتقل (الإعدادات ← 🗂 التصنيفات).</div>`};
+A.anTog=i=>{const D=anData(),g=D.list[i];if(!g)return;ST.an.open[g.k]=!ST.an.open[g.k];render()};
+A.anAll=()=>{const D=anData(),v=!D.list.every(g=>ST.an.open[g.k]);D.list.forEach(g=>ST.an.open[g.k]=v);render()};
+A.anSel=(i,j)=>{const D=anData(),g=D.list[i],u=g&&g.sl[j];if(!u)return;const s=ST.an;s.sel=s.sel&&s.sel[0]===g.k&&s.sel[1]===u.l?null:[g.k,u.l];render()};
+A.anPrint=()=>{const D=anData();repWin('🧭 التحليل الموحّد',anSub(D),kp([['المجموع',fmt(D.tot,0)+' '+D.s.cur],['عدد الحركات',D.rows.length]])+'<h2>التوزيع</h2>'+hbars(D.list.slice(0,12).map((g,i)=>({l:g.l,v:g.tot,c:PAL[i%PAL.length]})))+'<h2>الجدول</h2>'+anTable(D,0))};
+{const o=A.repHere;A.repHere=(...a)=>page==='an'?A.anPrint():o(...a)}
+document.head.insertAdjacentHTML('beforeend','<style>.antb tr.ang td{background:var(--sunk)}.antb tr.ans td:first-child{padding-inline-start:22px}.antb tr.ans.on td{background:color-mix(in srgb,var(--pri) 12%,transparent)}.antb td,.antb th{white-space:nowrap}.anx thead th{position:static;top:auto}.antb td.ant{background:color-mix(in srgb,var(--pri) 7%,transparent)}.antb tfoot td{border-top:2px solid var(--line)}</style>');
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -4975,7 +5040,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L84';
+const APP_VER='L85';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
