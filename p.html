@@ -4534,6 +4534,99 @@ document.head.insertAdjacentHTML('beforeend',`<style>.wlvl{display:grid;gap:6px}
 .wlft .num{white-space:nowrap}.wlnum{unicode-bidi:isolate;display:inline-block}.wlft .sm{font-size:11.5px}.wlok td:nth-child(6){color:#2b8a3e}.wlup td:nth-child(6){color:#e8590c}.wldn td:nth-child(6){color:#c92a2a}.wlfb{position:relative;height:9px;margin-top:4px;max-width:160px}.wlfb i{position:absolute;inset-inline-start:0;height:4px;border-radius:3px}.wlfb .g{top:0;background:var(--acc,#4c6ef5)}.wlfb .d{top:5px;background:color-mix(in srgb,var(--acc,#4c6ef5) 35%,transparent)}
 @media(max-width:600px){.wlvr{grid-template-columns:1fr 110px}.wlvx{grid-column:1/-1}}</style>`);
 
+/* ========= 💡 وصيتي: اقتراح قسمة منصفة =========
+   V.lk={assetId:heirId} ملك مثبّت لوارث معيّن (اختياري).
+   الاقتراح بيوزّع الأملاك المقيّمة (مش اللي خارج القسمة) على الورثة حتى يقرب كل واحد من حقه بنسبة حصصه.
+   الأرض اللي مساحتها الكاملة مكتوبة بالمتر بتنقسم بالمتر (بلا قطع أصغر من 5% منها)، وغيرها بيروح كامل لواحد. الفرق الباقي بيتسوّى من النقد.
+   ثلاث اقتراحات: الأقرب للعدل · كل ملك لشخص واحد · أقل تغيير على التوزيع الحالي. ما بيتغيّر شي إلا بـ «طبّق». */
+const wlDivOk=a=>{const t=wlArea(a.total);return t!==null&&t>=2};
+function wlSugBase(V){const w=WL(),S=wlSum(),H=w.heirs.filter(h=>+h.shares>0),lk=V.lk||{};
+  const it=w.assets.filter(a=>!V.ex[a.id]&&+V.v[a.id]>0).map(a=>({a,v:+V.v[a.id],lock:lk[a.id]&&H.some(h=>h.id===lk[a.id])?lk[a.id]:'',div:wlDivOk(a)}));
+  const T=it.reduce((s,x)=>s+x.v,0),due={};H.forEach(h=>due[h.id]=S?T*(+h.shares)/S:0);return {H,it,T,due}}
+/* توزيع قيمة الأراضي القابلة للقسمة على الأنقص أولاً (تعبئة المستوى) */
+function wlFill(B,g,D){const X={};if(!(D>0)||!B.H.length)return X;const ids=B.H.map(h=>h.id),d=ids.map(k=>g[k]-B.due[k]);
+  let lo=Math.min(...d),hi=Math.max(...d)+D;for(let i=0;i<60;i++){const m=(lo+hi)/2,s=d.reduce((t,x)=>t+Math.max(0,m-x),0);if(s>D)hi=m;else lo=m}
+  ids.forEach((k,i)=>X[k]=Math.max(0,lo-d[i]));const s=ids.reduce((t,k)=>t+X[k],0);if(s>0)ids.forEach(k=>X[k]*=D/s);return X}
+function wlEval(B,asg,fix,pool){const g={};B.H.forEach(h=>g[h.id]=fix[h.id]||0);for(const i in asg)g[asg[i]]+=B.it[i].v;
+  const X=wlFill(B,g,pool.reduce((s,i)=>s+B.it[i].v,0));let q=0,mx=0;
+  B.H.forEach(h=>{const x=g[h.id]+(X[h.id]||0)-B.due[h.id];q+=x*x;const pc=B.due[h.id]?Math.abs(x)/B.due[h.id]:0;if(pc>mx)mx=pc});return {g,X,q,mx}}
+/* تحسين محلي: نقل ملك لوارث ثاني أو تبديل ملكين، كل مرة الأحسن */
+function wlLS(B,asg,fix,pool,mov,maxN=400,stop=0){let cur=wlEval(B,asg,fix,pool),n=0;
+  while(n<maxN&&cur.mx>stop){let best=null;
+    for(const i of mov){const o=asg[i];for(const h of B.H){if(h.id===o)continue;asg[i]=h.id;const e=wlEval(B,asg,fix,pool);if(e.q<cur.q-1e-6&&(!best||e.q<best.e.q))best={e,i,h:h.id}}asg[i]=o}
+    for(let x=0;x<mov.length;x++)for(let y=x+1;y<mov.length;y++){const a=mov[x],b=mov[y];if(asg[a]===asg[b])continue;[asg[a],asg[b]]=[asg[b],asg[a]];const e=wlEval(B,asg,fix,pool);if(e.q<cur.q-1e-6&&(!best||e.q<best.e.q))best={e,a,b};[asg[a],asg[b]]=[asg[b],asg[a]]}
+    if(!best)break;if('i' in best)asg[best.i]=best.h;else[asg[best.a],asg[best.b]]=[asg[best.b],asg[best.a]];cur=best.e;n++}
+  return cur}
+/* الأكبر أول لصاحب أكبر نقص */
+function wlGreedy(B,idx,fix,pool){const asg={},g={};B.H.forEach(h=>g[h.id]=fix[h.id]||0);
+  [...idx].sort((a,b)=>B.it[b].v-B.it[a].v).forEach(i=>{let bk=null,bd=-Infinity;B.H.forEach(h=>{const d=B.due[h.id]-g[h.id];if(d>bd){bd=d;bk=h.id}});asg[i]=bk;g[bk]+=B.it[i].v});return asg}
+const wlNorm=o=>JSON.stringify(Object.keys(o||{}).sort().map(k=>[k,String(o[k]||'').trim()]));
+/* تحويل النتيجة لتوزيع: own لكل ملك */
+function wlSugBuild(B,asg,fix0,pool,X,key,lab,note){const own={};
+  B.it.forEach((x,i)=>{if(x.lock)own[x.a.id]={[x.lock]:'كامل'};else if(i in asg)own[x.a.id]={[asg[i]]:'كامل'};else if(fix0&&fix0.has(i))own[x.a.id]={...x.a.own}});
+  /* الأراضي: كل ملك بيتعبّى من الأنقص بالترتيب، بالمتر الكامل */
+  const need=B.H.map(h=>({k:h.id,r:X[h.id]||0})).filter(n=>n.r>0.5).sort((a,b)=>b.r-a.r);
+  [...pool].sort((a,b)=>B.it[b].v-B.it[a].v).forEach(i=>{const x=B.it[i],A=wlArea(x.a.total),per=x.v/A;let cap=A;const parts=[];
+    while(cap>0&&need.length){const n=need[0];let m=Math.round(n.r/per);if(m>=cap||cap-m<Math.max(1,A*0.05))m=cap;if(m<Math.max(1,A*0.05)&&m<cap){need.shift();continue}
+      parts.push([n.k,m]);cap-=m;n.r-=m*per;if(n.r<per/2)need.shift()}
+    if(cap>0){if(parts.length)parts[parts.length-1][1]+=cap;else{const k=B.H.reduce((b,h)=>B.due[h.id]>B.due[b.id]?h:b).id;parts.push([k,cap])}}
+    const o={};parts.forEach(([k,m])=>o[k]=(o[k]||0)+m);const ks=Object.keys(o);own[x.a.id]=ks.length===1?{[ks[0]]:'كامل'}:Object.fromEntries(ks.map(k=>[k,o[k]+' م²']))});
+  /* النتيجة الفعلية بعد التقريب */
+  const got={};B.H.forEach(h=>got[h.id]=0);let sh=0,ch=0;
+  B.it.forEach(x=>{const o=own[x.a.id];if(!o)return;if(Object.keys(o).length>1)sh++;if(wlNorm(o)!==wlNorm(x.a.own))ch++;Object.entries(wlSplit({...x.a,own:o},x.v)).forEach(([k,v])=>{if(k in got)got[k]+=v})});
+  const rows=B.H.map(h=>{const due=B.due[h.id],diff=got[h.id]-due;return {h,due,got:got[h.id],diff,pc:due?diff/due*100:0}});
+  return {key,lab,note,own,rows,mx:Math.max(0,...rows.map(r=>Math.abs(r.pc))),cash:rows.reduce((s,r)=>s+Math.max(0,-r.diff),0),sh,ch}}
+function wlSuggest(V){const B=wlSugBase(V);if(!B.H.length||!B.T)return {B,L:[]};
+  const fix={};B.H.forEach(h=>fix[h.id]=0);B.it.forEach(x=>{if(x.lock)fix[x.lock]+=x.v});
+  const free=B.it.map((x,i)=>i).filter(i=>!B.it[i].lock),L=[];
+  /* 1) الأقرب للعدل: الأراضي بالمتر، والباقي كامل */
+  {const pool=free.filter(i=>B.it[i].div),ind=free.filter(i=>!B.it[i].div),asg=wlGreedy(B,ind,fix,pool);const e=wlLS(B,asg,fix,pool,ind);
+    L.push(wlSugBuild(B,asg,null,pool,e.X,'best','🎯 الأقرب للعدل','الأراضي المكتوب مساحتها بتنقسم بالمتر لتكمّل النواقص'))}
+  /* 2) كل ملك لشخص واحد */
+  {const asg=wlGreedy(B,free,fix,[]);wlLS(B,asg,fix,[],free);L.push(wlSugBuild(B,asg,null,[],{},'whole','🧱 كل ملك لشخص واحد','بلا شراكة بأي ملك، والفرق من النقد'))}
+  /* 3) أقل تغيير: بنبدأ من توزيعك، والملك المشترك بيضل متل ما هو */
+  {const f2={...fix},asg={},keep=new Set(),mov=[];
+    free.forEach(i=>{const x=B.it[i],O=wlOwn(x.a).filter(k=>B.H.some(h=>h.id===k)),p=O.length===1?String(x.a.own[O[0]]||'').trim():'';
+      if(!O.length)mov.push(i);else if(O.length===1&&(!p||p==='شائع'||p==='كامل'||(wlArea(p)!==null&&wlArea(p)===wlArea(x.a.total)))){asg[i]=O[0];mov.push(i)}
+      else{keep.add(i);Object.entries(wlSplit(x.a,x.v)).forEach(([k,v])=>{if(k in f2)f2[k]+=v})}});
+    const g0=wlGreedy(B,mov.filter(i=>!asg[i]),f2,[]);Object.assign(asg,g0);wlLS(B,asg,f2,[],mov,15,0.05);
+    L.push(wlSugBuild(B,asg,keep,[],{},'min','✋ أقل تغيير على توزيعك','بيغيّر أقل عدد ممكن من الأملاك لحد ما يصير الفرق تحت 5%'))}
+  const seen=new Set();return {B,L:L.filter(s=>{const k=JSON.stringify(Object.keys(s.own).sort().map(a=>[a,wlNorm(s.own[a])]));if(seen.has(k))return false;seen.add(k);return true})}}
+const wlSugSig=V=>JSON.stringify([V.id,V.v,V.ex,V.lk||{},WL().heirs.map(h=>[h.id,h.shares]),WL().assets.map(a=>[a.id,a.total,a.own])]);
+const wlOwnTxt=o=>Object.keys(o).filter(wlH).map(k=>esc(wlNm(wlH(k)))+(String(o[k]).trim()&&o[k]!=='كامل'?' <span class="mut">('+esc(o[k])+')</span>':'')).join('، ')||'—';
+
+function wlSugHtml(V){const w=WL(),c=V.cur||'',lk=V.lk||{},S=UI.wlSug&&UI.wlSug.sig===wlSugSig(V)?UI.wlSug:null,nl=Object.keys(lk).filter(k=>wlA(k)&&wlH(lk[k])).length;
+  const its=w.assets.filter(a=>!V.ex[a.id]&&+V.v[a.id]>0);
+  let h=`<section class="panel"><h3>💡 اقتراح قسمة منصفة</h3><div class="mut" style="font-size:12.5px;line-height:1.8">البرنامج بيجرّب توزيعات كثيرة للأملاك المقيّمة، وبيطلعلك أقربها للعدل حسب الحصص. ما بيتغيّر شي بالوصية لحد ما تضغط «طبّق».</div>
+   ${its.length?`<details class="wlsl" ${UI.wlLkO?'open':''} ontoggle="UI.wlLkO=this.open"><summary>🔒 أملاك بدك ياها لشخص معيّن${nl?' ('+nl+')':''}</summary><div class="wlvl">${its.map(a=>`<div class="wlsr"><b>${esc(a.name)}</b><select aria-label="تثبيت ${esc(a.name)}" onchange="A.wlLock('${a.id}',this.value)"><option value="">حر، البرنامج بيقرر</option>${w.heirs.filter(x=>+x.shares>0).map(x=>`<option value="${x.id}" ${lk[a.id]===x.id?'selected':''}>🔒 ${esc(wlNm(x))}</option>`).join('')}</select></div>`).join('')}</div></details>`:''}
+   <div class="dft" style="padding:8px 0 0"><button class="btn" onclick="A.wlSug()" ${its.length?'':'disabled'}>💡 ${S?'اقترح من جديد':'اقترح قسمة'}</button></div>`;
+  if(S){if(!S.L.length)h+=`<div class="mut" style="margin-top:8px">ما في ورثة إلهم حصص أو أملاك مقيّمة.</div>`;
+    else h+=`<div class="wlsc">${S.L.map((s,i)=>`<div class="wlsk ${UI.wlSugO===i?'on':''}" onclick="A.wlSugOpen(${i})"><b>${s.lab}</b><span class="mut">${esc(s.note)}</span>
+      <div class="wlsb"><span class="pill ${s.mx<=5?'ok':''}">أكبر فرق ${fmt(s.mx,1)}%</span><span class="pill">تسوية ${wlM(s.cash,c)}</span><span class="pill">${s.sh?s.sh+' ملك مشترك':'بلا شراكة'}</span><span class="pill">${s.ch?'بيغيّر '+s.ch+' ملك':'نفس توزيعك'}</span></div></div>`).join('')}</div>`;
+    const s=S.L[UI.wlSugO];if(s)h+=`<div class="wlsd"><h4>${s.lab}</h4><div class="tblw"><table class="wlt"><thead><tr><th>الملك</th><th>القيمة</th><th>لمين</th></tr></thead><tbody>${S.B.it.map(x=>{const o=s.own[x.a.id]||{},chg=wlNorm(o)!==wlNorm(x.a.own);return `<tr${chg?' class="wlchg"':''}><td>${esc(x.a.name)}${x.lock?' 🔒':''}</td><td class="num">${wlM(x.v,c)}</td><td>${wlOwnTxt(o)}${chg?`<div class="mut sm">كان: ${wlOwnTxt(x.a.own||{})}</div>`:''}</td></tr>`}).join('')}</tbody></table></div>
+     <div class="tblw"><table class="wlt wlft"><thead><tr><th>الوارث</th><th>حقه</th><th>بياخذ</th><th>الفرق</th></tr></thead><tbody>${s.rows.map(r=>`<tr class="wl${wlSt(r)[0]}"><td><b>${esc(wlNm(r.h))}</b></td><td class="num">${wlM(r.due,c)}</td><td class="num">${wlM(r.got,c)}</td><td class="num">${wlM(r.diff,c,r.diff>=0?'+':'−')} <span class="mut sm" dir="ltr">${Math.abs(r.pc)<0.05?'0':(r.pc>=0?'+':'−')+fmt(Math.abs(r.pc),1)}%</span></td></tr>`).join('')}</tbody></table></div>
+     <div class="mut" style="font-size:12.5px;line-height:1.8">${s.cash>0.5?`حتى يصير كل واحد على حقه بالضبط لازم تسوية نقدية حوالي ${wlM(s.cash,c)}${V.cash?(V.cash>=s.cash?'، والنقد المكتوب بالتقييم بيكفي.':'، والنقد المكتوب بالتقييم ما بيكفي، فالزايد بيدفع للناقص.'):'، من النقد أو من الزايد للناقص.'}`:'كل واحد على حقه تقريباً بدون تسوية نقدية.'}</div>
+     <div class="dft" style="padding:8px 0 0"><button class="btn" onclick="A.wlSugApply(${UI.wlSugO})">✅ طبّق هالاقتراح على الوصية</button><button class="btn sec" onclick="A.wlSugOpen(-1)">إخفاء</button></div></div>`}
+  return h+'</section>'}
+
+/* ✏️ الأفعال */
+const wlSugDraw=()=>{const f=$('#wlsug'),V=wlV();if(f&&V)f.innerHTML=wlSugHtml(V)};
+A.wlSug=()=>{const V=wlV();if(!V)return;UI.wlSug={sig:wlSugSig(V),...wlSuggest(V)};UI.wlSugO=UI.wlSug.L.length?0:-1;wlSugDraw()};
+A.wlSugOpen=i=>{UI.wlSugO=UI.wlSugO===i?-1:i;wlSugDraw()};
+A.wlLock=(id,hid)=>{const V=wlV();if(!V)return;V.lk=V.lk||{};if(hid)V.lk[id]=hid;else delete V.lk[id];save();if(UI.wlSug)A.wlSug();else wlSugDraw()};
+A.wlSugApply=async i=>{const V=wlV(),S=UI.wlSug,s=S&&S.L[i];if(!V||!s||S.sig!==wlSugSig(V))return wlSugDraw();
+  const w=WL(),chg=S.B.it.filter(x=>s.own[x.a.id]&&wlNorm(s.own[x.a.id])!==wlNorm(x.a.own));if(!chg.length)return toast('هاد نفس توزيعك الحالي');
+  if(!(await ask(`بيتغيّر توزيع ${chg.length} ملك بالوصية حسب «${s.lab.replace(/^\S+\s/,'')}». الوضع الحالي بينحفظ نسخة «قبل اقتراح القسمة»، وبتقدر ترجعله من تبويب «التقارير والنسخ».`,{title:'تطبيق الاقتراح',ok:'طبّق'})))return;
+  w.vers.push({id:uid(),at:new Date().toISOString(),label:'قبل اقتراح القسمة '+today(),snap:wlSnap()});
+  chg.forEach(x=>{x.a.own={...s.own[x.a.id]}});UI.wlSug=null;UI.wlSugO=-1;save();render();toast('✓ انطبق الاقتراح على '+chg.length+' ملك')};
+/* ربط بالتبويب: بعد جدول الإنصاف، وبيتحدّث مع كل تعديل بالقيم */
+{const o=WL_R.val;WL_R.val=(w,C)=>{const h=o(w,C),V=wlV();return V&&w.assets.length?h+`<div id="wlsug">${wlSugHtml(V)}</div>`:h}}
+{const s=A.wlValSet,e=A.wlValEx;A.wlValSet=(...a)=>{s(...a);wlSugDraw()};A.wlValEx=(...a)=>{e(...a);wlSugDraw()}}
+document.head.insertAdjacentHTML('beforeend',`<style>.wlsl{margin-top:8px}.wlsl summary{cursor:pointer;font-weight:600;font-size:13.5px;padding:4px 0}.wlsr{display:grid;grid-template-columns:1fr 190px;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:5px 0}
+.wlsc{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:10px}.wlsk{border:1px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;display:grid;gap:4px;background:var(--card,transparent)}.wlsk:hover{border-color:var(--acc,#4c6ef5)}.wlsk.on{border-color:var(--acc,#4c6ef5);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc,#4c6ef5) 25%,transparent)}.wlsk .mut{font-size:12px}
+.wlsb{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.wlsb .pill{font-size:11.5px}.wlsb .pill.ok{color:#2b8a3e}.wlsd{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}.wlsd h4{margin:0 0 6px}.wlsd .tblw{margin-bottom:8px}.wlchg td{background:color-mix(in srgb,#fab005 10%,transparent)}.wlsd .sm{font-size:11.5px}
+@media(max-width:600px){.wlsr{grid-template-columns:1fr}}</style>`);
+
 /* ========= ↩ الرجوع من الصفحات الفرعية =========
    لما تفتح حساب أو جهة تعامل أو عقار أو فرد من العائلة، بيطلع زر «→ كل …» فوق، وزر الرجوع اللي فوق بيرجعك للقائمة أول. */
 const SUBS=[['accounts','acct','كل الحسابات'],['people','person','كل جهات التعامل'],['props','prop','كل الأملاك'],['family','mem','كل العائلة']];
@@ -5152,7 +5245,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L87';
+const APP_VER='L88';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
