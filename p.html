@@ -4969,6 +4969,92 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .dcbt{min-width:100%;font-size:13px}.dcbt td,.dcbt th{padding:5px 6px;vertical-align:middle}.dcbt tr.off td{opacity:.6}.dcbt select{min-width:105px}.dcbt input,.dcbt select{min-height:32px;padding:4px 6px;font-size:13px}
 </style>`);
 
+/* ========= 💳 كشف بطاقة الائتمان =========
+   فوق استيراد الكشف (life_bank.js):
+   · تصنيف تلقائي من اسم المحل: cfgS().merch={مفتاح المحل: البند}، بيتعلّم مع كل استيراد، وإذا ما في بيدوّر بحركاتك القديمة وبعدين catSuggest.
+   · البطاقة: المشتريات بالكشف غالباً موجبة → st.flip بيعكس الإشارة (و CR = دائن). كل سطر جديد إله نوع l.kind:
+     exp مشتريات · fee رسوم/فوائد (🏦 رسوم مالية) · ref مرتجع (↩ استرداد) · pay سداد من حساب ثاني (تحويل t_acct، مش دخل).
+   · ملخص الكشف a.cs={date,amt,due,min}: المستحق وموعد الدفع والمسدّد بعده، وتنبيه قبل الموعد بأسبوع، وبيطلع بالتقويم. */
+const isCard=a=>!!a&&/بطاقة ائتمان/.test(a.kind||'');
+const MER=()=>{const c=cfgS();if(!c.merch||typeof c.merch!=='object'||Array.isArray(c.merch))c.merch={};return c.merch};
+const MER_NOISE=new Set(['POS','PUR','PURCHASE','CARD','VISA','MASTERCARD','MC','DEBIT','CREDIT','TXN','REF','AE','ARE','UAE','JO','JOR','JORDAN','DUBAI','SHARJAH','AJMAN','ABU','DHABI','AMMAN','IRBID','AQABA','SA','KSA','LLC','L.L.C','FZE','FZCO','CO','THE','WWW','COM','شراء','نقاط','بيع','دبي','عمان','الشارقة']);
+function merchKey(d){const w=String(d||'').toUpperCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[0-9٠-٩]+/g,' ').split(/[^A-Z؀-ۿ&]+/).filter(x=>x.length>=2&&!MER_NOISE.has(x));return w.slice(0,2).join(' ')}
+const CD_PAY=/PAYMENT|THANK\s*YOU|PYMT|AUTOPAY|DIRECT\s*DEBIT|سداد|تسديد|دفعة\s*(بطاقة|مستلمة)|دفعه/i,
+  CD_FEE=/\bFEE\b|FEES|INTEREST|FINANCE\s*CHARGE|LATE|OVERLIMIT|ANNUAL|VAT\b|FX\s*(FEE|CHARGE)|MARKUP|CROSS\s*BORDER|رسوم|فائدة|فوائد|عمولة|ضريبة|غرامة/i,CD_INT=/INTEREST|FINANCE\s*CHARGE|فائدة|فوائد/i;
+/* البند من: ذاكرة المحلات ← حركات قديمة بنفس المحل ← الكلمات */
+function merchCat(desc,dir){const k=merchKey(desc),M=MER();if(k&&M[k])return {cat:M[k],src:'mem'};
+  if(k){const f=k.split(' ')[0];if(f.length>=4){const kk=Object.keys(M).find(x=>x.split(' ')[0]===f);if(kk)return {cat:M[kk],src:'mem'}}
+    const old=[...S.tx].reverse().find(t=>t.cat&&(dir==='in'?t.type==='inc':t.type==='exp')&&t.desc&&merchKey(t.desc)===k);if(old)return {cat:old.cat,src:'old'}}
+  const s=catSuggest(desc,dir);return s?{cat:s.cat,src:'kw'}:null}
+const cdKindDef=(l,card)=>!card?'':l.amt>0?(CD_PAY.test(l.desc)?'pay':'ref'):(CD_FEE.test(l.desc)?'fee':'exp');
+function cdCat(l){l.auto=0;if(l.kind==='pay'){l.cat='';return}
+  if(l.kind==='fee'){l.cat=CD_INT.test(l.desc)?'فوائد بطاقات':'رسوم بنك';l.auto=1;return}
+  if(l.kind==='ref'){l.cat='استرداد';l.auto=1;return}
+  const r=merchCat(l.desc,l.amt>0?'in':'out');if(r){l.cat=r.cat;l.auto=1}}
+/* المصدر المقترح للسداد: آخر حساب سدّدت منه، أو حساب بنفس البنك والعملة */
+function cdSrc(a){if(a.paySrc&&acct(a.paySrc))return a.paySrc;const L=S.accounts.filter(x=>x.id!==a.id&&!isCard(x)&&x.bank!=='نقداً');
+  const b=L.find(x=>x.bank===a.bank&&x.cur===a.cur)||L.find(x=>x.country===a.country&&x.cur===a.cur)||L.find(x=>x.country===a.country)||L[0];return b?b.id:''}
+
+/* قراءة الأسطر: بالبطاقة المشتريات موجبة غالباً، فبنعكس الإشارة؛ و CR دائن دايماً */
+{const o=stLines;stLines=function(st){const L=o(st),a=acct(st.aid),m=st.map;if(!isCard(a)||!(m.amount>=0)||m.debit>=0||m.credit>=0){st.one=0;return L}
+  st.one=1;const cr=l=>/\bCR\b|دائن/i.test(String(st.rows[l.i][m.amount]??''));
+  if(st.flip===undefined){const pos=L.filter(l=>l.amt>0&&!cr(l)).length,neg=L.filter(l=>l.amt<0).length;st.flip=pos>neg}
+  L.forEach(l=>{if(cr(l))l.amt=Math.abs(l.amt);else if(st.flip)l.amt=-l.amt;if(l.bal!=null&&st.flip)l.bal=-Math.abs(l.bal)});return L}}
+/* بعد المطابقة: نوع وتصنيف للأسطر الجديدة */
+{const o=stMatch;stMatch=function(aid,lines){const L=o(aid,lines),a=acct(aid),card=isCard(a),src=card?cdSrc(a):'';
+  L.forEach(l=>{if(l.st!=='new')return;l.kind=cdKindDef(l,card);if(l.kind==='pay')l.src=l.src||src;if(!l.cat)cdCat(l)});
+  if(card){const st=UI.stmt;if(st&&st.aid===aid&&!st.csEd){const d=L.reduce((m,l)=>l.date>m?l.date:m,'')||today(),wb=[...L].filter(l=>l.bal!=null).sort((x,y)=>y.date.localeCompare(x.date)||y.i-x.i)[0];
+    const ch=L.filter(l=>l.kind==='exp'||l.kind==='fee'||(!l.kind&&l.amt<0)).reduce((s,l)=>s-l.amt,0)-L.filter(l=>l.kind==='ref').reduce((s,l)=>s+l.amt,0);
+    const due=new Date(d+'T00:00:00');due.setDate(due.getDate()+(+a.dueGap||25));st.cs={date:d,amt:Math.round((wb?Math.abs(wb.bal):Math.max(0,ch))*100)/100,due:iso(due),min:''}}}
+  return L}}
+A.cdKind=(k,v)=>{const l=UI.stmt.lines[k];if(!l)return;l.kind=v;if(v==='pay')l.src=l.src||cdSrc(acct(UI.stmt.aid));l.cat='';cdCat(l);A.stUI()};
+A.cdCs=(f,v)=>{const st=UI.stmt;st.cs=st.cs||{};st.csEd=1;st.cs[f]=f==='amt'||f==='min'?(v===''?'':num(v)):v};
+/* الواجهة: نوع كل سطر بالبطاقة، والسداد من أي حساب، و🧠 للمصنّف تلقائياً، وملخص الكشف */
+{const o=A.stUI;A.stUI=function(){o();const st=UI.stmt,a=acct(st.aid),card=isCard(a),L=st.lines||[],tb=$('#modal tbody');if(!tb)return;
+  const accs=S.accounts.filter(x=>x.id!==a.id&&!isCard(x)).sort((x,y)=>accFull(x).localeCompare(accFull(y)));
+  [...tb.querySelectorAll(':scope>tr')].forEach((tr,k)=>{const l=L[k];if(!l||l.st!=='new')return;const td=tr.children;
+    if(card&&td[4]){const op=l.amt>0?[['ref','↩ مرتجع'],['pay','🔁 سداد للبطاقة']]:[['exp','🧾 مشتريات'],['fee','🏦 رسوم / فوائد']];
+      td[4].insertAdjacentHTML('beforeend',`<div><select class="cdk" aria-label="نوع الحركة" onchange="A.cdKind(${k},this.value)">${op.map(([v,t])=>`<option value="${v}" ${l.kind===v?'selected':''}>${t}</option>`).join('')}</select></div>`)}
+    if(l.kind==='pay'&&td[5])td[5].innerHTML=`<div style="display:flex;gap:6px;align-items:center;min-width:260px"><span class="mut" style="white-space:nowrap">🔁 من</span><select aria-label="السداد من حساب" onchange="UI.stmt.lines[${k}].src=this.value" style="flex:1"><option value="">— اختار الحساب</option>${accs.map(x=>`<option value="${x.id}" ${l.src===x.id?'selected':''}>${esc(accFull(x))} (${esc(x.cur)})</option>`).join('')}</select></div>`;
+    else if(l.auto&&l.cat&&td[5]){const i=td[5].querySelector('input');if(i&&i.value===l.cat)i.insertAdjacentHTML('beforebegin','<span class="cdai" title="تصنّف تلقائياً من اسم المحل أو من حركاتك القديمة">🧠</span>')}});
+  const al=$('#modal .alert');if(!al)return;const nw=L.filter(l=>l.st==='new'),c=k=>nw.filter(l=>l.kind===k).length,au=nw.filter(l=>l.auto).length;
+  let h='';if(au)h+=`<span>🧠 <b>${au}</b> من ${nw.length} جديدة تصنّفت تلقائياً. راجعها، واللي بتغيّره بيتذكّره البرنامج المرة الجاية.</span>`;
+  if(card){const cs=st.cs||{};h+=`<div class="cdsum">💳 <b>كشف بطاقة:</b> ${[['exp','🧾 مشتريات'],['fee','🏦 رسوم'],['ref','↩ مرتجع'],['pay','🔁 سداد']].filter(([k])=>c(k)).map(([k,t])=>t+' '+c(k)).join(' · ')||'ما في حركات جديدة'}</div>
+    ${st.one?`<label class="cdfl"><input type="checkbox" style="width:auto" ${st.flip?'checked':''} onchange="UI.stmt.flip=this.checked;UI.stmt.remap=1;A.stUI()"> المشتريات بالكشف مكتوبة موجبة (اعكس الإشارة)</label>`:''}
+    <div class="row2 cdcs"><div><label for="cs_date">تاريخ الكشف</label><input id="cs_date" type="date" value="${esc(cs.date||'')}" onchange="A.cdCs('date',this.value)"></div><div><label for="cs_amt">المبلغ المستحق (${esc(a.cur)})</label><input id="cs_amt" type="number" step="any" value="${cs.amt??''}" onchange="A.cdCs('amt',this.value)"></div><div><label for="cs_due">آخر موعد للدفع</label><input id="cs_due" type="date" value="${esc(cs.due||'')}" onchange="A.cdCs('due',this.value)"></div><div><label for="cs_min">الحد الأدنى (اختياري)</label><input id="cs_min" type="number" step="any" value="${cs.min??''}" onchange="A.cdCs('min',this.value)"></div></div>`}
+  if(h)al.insertAdjacentHTML('afterend',`<div class="note cdbar">${h}</div>`)}}
+/* الحفظ: السداد تحويل من الحساب للبطاقة، وتعلّم المحلات، وحفظ ملخص الكشف */
+{const o=A.stDo;A.stDo=()=>{const st=UI.stmt,a=acct(st.aid),snap=JSON.stringify(S),card=isCard(a);
+  const pays=st.lines.filter(l=>l.on&&l.st==='new'&&l.kind==='pay');if(pays.some(l=>!acct(l.src)))return toast('اختار الحساب اللي انسدّدت منه كل دفعة للبطاقة',null,1);
+  const M=MER();st.lines.filter(l=>l.on&&l.st==='new'&&l.cat&&(l.kind==='exp'||!l.kind)).forEach(l=>{const k=merchKey(l.desc);if(k)M[k]=norm(l.cat)});
+  pays.forEach(l=>l.on=false);const nAdd=st.lines.filter(l=>l.on&&l.st==='new').length,nMt=st.lines.filter(l=>l.on&&l.st==='match').length;o();
+  pays.forEach(l=>{const s=acct(l.src),v=Math.abs(l.amt),fv=s.cur===a.cur?v:Math.round(v*rateAED(a.cur,l.date)/rateAED(s.cur,l.date)*100)/100;
+    S.tx.push({id:uid(),date:l.date,type:'t_acct',desc:l.desc||'سداد بطاقة',note:'',cat:'',fee:0,imp:'imp'+uid(),rc:{[a.id]:today()},frm:{kind:'acct',id:s.id,amt:fv,cur:s.cur},to:{kind:'acct',id:a.id,amt:v,cur:a.cur},rate:fv?Math.round(v/fv*1e6)/1e6:1,aed:Math.round(toAED(v,a.cur,l.date)*100)/100});a.paySrc=s.id});
+  if(card&&st.cs&&st.cs.date&&+st.cs.amt>0){const cs={date:st.cs.date,amt:+st.cs.amt,due:st.cs.due||'',min:+st.cs.min||0};a.cs=cs;if(cs.due){const g=Math.round((new Date(cs.due)-new Date(cs.date))/864e5);if(g>0&&g<60)a.dueGap=g}}
+  save();render();toast(`✓ تعلّم ${nMt} حركة ✓ وانضاف ${nAdd}${pays.length?' و'+pays.length+' سداد':''} من الكشف`,()=>{S=JSON.parse(snap);save();render()})}}
+
+/* ملخص الكشف بصفحة البطاقة */
+const cdPaid=a=>{const cs=a.cs;if(!cs)return 0;return S.tx.filter(t=>t.date>=cs.date&&t.to&&t.to.kind==='acct'&&t.to.id===a.id&&['t_acct','t_recv'].includes(t.type)).reduce((s,t)=>s+(+t.to.amt||0),0)};
+const cdRem=a=>a.cs?Math.max(0,Math.round((a.cs.amt-cdPaid(a))*100)/100):0;
+function cdPanel(a){const cs=a.cs;
+  if(!cs)return `<section class="panel cdp"><h3>💳 كشف البطاقة</h3><div class="mut" style="line-height:1.8">آخر الشهر اضغط «📄 استيراد كشف» تحت وارفع كشف البطاقة. البرنامج بيضيف المشتريات مصنّفة لحالها، وبيسجّل السداد تحويل، وبيحفظ المستحق وموعد الدفع وبيذكّرك فيه.</div><div class="dft" style="padding:8px 0 0"><button class="btn sec" onclick="A.cdEd('${a.id}')">✏️ اكتب بيانات آخر كشف</button></div></section>`;
+  const rem=cdRem(a),n=cs.due?daysTo(cs.due):null,paid=cdPaid(a);
+  const stt=rem<=0.5?'<b class="pos">✓ مسدّد</b>':n===null?'<b>باقي '+fmt(rem)+'</b>':n<0?`<b class="neg">متأخر ${-n} يوم</b>`:`<b>${n===0?'اليوم آخر يوم':'باقي '+n+' يوم'}</b>`;
+  return `<section class="panel cdp"><h3>💳 آخر كشف للبطاقة <span class="mut" style="font-size:12px;font-weight:400">${esc(cs.date)}</span></h3><div class="sumlist">
+   <div><span>المستحق</span><b>${fmt(cs.amt)} ${esc(a.cur)}</b></div>${cs.min?`<div><span>الحد الأدنى</span><b>${fmt(cs.min)}</b></div>`:''}<div><span>آخر موعد للدفع</span><b>${esc(cs.due||'—')}</b></div>
+   <div><span>انسدّد بعد الكشف</span><b>${fmt(paid)}</b></div><div><span>الباقي</span><b class="${rem>0.5?'neg':'pos'}">${fmt(rem)}</b></div><div><span>الحالة</span>${stt}</div></div>
+   <div class="dft" style="padding:8px 0 0">${rem>0.5?`<button class="btn" onclick="A.cdPay('${a.id}')">🔁 سدّد ${fmt(rem)}</button>`:''}<button class="btn sec" onclick="A.cdEd('${a.id}')">✏️ تعديل</button>${cs?`<button class="btn sec" onclick="A.cdDel('${a.id}')">🗑</button>`:''}</div></section>`}
+A.cdPay=aid=>{const a=acct(aid);if(!a)return;const s=cdSrc(a),sa=acct(s),r=cdRem(a);openEntry(null,{type:'t_acct',desc:'سداد بطاقة '+accFull(a),frm:{kind:'acct',id:s,amt:sa&&sa.cur===a.cur?r:'',cur:sa?sa.cur:a.cur},to:{kind:'acct',id:a.id,amt:r,cur:a.cur}})};
+A.cdEd=aid=>{const a=acct(aid);if(!a)return;const cs=a.cs||{date:today(),amt:'',due:'',min:''};
+  openForm('💳 بيانات كشف البطاقة',[{k:'date',l:'تاريخ الكشف',t:'date',req:1},{k:'amt',l:'المبلغ المستحق ('+a.cur+')',t:'number',req:1},{k:'due',l:'آخر موعد للدفع',t:'date'},{k:'min',l:'الحد الأدنى (اختياري)',t:'number'}],cs,o=>{a.cs={date:o.date,amt:num(o.amt),due:o.due||'',min:num(o.min)||0};if(a.cs.due){const g=Math.round((new Date(a.cs.due)-new Date(a.cs.date))/864e5);if(g>0&&g<60)a.dueGap=g}});$('#fagain')&&$('#fagain').remove()};
+A.cdDel=async aid=>{const a=acct(aid);if(!a||!(await ask('بدك تمسح بيانات آخر كشف لهالبطاقة؟ الحركات ما بتتأثر.',{ok:'امسح'})))return;delete a.cs;save();render()};
+{const o=rcPanel;rcPanel=function(a){return (isCard(a)?cdPanel(a):'')+o(a)}}
+/* التنبيه قبل الموعد بأسبوع، وبالتقويم */
+{const o=getAlerts;getAlerts=function(){const al=o();S.accounts.filter(a=>isCard(a)&&a.cs&&a.cs.due&&inC(a.country)).forEach(a=>{const r=cdRem(a),n=daysTo(a.cs.due);if(r<=0.5||n===null||n>7)return;
+  al.push({lvl:n<0?'bad':'',msg:`💳 دفعة بطاقة ${accLabel(a)}: ${fmt(r)} ${a.cur} ${n<0?'متأخرة '+(-n)+' يوم':n===0?'آخر يوم اليوم':'آخر موعد بعد '+n+' يوم ('+a.cs.due+')'}`,act:"ST.acct='"+a.id+"';go('accounts')"})});return al}}
+{const o=remList;remList=function(){const L=o();S.accounts.filter(a=>isCard(a)&&a.cs&&a.cs.due&&a.cs.due>=today()&&cdRem(a)>0.5).forEach(a=>L.push({id:'card'+a.id+a.cs.date,d:a.cs.due,t:'دفعة بطاقة '+accLabel(a)}));return L}}
+document.head.insertAdjacentHTML('beforeend',`<style>.cdbar{display:grid;gap:6px;margin:-4px 0 10px;font-size:13px}.cdsum{font-size:13px}.cdfl{display:flex;gap:6px;align-items:center;font-size:12.5px}.cdcs{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))!important}.cdk{margin-top:4px;font-size:12px;padding:3px 6px}.cdai{margin-inline-end:2px;align-self:center}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -5286,7 +5372,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L89';
+const APP_VER='L90';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
