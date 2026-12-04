@@ -722,7 +722,7 @@ A.recover=async()=>{
     S=JSON.parse(td.decode(await aesDec(DEK,FILE.d)));FILE.pw=await wrap(p1,raw);await persist();await remSave(raw,false);A.enter();
   }catch(e){await new Promise(r=>setTimeout(r,1200));E('المفتاح غير صحيح')}
 };
-A.enter=()=>{$('#login').classList.add('hide');$('#app').classList.remove('hide');S.settings=Object.assign(emptyState().settings,S.settings);const ch=migrate();go(location.hash.slice(1)||'dash');armIdle();if(ch)save();
+A.enter=()=>{$('#login').classList.add('hide');$('#app').classList.remove('hide');S.settings=Object.assign(emptyState().settings,S.settings);const ch=migrate();go(location.hash.slice(1)||'dash');{const h0=location.hash.slice(1);if(h0!=='dash'&&PAGES.find(x=>x[0]===h0)){showPage(h0);if(document.querySelector('#page input[type=password]'))go('dash')}}armIdle();if(ch)save();
   if(UI.p0moved){const n=UI.p0moved;UI.p0moved=0;setTimeout(()=>toast(`🏗 نقلنا ${n} قيد للمرحلة العامة (مواد البناء، ومعلم البناء، والحفر…)`),400)}};
 A.lock=async idle=>{if(!(idle===true&&UI.trust))await remClear();clearTimeout(saveT);clearTimeout(idleT);clearTimeout(vT);if(S&&dirty)await persist();V=null;VDEK=null;S=null;DEK=null;FILE=null;$('#app').classList.add('hide');$('#login').classList.remove('hide');$('#modal').innerHTML='';screenLogin();mbarRender()};
 let idleArmed=false;
@@ -2277,6 +2277,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #login::before,#login::after{content:"";position:absolute;z-index:-1;width:60vmax;height:60vmax;border-radius:50%;filter:blur(70px);opacity:.5;pointer-events:none}
 #login::before{background:radial-gradient(circle,#a03a52,transparent 65%);top:-25vmax;right:-18vmax}
 #login::after{background:radial-gradient(circle,#c79a4b,transparent 65%);bottom:-32vmax;left:-20vmax;opacity:.38}
+#login{overflow-x:hidden;overflow-y:auto;align-items:safe center}@supports(overflow:clip){#login{overflow:clip}}
 #login .box{background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);border:1px solid rgba(255,255,255,.28);border-radius:22px;box-shadow:0 24px 70px rgba(0,0,0,.4)}
 #login .btn.full,.hlock .btn.full,#page>.box .btn.full{min-height:48px;border-radius:12px;font-size:16px}
 #login input:not([type=checkbox]),.hlock input,#page>.box input{min-height:46px;border-radius:12px;font-size:16px}
@@ -2449,7 +2450,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v44';
+const APP_VER='v45';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;

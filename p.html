@@ -679,7 +679,7 @@ A.recover=async()=>{
     S=JSON.parse(td.decode(await aesDec(DEK,FILE.d)));FILE.pw=await wrap(p1,raw);await persist();await remSave(raw,false);A.enter();
   }catch(e){await new Promise(r=>setTimeout(r,1200));E('المفتاح غير صحيح')}
 };
-A.enter=()=>{$('#login').classList.add('hide');$('#app').classList.remove('hide');const ch=migrate();go(location.hash.slice(1)||'dash');armIdle();if(ch)save();
+A.enter=()=>{$('#login').classList.add('hide');$('#app').classList.remove('hide');const ch=migrate();go(location.hash.slice(1)||'dash');{const h0=location.hash.slice(1);if(h0!=='dash'&&PAGES.find(x=>x[0]===h0)){showPage(h0);if(document.querySelector('#page input[type=password]'))go('dash')}}armIdle();if(ch)save();
   if(UI.migrated){const n=UI.migrated;UI.migrated=0;setTimeout(()=>info('انتقلت بياناتك للتصميم الجديد. المتعاملون وأفراد العائلة صاروا بقسم واحد اسمه «جهات التعامل» ('+n+' اسم)، وكل شي ثاني زي ما هو.','أهلاً بـ Jourish Life ✓'),400)}};
 A.lock=async idle=>{if(!(idle===true&&UI.trust))await remClear();clearTimeout(saveT);clearTimeout(idleT);clearTimeout(vT);if(S&&dirty)await persist();V=null;VDEK=null;S=null;DEK=null;FILE=null;$('#app').classList.add('hide');$('#login').classList.remove('hide');$('#modal').innerHTML='';screenLogin();mbarRender()};
 let idleArmed=false;
@@ -4457,7 +4457,7 @@ function wlHeirHtml(h,op){const w=WL(),M=wlMine(h),V={};let r=`<div class="wldoc
   if(op.all)r+=`<h3>حصص الورثة</h3><table class="wlt"><thead><tr><th>الوارث</th><th>الصلة</th><th>الحصص</th><th>النسبة</th></tr></thead><tbody>${w.heirs.map(x=>`<tr><td>${esc(wlNm(x))}</td><td>${esc(x.rel||'')}</td><td>${+x.shares||0}</td><td>${wlPct(x)}%</td></tr>`).join('')}</tbody></table>`;
   if(op.sig)r+=`<p style="margin-top:28px"><b>الموصي:</b> ${wlB(w.me.name)}</p><p><b>التوقيع:</b> <span class="wldots">..................................</span></p>`;
   return r+'</div>'}
-document.head.insertAdjacentHTML('beforeend',`<style>.wltabs{margin:0 0 12px;flex-wrap:wrap}.wlst{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}.wlst>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;display:grid;gap:2px}.wlst b{font-size:22px}.wlst span{font-size:12.5px;color:var(--mut)}.wlhc{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}.wlh{border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;display:grid;gap:4px}.wlh:hover,.wlst>div:hover{border-color:var(--acc,#4c6ef5)}.wlbar{height:6px;background:var(--sunk);border-radius:4px;overflow:hidden}.wlbar i{display:block;height:100%;background:var(--acc,#4c6ef5)}.wlpk{cursor:pointer}
+document.head.insertAdjacentHTML('beforeend',`<style>.wltabs{margin:0 0 12px;flex-wrap:wrap}@media(max-width:700px){.wltabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.wltabs .tab{flex:none;white-space:nowrap}}.wlst{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}.wlst>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;display:grid;gap:2px}.wlst b{font-size:22px}.wlst span{font-size:12.5px;color:var(--mut)}.wlhc{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}.wlh{border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;display:grid;gap:4px}.wlh:hover,.wlst>div:hover{border-color:var(--acc,#4c6ef5)}.wlbar{height:6px;background:var(--sunk);border-radius:4px;overflow:hidden}.wlbar i{display:block;height:100%;background:var(--acc,#4c6ef5)}.wlpk{cursor:pointer}
 .wltop{padding:0;margin:0 0 12px;flex-wrap:wrap}.wlerr{border-inline-start:4px solid var(--red,#e03131)}.wlrem{border-inline-start:4px solid #f08c00}.wlerr div,.wlrem div{font-size:13.5px;line-height:1.9}
 .wlt{width:100%;border-collapse:collapse}.wlt th,.wlt td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:start}.wlt .num{font-variant-numeric:tabular-nums}.wltot td{font-weight:700}.wlb{white-space:nowrap;text-align:end}.wlb .btn{margin-inline-start:4px}
 .wla{border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin-bottom:8px}.wlah{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.wlah .sp{flex:1}.wlo{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}.wln{font-size:13px;margin-top:5px;line-height:1.8;white-space:pre-wrap}
@@ -4607,6 +4607,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #login::before,#login::after{content:"";position:absolute;z-index:-1;width:60vmax;height:60vmax;border-radius:50%;filter:blur(70px);opacity:.5;pointer-events:none}
 #login::before{background:radial-gradient(circle,#a03a52,transparent 65%);top:-25vmax;right:-18vmax}
 #login::after{background:radial-gradient(circle,#c79a4b,transparent 65%);bottom:-32vmax;left:-20vmax;opacity:.38}
+#login{overflow-x:hidden;overflow-y:auto;align-items:safe center}@supports(overflow:clip){#login{overflow:clip}}
 #login .box{background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);border:1px solid rgba(255,255,255,.28);border-radius:22px;box-shadow:0 24px 70px rgba(0,0,0,.4)}
 #login .btn.full,.hlock .btn.full,#page>.box .btn.full{min-height:48px;border-radius:12px;font-size:16px}
 #login input:not([type=checkbox]),.hlock input,#page>.box input{min-height:46px;border-radius:12px;font-size:16px}
@@ -4779,7 +4780,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L79';
+const APP_VER='L80';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
