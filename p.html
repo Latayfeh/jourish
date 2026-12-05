@@ -3515,7 +3515,7 @@ function mtopRender(){const top=document.querySelector('#app main .top');if(!top
   const sl=m.querySelector('.mtabs')?m.querySelector('.mtabs').scrollLeft:null,h=new Date().getHours();
   m.innerHTML=`<div class="mhd"><button type="button" class="mic" onclick="${home?'A.lock()':'UI.mG=null;history.back()'}" aria-label="${home?'قفل البرنامج':'رجوع'}">${home?'🔒':'›'}</button>
     <div class="mtt">${home?`<b>${h<12?'صباح الخير':'مساء الخير'}</b><small>${esc(hijri(new Date()).replace(' هـ',''))||'Jourish Life'}</small>`:`<b>${esc(pg?pg[1]:'')}</b><small id="msav">${esc(($('#savest')||{}).textContent||'')}</small>`}</div>
-    ${hidBtn('mic')}<button type="button" class="mic" onclick="A.search()" aria-label="بحث">🔍</button><button type="button" class="mic" onclick="A.bell(event)" aria-label="التنبيهات">🔔${n?`<em>${n}</em>`:''}</button>
+    ${hidBtn('mic')}<button type="button" class="mic pgpr" onclick="A.pgPrint()" aria-label="طباعة الصفحة" title="طباعة الصفحة">🖨</button><button type="button" class="mic" onclick="A.search()" aria-label="بحث">🔍</button><button type="button" class="mic" onclick="A.bell(event)" aria-label="التنبيهات">🔔${n?`<em>${n}</em>`:''}</button>
     <button type="button" class="mic mob" onclick="$('#nav').classList.toggle('open')" aria-label="كل القوائم">☰</button></div>
    <div class="mtabs"><button type="button" class="mtab ${home&&!og?'on':''}" onclick="UI.mG=null;go('dash')">🏠 الرئيسية</button>${G.map(([g])=>`<button type="button" class="mtab ${g===og||(!og&&!home&&g===cur)?'on':''}" aria-expanded="${g===og}" onclick="UI.mG=${g===og?'null':`'${g}'`};mtopRender()">${esc(g)}</button>`).join('')}</div>
    ${grp?`<div class="mtiles">${grp[1].map(tile).join('')}</div>`:''}`;
@@ -6033,7 +6033,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L107';
+const APP_VER='L108';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
