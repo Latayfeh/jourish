@@ -5075,7 +5075,7 @@ const shPN=id=>{const p=(SHP().pt||[]).find(x=>x.id===id);return p?(shEn()&&p.en
 const shEN=id=>{const e=(SHP().emp||[]).find(x=>x.id===id);return e?e.nm:''};
 const shCar=id=>(SHP().cars||[]).find(c=>c.id===id);
 const shCarL=c=>c?(c.nm||'')+(c.lot?' #'+c.lot:''):'';
-const SH_CAT={out:{buy:['مشتريات (مزادات وسوق محلي)','Purchases (auctions & local)'],bfee:['مصاريف المشتريات (نقل وعمولات)','Purchase costs (transport, fees)'],fix:['تصليح وصيانة سيارات','Vehicle repairs'],cexp:['مصاريف الحاويات (تخليص وتنزيل)','Container costs'],sell:['مصاريف بيع وتسويق','Selling & marketing'],sal:['رواتب','Salaries'],staff:['إقامات وتأشيرات وتذاكر','Residency, visas & tickets'],rent:['إيجار المحل','Shop rent'],lic:['رسوم ترخيص ومعاملات حكومية','Licenses & government fees'],agent:['وكيل خدمات','Service agent'],util:['كهرباء وماء','Electricity & water'],tel:['اتصالات وإنترنت','Telecom & internet'],shop:['صيانة المحل','Shop maintenance'],equip:['عدة وتجهيزات','Tools & fit-out'],mach:['سيارة المحل والآليات','Shop vehicle & machinery'],bank:['رسوم بنك','Bank charges'],gen:['مصاريف عامة ونثرية','General & misc'],dep:['تأمينات مستردة (مش مصروف)','Refundable deposits (asset)'],jrep:['سداد لشريك / مبالغ مارّة','Partner repayment / pass-through'],wo:['شطب عهد وديون (خسارة)','Write-offs (loss)']},
+const SH_CAT={out:{buy:['مشتريات (مزادات وسوق محلي)','Purchases (auctions & local)'],bfee:['مصاريف المشتريات (نقل وعمولات)','Purchase costs (transport, fees)'],fix:['تصليح وصيانة سيارات','Vehicle repairs'],cexp:['مصاريف الحاويات (تخليص وتنزيل)','Container costs'],sell:['مصاريف بيع وتسويق','Selling & marketing'],sal:['رواتب','Salaries'],staff:['إقامات وتأشيرات وتذاكر','Residency, visas & tickets'],rent:['إيجار المحل','Shop rent'],rtax:['ضريبة عقد الإيجار (البلدية)','Rent contract tax'],lic:['رسوم ترخيص ومعاملات حكومية','Licenses & government fees'],agent:['وكيل خدمات','Service agent'],util:['كهرباء وماء','Electricity & water'],tel:['اتصالات وإنترنت','Telecom & internet'],shop:['صيانة المحل','Shop maintenance'],equip:['عدة وتجهيزات','Tools & fit-out'],mach:['سيارة المحل والآليات','Shop vehicle & machinery'],bank:['رسوم بنك','Bank charges'],gen:['مصاريف عامة ونثرية','General & misc'],dep:['تأمينات مستردة (مش مصروف)','Refundable deposits (asset)'],jrep:['سداد لشريك / مبالغ مارّة','Partner repayment / pass-through'],wo:['شطب عهد وديون (خسارة)','Write-offs (loss)']},
   in:{local:['مبيعات محلية','Local sales'],cars:['بيع سيارات','Car sales'],svc:['صيانة','Service'],cont:['مبيعات حاويات','Container sales'],liq:['تصفية البضاعة','Stock liquidation'],rent:['إيجار من المستأجرين','Rent from tenants'],licin:['رسوم ترخيص من المستأجر','License fees from tenant'],other:['إيرادات أخرى','Other income'],ret:['مردودات (بالسالب)','Returns (negative)']}};
 const SH_NOPL=['dep','jrep'];
 const shCN=(k,c)=>{const x=(SH_CAT[k]||{})[c];return x?SL(x[0],x[1]):(c||'—')};
@@ -5140,9 +5140,9 @@ R.shop=()=>{const s=SHP();
   if(!shOpen())return `<section class="panel hlock"><div class="hli">${s.logo?`<img class="shlogo big" src="${s.logo}" alt="">`:'🏪🔒'}</div><h3>${esc(s.nm)}</h3><div class="mut" style="font-size:13px;line-height:1.8">${SL('اكتب الرمز السري للمحل. بينقفل لحاله لما تطلع منه، والأرقام بتطلع مخفية.','Enter the shop PIN. It locks when you leave and numbers start hidden.')}</div><input type="password" inputmode="numeric" id="sh_pin" style="margin-top:12px" onkeydown="if(event.key==='Enter')A.shUnlock()" aria-label="الرمز" autocomplete="off"><div class="err" id="sh_err"></div><button class="btn full" onclick="A.shUnlock()">${SL('فتح','Open')}</button><button type="button" class="lnk" style="margin-top:8px" onclick="A.shForgot()">${SL('نسيت الرمز؟ افتح بباسورد البرنامج','Forgot? Use the app password')}</button></section>`;
   const T=SH_TABS.some(x=>x[0]===ST.shTab)?ST.shTab:'sum',C=shCalc();
   return `<div class="shp" dir="${shEn()?'ltr':'rtl'}"><div class="shtop"><section class="mmhd"><div><b>${s.logo?`<img class="shlogo" src="${s.logo}" alt="">`:'🏪 '}${esc(shEn()&&s.en?s.en:s.nm)}</b><span>${s.tx.length} ${SL('حركة','entries')} · ${s.bank.length} ${SL('سطر كشف','statement lines')}</span></div>
-   <div class="shtools"><button class="btn sec sm" onclick="A.shEye()" title="${SL('إظهار / إخفاء الأرقام','Show / hide numbers')}">${ST.shShow?'🙈 '+SL('أخفِ الأرقام','Hide'):'👁 '+SL('أظهر الأرقام','Show numbers')}</button><button class="btn sec sm" onclick="A.shLang()">${shEn()?'عربي':'English'}</button><button class="btn sec sm" onclick="A.shLock()">🔒 ${SL('اقفل','Lock')}</button></div></section>
+   <div class="shtools"><button class="btn sec sm" onclick="A.shEye()" title="${SL('إظهار / إخفاء الأرقام','Show / hide numbers')}">${ST.shShow?'🙈 '+SL('أخفِ الأرقام','Hide'):'👁 '+SL('أظهر الأرقام','Show numbers')}</button><button class="btn sec sm" onclick="A.shLang()">${shEn()?'عربي':'English'}</button><button class="btn sm" onclick="A.shScrPrint()" title="${SL('بيطبع الشاشة اللي قدامك بالفلاتر والفرز','Prints what you see, with filters and sorting')}">🖨 ${SL('اطبع هالشاشة','Print this screen')}</button><button class="btn sec sm" onclick="A.shLock()">🔒 ${SL('اقفل','Lock')}</button></div></section>
    <div class="shadd"><button class="btn sm" onclick="A.shAdd('out')">＋ ${SL('مصروف','Expense')}</button><button class="btn sm" onclick="A.shAdd('in')">＋ ${SL('إيراد / بيع','Income / sale')}</button><button class="btn sec sm" onclick="A.shAdd('sal')">＋ ${SL('راتب','Salary')}</button><button class="btn sec sm" onclick="A.shAdd('tr')">⇄ ${SL('تحويل','Transfer')}</button><button class="btn sec sm" onclick="A.shAdd('cap')">🤝 ${SL('رأس مال / سحب','Capital / draw')}</button></div>
-   <div class="tabs shtabs">${SH_TABS.map(([k,i,a,e])=>`<span class="tab ${k===T?'on':''}" data-a="tab" data-t="shTab" data-v="${k}">${i} ${SL(a,e)}</span>`).join('')}</div>${shKpi(s,C)}</div>${SH_R[T](s,C)}</div>`};
+   <div class="tabs shtabs">${SH_TABS.map(([k,i,a,e])=>`<span class="tab ${k===T?'on':''}" data-a="tab" data-t="shTab" data-v="${k}">${i} ${SL(a,e)}</span>`).join('')}</div>${shKpi(s,C)}</div><div id="shbody">${SH_R[T](s,C)}</div></div>`};
 const SH_R={};
 const shYears=s=>[...new Set(s.tx.map(t=>(t.d||'').slice(0,4)).filter(Boolean))].sort();
 const shYSel=(s,key,all)=>{const ys=shYears(s),cur=ST[key]||(all?'all':ys[ys.length-1]);return `<select onchange="ST.${key}=this.value;render()" class="shy">${all?`<option value="all" ${cur==='all'?'selected':''}>${SL('كل السنين','All years')}</option>`:''}${ys.map(y=>`<option ${y===cur?'selected':''}>${y}</option>`).join('')}</select>`};
@@ -5646,6 +5646,33 @@ function shUsBlock(R,net){const i=shSum(R.incUS),e=shSum(R.expUS);if(!i&&!e)retu
 {const o=SH_R.sum;SH_R.sum=(s,C)=>{const T=s.tx.filter(t=>t.us),i=T.filter(t=>t.k==='in').reduce((a,t)=>a+t.a,0),e=T.filter(t=>t.k==='out').reduce((a,t)=>a+t.a,0);
   return o(s,C)+(T.length?`<section class="panel shlk2" onclick="ST.shTab='usa';render();scrollTo(0,0)"><h3>🌎 ${SL('أمريكا (من صفحة أمريكا)','USA (from the USA tab)')}</h3><div class="shkv"><div><small>${SL('مصاريف ومشتريات','Costs & purchases')}</small><b>${SN(e)}</b></div><div><small>${SL('إيرادات','Income')}</small><b>${SN(i)}</b></div><div><small>${SL('الفرق الكلي مع الإمارات','Total incl. the UAE')}</small><b class="${C.net+i-e<0?'neg':''}">${SN(C.net+i-e)}</b></div></div></section>`:'')}}
 
+/* 🖨 L105: اطبع هالشاشة + فرز الجداول بالضغط على العنوان */
+const shSortKey=()=>ST.shTab+'|'+(ST.shTab==='rep'?ST.shRv||'':'');
+function shSortApply(tb,ci,dir){const tbody=tb.tBodies[0];if(!tbody)return;const th=tb.tHead&&tb.tHead.rows[0]&&tb.tHead.rows[0].cells[ci];if(!th)return;
+  const num=th.classList.contains('n'),val=tr=>{const c=tr.cells[ci];const t=c?c.textContent.trim():'';if(num){const v=parseFloat(t.replace(/[^\d.\-]/g,''));return isNaN(v)?-Infinity:v}return t};
+  const rows=[...tbody.rows],fixed=rows.filter(r=>r.classList.contains('sho')),rest=rows.filter(r=>!r.classList.contains('sho'));
+  rest.sort((a,b)=>{const x=val(a),y=val(b);return (num?x-y:String(x).localeCompare(String(y),'ar'))*dir});[...fixed,...rest].forEach(r=>tbody.appendChild(r));
+  [...tb.tHead.rows[0].cells].forEach((c,i)=>{c.dataset.so=i===ci?(dir>0?'▲':'▼'):''})}
+function shSortRe(){const u=UI.shSrt;if(!u||u.k!==shSortKey())return;const tb=document.querySelectorAll('#shbody table')[u.ti];if(tb)shSortApply(tb,u.ci,u.dir)}
+document.addEventListener('click',e=>{const th=e.target.closest&&e.target.closest('#shbody th, .shdr th');if(!th||e.target.closest('button,a,select,input'))return;
+  const tb=th.closest('table');if(!tb||!tb.tBodies[0]||tb.tBodies[0].rows.length<2)return;const ci=th.cellIndex,inBody=!!th.closest('#shbody'),ti=inBody?[...document.querySelectorAll('#shbody table')].indexOf(tb):-1;
+  const u=UI.shSrt,dir=u&&u.k===shSortKey()&&u.ti===ti&&u.ci===ci?-u.dir:(th.classList.contains('n')?-1:1);
+  if(inBody)UI.shSrt={k:shSortKey(),ti,ci,dir};shSortApply(tb,ci,dir)});
+{const o=render;render=function(){const r=o.apply(this,arguments);if(page==='shop')shSortRe();return r}}
+const SH_TN=k=>{const x=SH_TABS.find(t=>t[0]===k);return x?SL(x[2],x[3]):k};
+A.shScrPrint=()=>{if(!ST.shShow)return info(SL('أظهر الأرقام أول (👁) عشان تنطبع.','Show numbers first (👁) to print them.'));const T=ST.shTab||'sum';
+  if(T==='rep')return A.shRepPrint();if(T==='usa')return A.shUsPrint(!!ST.shMemo);if(T==='set')return info(SL('صفحة الإعدادات ما بتنطبع. اختار تبويب ثاني.','Settings cannot be printed.'));
+  const om=ST.shMore;ST.shMore=1e9;render();const body=$('#shbody');if(!body){ST.shMore=om;return}
+  const f=[];body.querySelectorAll('select').forEach(x=>{const o=x.options[x.selectedIndex];if(o&&o.text)f.push(o.text.trim())});body.querySelectorAll('input.shsq,input[type=search]').forEach(x=>{if(x.value.trim())f.push('🔍 '+x.value.trim())});
+  body.querySelectorAll('.shc.on span:first-child,.sch.on span:first-child,.shtabs2 .on,.tool .tab.on').forEach(x=>{const t=x.textContent.trim();if(t&&!f.includes(t))f.push(t)});
+  const c=body.cloneNode(true);ST.shMore=om;render();
+  c.querySelectorAll('.shcat,.shsub,.shfh input,select,input,button,.tool,.shzoom,.shtot').forEach(x=>x.remove());
+  c.querySelectorAll('[onclick]').forEach(x=>x.removeAttribute('onclick'));c.querySelectorAll('[style*="cursor"]').forEach(x=>x.style.cursor='');
+  c.querySelectorAll('th[data-so]').forEach(x=>{if(x.dataset.so)x.textContent+=' '+x.dataset.so});
+  let h=c.innerHTML.replace(/<section class="panel[^"]*">/g,'<div class="shps">').replace(/<section class="shres">/g,'<div>').replace(/<\/section>/g,'</div>');
+  shPrintWin(SH_TN(T),f.filter(x=>!/^(الكل|All)$/.test(x)).join(' · ')||SL('الكل','All'),h)};
+document.head.insertAdjacentHTML('beforeend',`<style>#shbody th,.shdr th{cursor:pointer;user-select:none}#shbody th[data-so]:not([data-so=""])::after,.shdr th[data-so]:not([data-so=""])::after{content:' ' attr(data-so);font-size:10px;color:var(--acc)}.paper .shps .shkpi{display:none}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -5963,7 +5990,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L104';
+const APP_VER='L105';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
