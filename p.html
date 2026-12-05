@@ -5571,14 +5571,14 @@ SH_R.usa=(s,C0)=>{const memo=shCarMemo(s),ua=shAcc('usa').id,C=ST.shMemo&&ua?{..
 
 /* 🚗 L102: ثمن شراء السيارات حسب الكونتينر (للاطلاع) */
 function shCarMemo(s){const G={},rate=shRate();let usd=0,aed=0,np=0;
-  (s.cars||[]).forEach(c=>{const k=c.ct||'',g=G[k]||(G[k]={n:0,np:0,usd:0,aed:0}),u=+c.usd||0,a=+c.aed||(u*rate);g.n++;if(u||a){g.np++;np++}g.usd+=u;g.aed+=a;usd+=u;aed+=a});
-  return {G,usd,aed,np,n:(s.cars||[]).length}}
+  (s.cars||[]).filter(c=>c.ct||+c.usd).forEach(c=>{const k=c.ct||'',g=G[k]||(G[k]={n:0,np:0,usd:0,aed:0}),u=+c.usd||0,a=+c.aed||(u*rate);g.n++;if(u||a){g.np++;np++}g.usd+=u;g.aed+=a;usd+=u;aed+=a});
+  return {G,usd,aed,np,n:(s.cars||[]).filter(c=>c.ct||+c.usd).length,loc:(s.cars||[]).filter(c=>!c.ct&&!+c.usd).length}}
 function shCarMemoHTML(s){const m=shCarMemo(s);if(!m.n)return '';const cn=id=>{const c=(s.cont||[]).find(x=>x.id===id);return c?esc(c.id+(c.nm?' · '+c.nm:'')):SL('بدون كونتينر','No container')};
   const ks=Object.keys(m.G).sort((a,b)=>{const da=((s.cont||[]).find(x=>x.id===a)||{}).d||'9',db=((s.cont||[]).find(x=>x.id===b)||{}).d||'9';return da.localeCompare(db)});
   return `<section class="panel"><h3>🚗 ${SL('ثمن شراء السيارات حسب الكونتينر','Car purchase prices by container')} <span class="pill">${SL('للاطلاع، مش داخل بالحسابات','Memo, not in the books')}</span></h3>
    <div class="tw"><table><thead><tr><th>${SL('الكونتينر','Container')}</th><th class="n">${SL('سيارات','Cars')}</th><th class="n">${SL('إلها سعر','Priced')}</th><th class="n">${SL('الثمن $','Price $')}</th><th class="n">${SL('بالدرهم','AED')}</th></tr></thead><tbody>${ks.map(k=>{const g=m.G[k];return `<tr class="shlk2" onclick="ST.shTab='cont';ST.shCt='${k}';render();scrollTo(0,0)"><td><b>${cn(k)}</b></td><td class="n">${g.n}</td><td class="n ${g.np<g.n?'warnc':''}">${g.np}</td><td class="n">${SN(g.usd,0)}</td><td class="n">${SN(g.aed,0)}</td></tr>`}).join('')}</tbody>
    <tfoot><tr><td><b>${SL('المجموع','Total')}</b></td><td class="n"><b>${m.n}</b></td><td class="n"><b>${m.np}</b></td><td class="n"><b>${SN(m.usd,0)}</b></td><td class="n"><b>${SN(m.aed,0)}</b></td></tr></tfoot></table></div>
-   <div class="mut shh" style="margin-top:6px">${SL('من سجل السيارات زي ما هي مسجّلة. مش مصروف ولا بيأثر على الأرصدة. لما تفعّل «احسب معها» فوق بيظهر بالتصفية وبالجمع، وبتقدر تطبع مع أو بدون. لتعديل سعر سيارة: تبويب السيارات.','From the car records as entered. Not an expense; turn on “include” above to show it in the settlement.')}</div></section>`}
+   <div class="mut shh" style="margin-top:6px">${(m.loc?SL(`${m.loc} سيارة محلية (بدون كونتينر) مش محسوبة لأنها انشرت بالإمارات وداخلة بمصاريفها. `,`${m.loc} local cars excluded. `):'')+SL('من سجل السيارات زي ما هي مسجّلة. مش مصروف ولا بيأثر على الأرصدة. لما تفعّل «احسب معها» فوق بيظهر بالتصفية وبالجمع، وبتقدر تطبع مع أو بدون. لتعديل سعر سيارة: تبويب السيارات.','From the car records as entered. Not an expense; turn on “include” above to show it in the settlement.')}</div></section>`}
 {const o=SH_R.usa;SH_R.usa=(s,C)=>o(s,C)+shCarMemoHTML(s)}
 A.shUsPrint=w=>{if(!ST.shShow)return info(SL('أظهر الأرقام أول (👁) عشان تنطبع.','Show numbers first (👁) to print them.'));const s=SHP(),old=ST.shMemo;ST.shMemo=!!w;
   try{let h=SH_R.usa(s,shCalc());if(!w)h=h.replace(/<section class="panel"><h3>🚗[\s\S]*?<\/section>/,'');
@@ -5910,7 +5910,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L102';
+const APP_VER='L103';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
