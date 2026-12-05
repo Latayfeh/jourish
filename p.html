@@ -5079,7 +5079,7 @@ const SH_CAT={out:{buy:['مشتريات (مزادات وسوق محلي)','Purch
   in:{local:['مبيعات محلية','Local sales'],cars:['بيع سيارات','Car sales'],svc:['صيانة','Service'],cont:['مبيعات حاويات','Container sales'],liq:['تصفية البضاعة','Stock liquidation'],rent:['إيجار من المستأجرين','Rent from tenants'],licin:['رسوم ترخيص من المستأجر','License fees from tenant'],other:['إيرادات أخرى','Other income'],ret:['مردودات (بالسالب)','Returns (negative)']}};
 const SH_NOPL=['dep','jrep'];
 const shCN=(k,c)=>{const x=(SH_CAT[k]||{})[c];return x?SL(x[0],x[1]):(c||'—')};
-const shCatOpts=k=>Object.keys(SH_CAT[k]).map(c=>({v:c,l:shCN(k,c)}));
+const shCatOpts=k=>Object.keys(SH_CAT[k]).filter(c=>!/^u[a-z]/.test(c)).map(c=>({v:c,l:shCN(k,c)}));
 const shKN=k=>({in:SL('إيراد','Income'),out:SL('مصروف','Expense'),tr:SL('تحويل','Transfer'),cap:SL('رأس مال','Capital'),draw:SL('سحب شريك','Partner draw'),set:SL('رصيد مثبّت','Fixed balance')})[k]||k;
 const shSave=()=>{save();render()};
 
@@ -5089,7 +5089,7 @@ function shCalc(){const s=SHP(),txm=new Map(s.tx.map(t=>[t.id,t])),cash=shAcc('c
   ev.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.o-b.o);
   const bal={},Y={},mb={},sets=[];(s.acc||[]).forEach(a=>bal[a.id]=0);const yr=y=>Y[y]||(Y[y]={in:{},out:{},inT:0,outT:0,np:0});
   for(const e of ev){if(e.b){bal[bank]=(bal[bank]||0)+e.b.v;bal[cash]=(bal[cash]||0)-e.b.v;mb[e.d.slice(0,7)]=bal[bank];continue}
-    const t=e.t,a=+t.a||0,y=yr(t.d.slice(0,4));
+    const t=e.t,a=+t.a||0;if(t.us&&(t.k==='in'||t.k==='out')){bal[t.acc]=(bal[t.acc]||0)+(t.k==='in'?a:-a);continue}const y=yr(t.d.slice(0,4));
     if(t.k==='in'){bal[t.acc]=(bal[t.acc]||0)+a;y.in[t.c]=(y.in[t.c]||0)+a;y.inT+=a}
     else if(t.k==='out'){bal[t.acc]=(bal[t.acc]||0)-a;y.out[t.c]=(y.out[t.c]||0)+a;if(SH_NOPL.includes(t.c))y.np+=a;else y.outT+=a}
     else if(t.k==='tr'){bal[t.acc]=(bal[t.acc]||0)-a;bal[t.to]=(bal[t.to]||0)+a}
@@ -5133,7 +5133,7 @@ A.shNew=async()=>{const r=await askForm('🏪 قسم محل جديد',[{k:'nm',l
   S.shop={v:1,kind:'jourish-shop',nm:r.nm,en:r.en,cur:'AED',lang:'ar',acc:[{id:'bank',ar:r.bank,en:'Bank',k:'bank'},{id:'p1',ar:r.cash,en:'Cash',k:'cash'},{id:'rcv',ar:'ديون على العملاء',en:'Customer debts',k:'rcv'}],pt:[],emp:[],cont:[],cars:[],tx:[],bank:[]};save();A.shPinNew(true)};
 
 /* ---------- الصفحة ---------- */
-const SH_TABS=[['sum','🏠','الملخص','Summary'],['bank','🏦','البنك','Bank'],['out','💸','المصاريف','Expenses'],['in','💰','الإيرادات والمبيعات','Income & sales'],['cont','🚢','الحاويات','Containers'],['cars','🚗','السيارات','Cars'],['emp','👷','الموظفين','Staff'],['pt','🤝','الشركاء','Partners'],['rep','📑','التقارير والميزانية','Reports'],['set','⚙️','الإعدادات','Settings']];
+const SH_TABS=[['sum','🏠','الملخص','Summary'],['bank','🏦','البنك','Bank'],['out','💸','المصاريف','Expenses'],['in','💰','الإيرادات والمبيعات','Income & sales'],['cont','🚢','الحاويات','Containers'],['cars','🚗','السيارات','Cars'],['emp','👷','الموظفين','Staff'],['pt','🤝','الشركاء','Partners'],['usa','🌎','أمريكا والتصفية','USA & settlement'],['rep','📑','التقارير والميزانية','Reports'],['set','⚙️','الإعدادات','Settings']];
 R.shop=()=>{const s=SHP();
   if(!s)return `<section class="panel hlock"><div class="hli">🏪</div><h3>المحل التجاري</h3><div class="mut" style="font-size:13px;line-height:1.8">قسم منفصل لحسابات محل: البنك، المصاريف، الإيرادات، الحاويات، السيارات والموظفين، وعليه رمز سري خاص فيه.</div><button class="btn full" style="margin-top:12px" onclick="A.shImport()">⬆ استيراد ملف المحل (JSON)</button><button class="btn sec full" style="margin-top:8px" onclick="A.shNew()">＋ ابدأ قسم فاضي</button></section>`;
   if(!s.pin)return `<section class="panel hlock"><div class="hli">🏪🔐</div><h3>${esc(s.nm)}</h3><div class="mut">لازم تختار رمز سري للمحل قبل ما تفتحه.</div><button class="btn full" style="margin-top:12px" onclick="A.shPinNew(true)">اختار الرمز</button></section>`;
@@ -5213,7 +5213,7 @@ const SH_DPREF={sal:'em',staff:'em',cont:'ct',cexp:'ct',buy:'ct',rent:'pa'};
 function shDk(t,d){const v=d==='em'?(t.em?shEN(t.em):''):d==='ct'?(t.ct||''):d==='pa'?(t.pa||''):d==='by'?(t.by||''):d==='y'?(t.d||'').slice(0,4):(t.d||'').slice(0,7);return v||'—'}
 function shDimsFor(rows,y){return SH_DIMS.filter(([d])=>{if(d==='y')return y==='all';const ks=new Set(rows.map(t=>shDk(t,d)));if(d==='m')return y!=='all'&&ks.size>1;ks.delete('—');return ks.size>=1&&rows.some(t=>shDk(t,d)!=='—')&&(ks.size>1||rows.some(t=>shDk(t,d)==='—'))})}
 const shListTab=k=>(s,C)=>{const P=k==='out'?'o':'i',yk='shY'+P,ck='shC'+P,dk='shD'+P,vk='shV'+P,qk='shQ'+P,y=shCurY(s,yk,true),fc=ST[ck]||'',q=(ST[qk]||'').trim().toLowerCase();
-  const rows=s.tx.filter(t=>t.k===k&&(y==='all'||(t.d||'').startsWith(y))),byC={},nC={};rows.forEach(t=>{byC[t.c]=(byC[t.c]||0)+t.a;nC[t.c]=(nC[t.c]||0)+1});
+  const rows=s.tx.filter(t=>t.k===k&&!t.us&&(y==='all'||(t.d||'').startsWith(y))),byC={},nC={};rows.forEach(t=>{byC[t.c]=(byC[t.c]||0)+t.a;nC[t.c]=(nC[t.c]||0)+1});
   const plT=rows.filter(t=>!SH_NOPL.includes(t.c)).reduce((x,t)=>x+t.a,0),cats=Object.entries(byC).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...cats.map(x=>Math.abs(x[1])));
   let L1=rows.filter(t=>!fc||t.c===fc);const dims=fc?shDimsFor(L1,y):[];
   let dim=dims.some(x=>x[0]===ST[dk])?ST[dk]:(dims.find(x=>x[0]===SH_DPREF[fc])||dims[0]||[''])[0];
@@ -5346,7 +5346,7 @@ body.hid .shc b{filter:blur(7px);user-select:none}
 function shKpi(s,C){const b=C.bal,cash=shAcc('cash'),bank=shAcc('bank'),usa=shAcc('usa'),rcv=shAcc('rcv'),uae=(b[cash.id]||0)+(b[bank.id]||0);
   const it=[{l:'📍 '+SL('بالإمارات','In UAE'),v:uae,main:1,id:''},bank.id&&{l:'🏦 '+SL('البنك','Bank'),v:b[bank.id]||0,id:bank.id},cash.id&&{l:'💵 '+esc(shAN(cash.id)),v:b[cash.id]||0,id:cash.id},
     ...(s.acc||[]).filter(a=>a.k==='held'&&Math.abs(b[a.id]||0)>0.005).map(a=>({l:'👜 '+esc(shAN(a.id)),v:b[a.id],id:a.id,w:1})),
-    rcv.id&&Math.abs(b[rcv.id]||0)>0.005&&{l:'🧾 '+esc(shAN(rcv.id)),v:b[rcv.id],id:rcv.id},usa.id&&{l:'🌎 '+SL('مرسل لأمريكا','Sent to USA'),v:b[usa.id]||0,id:usa.id}].filter(Boolean);
+    rcv.id&&Math.abs(b[rcv.id]||0)>0.005&&{l:'🧾 '+esc(shAN(rcv.id)),v:b[rcv.id],id:rcv.id},usa.id&&{l:'🌎 '+SL('حساب أمريكا','USA account'),v:b[usa.id]||0,id:usa.id}].filter(Boolean);
   return `<div class="shkpi">${it.map(x=>`<button type="button" class="${x.main?'m':''} ${x.w?'w':''}" onclick="A.shAccView('${x.id}')" title="${SL('اضغط لتشوف الحركات','Click for details')}"><small>${x.l}</small><b>${SN(x.v)}</b></button>`).join('')}</div>`}
 function shLedger(id){const s=SHP(),txm=new Map(s.tx.map(t=>[t.id,t])),cash=shAcc('cash').id,bank=shAcc('bank').id,ids=id?[id]:[cash,bank],ev=[];
   s.tx.forEach(t=>{if(ids.includes(t.acc)||ids.includes(t.to))ev.push({d:t.d||'',o:t.k==='set'?1:0,t})});
@@ -5417,11 +5417,12 @@ function shPerR(p,C){const cl=C.sets[0],cd=cl?cl.t.d:'';if(p==='pre'&&cd)return[
 function shBS(d1,d2){const s=SHP(),txm=new Map(s.tx.map(t=>[t.id,t])),cash=shAcc('cash').id,bank=shAcc('bank').id,U=[cash,bank].filter(Boolean),ev=[];
   s.tx.forEach(t=>ev.push({d:t.d||'',o:t.k==='set'?1:0,t}));s.bank.forEach(b=>{if(!(b.x&&txm.has(b.x)))ev.push({d:b.d,o:0,b})});
   ev.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.o-b.o);
-  const bal={};(s.acc||[]).forEach(a=>bal[a.id]=0);let open=null;const R={inc:{},exp:{},np:{},incU:{},expU:{},npU:{},mv:{},adj:[]},add=(o,k,v)=>o[k]=(o[k]||0)+v,B=k=>bal[k]=bal[k]||0;
+  const bal={};(s.acc||[]).forEach(a=>bal[a.id]=0);let open=null;const R={inc:{},exp:{},np:{},incU:{},expU:{},npU:{},incUS:{},expUS:{},mv:{},adj:[]},add=(o,k,v)=>o[k]=(o[k]||0)+v,B=k=>bal[k]=bal[k]||0;
   for(const e of ev){if(d1&&!open&&e.d>=d1)open={...bal};if(d2&&e.d>d2)break;const inP=!d1||e.d>=d1;
     if(e.b){B(bank);B(cash);bal[bank]+=e.b.v;bal[cash]-=e.b.v;continue}
     const t=e.t,a=+t.a||0,u=U.includes(t.acc);B(t.acc);
-    if(t.k==='in'){bal[t.acc]+=a;if(inP){add(R.inc,t.c,a);if(u)add(R.incU,t.c,a)}}
+    if(t.us&&(t.k==='in'||t.k==='out')){bal[t.acc]+=t.k==='in'?a:-a;if(inP)add(t.k==='in'?R.incUS:R.expUS,t.c,a)}
+    else if(t.k==='in'){bal[t.acc]+=a;if(inP){add(R.inc,t.c,a);if(u)add(R.incU,t.c,a)}}
     else if(t.k==='out'){bal[t.acc]-=a;if(inP){const np=SH_NOPL.includes(t.c);add(np?R.np:R.exp,t.c,a);if(u)add(np?R.npU:R.expU,t.c,a)}}
     else if(t.k==='tr'){B(t.to);bal[t.acc]-=a;bal[t.to]+=a;if(inP){const tu=U.includes(t.to);if(u&&!tu)add(R.mv,'to|'+t.to,a);else if(!u&&tu)add(R.mv,'from|'+t.acc,a)}}
     else if(t.k==='cap'){bal[t.acc]+=a;if(inP&&u)add(R.mv,'cap',a)}
@@ -5455,10 +5456,11 @@ function shRepBS(p,s,C){const [d1,d2]=shPerR(p,C),X=shBS(d1,d2),R=X.R,y=/^\d{4}$
   const bk=o=>`${esc(shAN(X.bank))}: ${SN(o[X.bank]||0)} · ${esc(shAN(X.cash))}: ${SN(o[X.cash]||0)}`;
   const cf=`<section class="panel"><h3>💵 ${SL('حركة الفلوس بالإمارات (بنك + كاش)','Cash movement in the UAE (bank + cash)')}</h3><table class="shbt"><tbody>${shRow('<b>'+SL('رصيد البداية','Opening balance')+'</b>',oU,{h:d1?bk(X.open):SL('بداية المحل من صفر','The shop started from zero'),on:`onclick="A.shAccView('')"`})}${L.join('')}</tbody><tfoot>${shRow(SL('رصيد النهاية','Closing balance'),cU,{h:bk(X.close),on:`onclick="A.shAccView('')"`})}</tfoot></table>
     ${Math.abs(tot-cU)<0.01?`<div class="pos shh">✓ ${SL('الحسبة متوازنة: البداية + الداخل − الطالع = النهاية بالزبط.','Balanced: opening + in − out = closing.')}</div>`:`<div class="neg shh">⚠️ ${SL('في فرق','Gap')}: ${SN(cU-tot)}</div>`}</section>`;
-  const H={usa:SL('مجموع اللي انبعت لأمريكا. مش رصيد موجود فعلاً، أغلبه صار سيارات وشحن.','Total sent to the USA, mostly spent on cars & shipping.'),rcv:SL('ديون لصالح المحل لسا ما انحصّلت.','Debts still owed to the shop.'),held:SL('مبالغ قبضها شخص لحساب المحل وما سلّمها.','Collected by someone and not handed over yet.'),loan:SL('بالسالب يعني المحل مديون، صفر يعني انسدّ.','Negative = the shop owes; zero = repaid.'),pass:SL('مبالغ مارّة: لازم يرجع صفر بعد ما ينحوّل كل اللي انستلم.','Pass-through: should return to zero once everything is forwarded.')};
+  const H={usa:SL('اللي ضايل بحساب أمريكا بعد مصاريفها وإيراداتها المسجّلة بتبويب أمريكا. قبل ما تتسجّل مصاريف أمريكا هو مجموع اللي انبعت.','What remains in the USA account after the costs and income recorded in the USA tab.'),rcv:SL('ديون لصالح المحل لسا ما انحصّلت.','Debts still owed to the shop.'),held:SL('مبالغ قبضها شخص لحساب المحل وما سلّمها.','Collected by someone and not handed over yet.'),loan:SL('بالسالب يعني المحل مديون، صفر يعني انسدّ.','Negative = the shop owes; zero = repaid.'),pass:SL('مبالغ مارّة: لازم يرجع صفر بعد ما ينحوّل كل اللي انستلم.','Pass-through: should return to zero once everything is forwarded.')};
   const oth=(s.acc||[]).filter(a=>!U.includes(a.id)).map(a=>({a,o:X.open[a.id]||0,c:X.close[a.id]||0})).filter(x=>Math.abs(x.o)>.005||Math.abs(x.c)>.005);
   const ot=oth.length?`<section class="panel"><h3>🗂 ${SL('الحسابات الثانية (برّا بنك وكاش الإمارات)','Other accounts')}</h3><div class="tw"><table><thead><tr><th>${SL('الحساب','Account')}</th><th class="n">${SL('البداية','Opening')}</th><th class="n">${SL('النهاية','Closing')}</th><th class="n">${SL('التغيير','Change')}</th><th>${SL('شو يعني','What it means')}</th></tr></thead><tbody>${oth.map(x=>`<tr class="shlk2" onclick="A.shAccView('${x.a.id}')"><td><b>${esc(shAN(x.a.id))}</b></td><td class="n">${SN(x.o)}</td><td class="n ${x.a.k==='held'&&x.c?'warnc':''}">${SN(x.c)}</td><td class="n">${SN(x.c-x.o)}</td><td class="mut shh">${H[x.a.k]||''}</td></tr>`).join('')}</tbody></table></div></section>`:'';
   const N=[];R.adj.forEach(x=>N.push(`📌 <b>${esc(x.t.d)}</b> · ${esc(shAN(x.t.acc))}: ${SL('انثبّت الرصيد على','balance fixed at')} ${SN(x.t.a)}، ${SL('والقيود قبله كانت بتعطي','the books gave')} ${SN(x.t.a-x.df)} (${SL('فرق','difference')} ${SN(x.df)}). ${esc(x.t.ds||'')}`));
+  if(shSum(R.expUS)||shSum(R.incUS))N.push(`🌎 ${SL('أمريكا بالفترة: مصاريف','USA in the period: costs')} ${SN(shSum(R.expUS))}، ${SL('إيرادات','income')} ${SN(shSum(R.incUS))}. ${SL('تفصيلها بتبويب «أمريكا والتصفية»، ومش داخلة بأرقام الإمارات فوق.','Details in the USA tab; not part of the UAE figures above.')}`);
   if(R.exp.wo)N.push(`✂️ ${SL('شطب','Write-offs')}: ${SN(R.exp.wo)}. ${SL('مبالغ انشطبت عن أصحابها ودخلت مصروف (خسارة)، فنزّلت الربح.','Amounts written off as a loss.')}`);
   srt(R.np).forEach(([c,v])=>N.push(`↪ ${esc(shCN('out',c))}: ${SN(v)}. ${SL('طلعت من الفلوس بس مش مصروف، فما نزّلت الربح.','Cash out, but not an expense.')}`));
   N.push(SL('كل المبالغ بالدرهم. الضغط على أي سطر بيفتح الحركات اللي وراه.','All amounts in AED. Click any line to see its entries.'));
@@ -5502,6 +5504,68 @@ document.head.insertAdjacentHTML('beforeend',`<style>.shlogo{height:26px;max-wid
 .shbt tfoot td{border-top:2px solid var(--mut);border-bottom:0;font-weight:700}.shlk2{cursor:pointer}.shlk2:hover td{background:var(--sunk)}.shh{font-size:11.5px;line-height:1.6;font-weight:400}
 .shnow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.shrt{flex-wrap:wrap}.shnotes{margin:0;padding-inline-start:18px;line-height:1.9;font-size:13px}
 .paper .shps{margin-bottom:16px}.paper .shps h3{font-size:14px;margin:6px 0}.paper .shbs2{display:block}.paper .shbs2>div{margin-bottom:8px}.paper .shplogo{position:absolute;top:16px;inset-inline-end:auto;left:34px;height:58px;max-width:150px;object-fit:contain;background:#fff;border-radius:8px;padding:4px}</style>`);
+
+/* 🌎 L101: أمريكا والتصفية */
+Object.assign(SH_CAT.out,{ubuy:['أمريكا: شراء سيارات وبضاعة','USA: buying cars & goods'],ucost:['أمريكا: تكاليف السيارات (من السجل)','USA: car costs (from records)'],utow:['أمريكا: سحب ونقل','USA: towing & transport'],uship:['أمريكا: شحن للإمارات','USA: shipping to the UAE'],ustore:['أمريكا: تخزين وساحة','USA: storage & yard'],ufee:['أمريكا: رسوم مزادات وعمولات','USA: auction fees & commissions'],urep:['أمريكا: تصليح','USA: repairs'],ugen:['أمريكا: مصاريف عامة','USA: general costs']});
+Object.assign(SH_CAT.in,{usale:['أمريكا: بيع سيارات وقطع','USA: car & parts sales'],uoth:['أمريكا: إيرادات أخرى','USA: other income']});
+const shUsCats=k=>Object.keys(SH_CAT[k]).filter(c=>/^u[a-z]/.test(c)).map(c=>({v:c,l:shCN(k,c)}));
+const shRate=()=>+SHP().usdRate||3.6725;
+{const o=A.shEd;A.shEd=id=>{const t=SHP().tx.find(x=>x.id===id);if(t&&t.us)return A.shUs(t.k,t);return o(id)}}
+A.shUs=async(k,edit)=>{const s=SHP(),usa=shAcc('usa').id;if(!usa)return info(SL('ما في حساب أمريكا بالإعدادات.','No USA account.'));const t=edit||{},rt=t.rate||shRate();
+  const r=await askForm((edit?'✏️ ':'＋ ')+(k==='out'?SL('مصروف أمريكا','USA cost'):SL('إيراد أمريكا','USA income')),[{k:'d',l:SL('التاريخ','Date'),t:'date',v:t.d||today(),req:1},
+    {k:'c',l:SL('التصنيف','Category'),t:'select',o:shUsCats(k),v:t.c||(k==='out'?'ubuy':'usale')},{k:'usd',l:SL('المبلغ بالدولار $','Amount in USD'),t:'number',v:t.usd??''},{k:'rate',l:SL('سعر الدولار','USD rate'),t:'number',v:rt},
+    {k:'aed',l:SL('أو المبلغ بالدرهم مباشرة','Or the AED amount'),t:'number',v:t.usd?'':(t.a??'')},{k:'ds',l:SL('البيان','Description'),v:t.ds||'',wide:1},
+    {k:'ct',l:'🚢 '+SL('حاوية (اختياري)','Container (optional)'),t:'select',o:shDash.concat((s.cont||[]).map(c=>({v:c.id,l:c.id+(c.nm?' · '+c.nm:'')}))),v:t.ct||''},{k:'pa',l:'👤 '+SL('الجهة','Party'),v:t.pa||''}],
+    {ok:edit?SL('حفظ','Save'):SL('إضافة','Add'),note:(edit?`<button type="button" class="btn red sm" onclick="dlgCancel();A.shDel('${edit.id}')">${SL('حذف','Delete')}</button> `:'')+SL('بينخصم/بينضاف على حساب أمريكا، وما بيدخل بأرقام الإمارات.','Posted to the USA account only.'),check:v=>num(v.usd)||num(v.aed)?null:SL('اكتب المبلغ بالدولار أو بالدرهم','Enter the amount')});if(!r)return;
+  const usd=num(r.usd),rate=num(r.rate)||shRate(),o={d:r.d,k,us:1,acc:usa,c:r.c,a:usd?Math.round(usd*rate*100)/100:num(r.aed),ds:r.ds,ct:r.ct,pa:r.pa};if(usd){o.usd=usd;o.rate=rate}
+  Object.keys(o).forEach(x=>{if(o[x]===''||o[x]==null)delete o[x]});
+  if(edit){['usd','rate','ct','pa','ds'].forEach(x=>delete edit[x]);Object.assign(edit,o)}else s.tx.push({id:uid(),...o});shSave();toast('✓ '+SL('انحفظ','Saved'))};
+A.shRateEd=async()=>{const r=await askForm('💲 '+SL('سعر الدولار الافتراضي','Default USD rate'),[{k:'r',l:SL('درهم لكل دولار','AED per USD'),t:'number',v:shRate(),req:1}]);if(r&&num(r.r)){SHP().usdRate=num(r.r);shSave()}};
+/* موجودات أمريكا */
+A.shAs=async id=>{const s=SHP(),L=s.usAs=s.usAs||[],x=id?L.find(a=>a.id===id):null;
+  const r=await askForm(x?'✏️ '+esc(x.nm):'＋ '+SL('موجود بأمريكا (لسا ما انباع)','USA asset (unsold)'),[{k:'nm',l:SL('شو هو (سيارة، قطع، بضاعة بالمخزن…)','What (car, parts, stock…)'),v:x?x.nm:'',req:1},{k:'qty',l:SL('العدد','Qty'),t:'number',v:x?x.qty:1},{k:'usd',l:SL('القيمة التقديرية بالدولار','Estimated value USD'),t:'number',v:x?x.usd:''},{k:'d',l:SL('تاريخ التقدير','As of'),t:'date',v:x?x.d:today()},{k:'note',l:SL('ملاحظات','Notes'),v:x?x.note:'',wide:1}],
+    {ok:SL('حفظ','Save'),note:x?`<button type="button" class="btn red sm" onclick="dlgCancel();A.shAsDel('${x.id}')">${SL('حذف','Delete')}</button>`:''});if(!r)return;
+  const o={nm:r.nm,qty:num(r.qty)||1,usd:num(r.usd),d:r.d,note:r.note};if(x)Object.assign(x,o);else L.push({id:uid(),...o});shSave()};
+A.shAsDel=async id=>{const s=SHP();if(await ask(SL('نحذف هالموجود؟','Delete this asset?'),{ok:SL('حذف','Delete'),danger:true})){s.usAs=(s.usAs||[]).filter(a=>a.id!==id);shSave()}};
+A.shAsSold=async id=>{const s=SHP(),x=(s.usAs||[]).find(a=>a.id===id),usa=shAcc('usa').id;if(!x||!usa)return;
+  const r=await askForm('💰 '+SL('انباع: ','Sold: ')+esc(x.nm),[{k:'d',l:SL('تاريخ البيع','Sale date'),t:'date',v:today(),req:1},{k:'usd',l:SL('سعر البيع بالدولار','Sale price USD'),t:'number',v:x.usd||'',req:1},{k:'rate',l:SL('سعر الدولار','USD rate'),t:'number',v:shRate()}],{ok:SL('سجّل البيع','Record sale')});if(!r)return;
+  const usd=num(r.usd),rate=num(r.rate)||shRate(),tx={id:uid(),d:r.d,k:'in',us:1,acc:usa,c:'usale',a:Math.round(usd*rate*100)/100,usd,rate,ds:SL('بيع ','Sale of ')+x.nm};s.tx.push(tx);x.sold={d:r.d,usd,tx:tx.id};shSave();toast('✓ '+SL('انسجل البيع على حساب أمريكا','Sale recorded'))};
+/* تعبئة شراء السيارات من السجل (مرة وحدة، بتقدر تعيدها) */
+A.shUsCars=async()=>{const s=SHP(),usa=shAcc('usa').id;if(!usa)return;const G={};
+  (s.cars||[]).forEach(c=>{const k=c.ct||'';const g=G[k]||(G[k]={usd:0,aed:0,cost:0,n:0,d:''});g.usd+=+c.usd||0;g.aed+=+c.aed||0;g.cost+=+c.cost||0;g.n++;if(c.pd&&(!g.d||c.pd<g.d))g.d=c.pd});
+  const tA=Object.values(G).reduce((a,g)=>a+g.aed,0),tC=Object.values(G).reduce((a,g)=>a+g.cost,0),old=s.tx.filter(t=>t.auto==='cars');
+  const r=await askForm('📥 '+SL('شراء السيارات من سجل السيارات','Car purchases from the car records'),[{k:'cost',l:SL('تكاليف السيارات بالسجل','Car costs in the records')+' ('+fmt(tC,0)+')',t:'select',o:[{v:'1',l:SL('انصرفت بأمريكا، ضيفها','Paid in the USA, add them')},{v:'',l:SL('لا، مش من أمريكا','No, not USA')}],v:'1'}],
+    {ok:old.length?SL('استبدل القديم','Replace'):SL('ضيف','Add'),note:SL(`بينضاف لكل حاوية مصروف «شراء سيارات» بمجموع أسعار سياراتها بالدرهم: المجموع ${fmt(tA,0)} لـ ${(s.cars||[]).length} سيارة.`,`One purchase entry per container: total ${fmt(tA,0)}.`)+(old.length?' '+SL(`في ${old.length} حركة من تعبئة قبل، رح تنستبدل.`,`${old.length} earlier entries will be replaced.`):'')});if(!r)return;
+  s.tx=s.tx.filter(t=>t.auto!=='cars');let n=0;
+  Object.entries(G).forEach(([ct,g])=>{const d=((s.cont||[]).find(c=>c.id===ct)||{}).d||g.d||today(),nm=ct||SL('بدون حاوية','no container');
+    if(g.aed){s.tx.push({id:uid(),d,k:'out',us:1,acc:usa,c:'ubuy',a:Math.round(g.aed*100)/100,usd:Math.round(g.usd*100)/100||undefined,ct:ct||undefined,auto:'cars',ds:SL('شراء ','Purchase of ')+g.n+SL(' سيارة · ',' cars · ')+nm+SL(' (من سجل السيارات)',' (from car records)')});n++}
+    if(r.cost&&g.cost){s.tx.push({id:uid(),d,k:'out',us:1,acc:usa,c:'ucost',a:Math.round(g.cost*100)/100,ct:ct||undefined,auto:'cars',ds:SL('تكاليف سيارات ','Car costs ')+nm+SL(' (من سجل السيارات)',' (from car records)')});n++}});
+  s.tx.forEach(t=>{Object.keys(t).forEach(k=>t[k]===undefined&&delete t[k])});shSave();toast('📥 '+n+SL(' حركة انضافت',' entries added'))};
+/* التصفية */
+function shUsSet(s,C){const usa=shAcc('usa').id,T=s.tx,sm=f=>T.filter(f).reduce((a,t)=>a+(+t.a||0),0);
+  const sent=sm(t=>t.k==='tr'&&t.to===usa)+sm(t=>t.k==='cap'&&t.acc===usa),back=sm(t=>t.k==='tr'&&t.acc===usa)+sm(t=>t.k==='draw'&&t.acc===usa);
+  const exp=sm(t=>t.us&&t.k==='out'),inc=sm(t=>t.us&&t.k==='in'),rate=shRate(),open=(s.usAs||[]).filter(a=>!a.sold),assets=open.reduce((a,x)=>a+(+x.usd||0)*rate,0);
+  const worth=Object.values(C.bal).reduce((a,v)=>a+v,0)+assets,capT=sm(t=>t.k==='cap')-sm(t=>t.k==='draw'),profit=worth-capT;
+  const why=[];if(!exp)why.push(SL('لسا ما تسجّلت ولا مصاريف لأمريكا (شراء، شحن…)','No USA costs recorded yet'));if(open.length)why.push(SL(`في ${open.length} موجود بأمريكا لسا ما انباع (قيمته تقديرية)`,`${open.length} USA assets still unsold`));if(Math.abs(C.bal[usa]||0)>1)why.push(SL('حساب أمريكا لسا فيه رصيد ما تسكّر','The USA account still has a balance'));
+  return {usa,sent,back,exp,inc,assets,open,worth,capT,profit,why,withUs:C.bal[usa]||0}}
+function shUsSettle(s,C,U){const P=s.pt||[],sm=f=>s.tx.filter(f).reduce((a,t)=>a+(+t.a||0),0),hold=p=>(s.acc||[]).filter(a=>a.id===p.cap||a.pt===p.id).reduce((x,a)=>x+(C.bal[a.id]||0),0);
+  const oth=p=>{const o=P.filter(x=>x.id!==p.id&&!x.debt),t=o.reduce((x,q)=>x+(+q.sh||0),0);return t?o.map(q=>[q,(+q.sh||0)/t]):[]};
+  const dAdj=p=>(+p.debt||0)?-p.debt:P.filter(x=>x.debt).reduce((x,q)=>x+oth(q).filter(([z])=>z.id===p.id).reduce((y,[,f])=>y+q.debt*f,0),0);
+  return P.map(p=>{const cap=sm(t=>t.k==='cap'&&t.pt===p.id)-sm(t=>t.k==='draw'&&t.pt===p.id),sh=U.profit*(+p.sh||0)/100,dj=dAdj(p),due=cap+sh+dj,h=hold(p);return {p,cap,sh,dj,due,h,diff:due-h}})}
+SH_R.usa=(s,C)=>{const U=shUsSet(s,C);if(!U.usa)return `<section class="panel"><span class="mut">${SL('ما في حساب أمريكا (نوعه usa) بالإعدادات.','No USA account.')}</span></section>`;
+  const prov=U.why.length,S2=shUsSettle(s,C,U),ust=s.tx.filter(t=>t.us).sort((a,b)=>(b.d||'').localeCompare(a.d||'')),cat={};ust.forEach(t=>{const k=t.k+'|'+t.c;cat[k]=(cat[k]||0)+t.a});
+  const pool=U.worth-U.assets-S2.reduce((a,x)=>a+x.h,0);
+  return `<section class="panel"><h3>🧮 ${SL('التصفية النهائية','Final settlement')} <span class="pill ${prov?'warnc':'pos'}">${prov?SL('مؤقتة، قبل التصفية','Provisional'):SL('نهائية','Final')}</span></h3>
+   ${prov?`<div class="note shh">⚠️ ${U.why.join(' · ')}</div>`:''}
+   <div class="shbs2"><div><h4>🌎 ${SL('حساب أمريكا','USA account')}</h4><table class="shbt"><tbody>${shRow(SL('المرسل لأمريكا (تحويلات + رأس مال انحط هناك)','Sent to the USA (transfers + capital paid there)'),U.sent,{on:`onclick="A.shAccView('${U.usa}')"`})}${U.back?shRow(SL('رجع للإمارات','Returned to the UAE'),-U.back):''}${shRow(SL('مصاريف أمريكا','USA costs'),-U.exp)}${shRow(SL('إيرادات أمريكا','USA income'),U.inc,{sign:1})}</tbody><tfoot>${shRow(SL('المفروض ضايل مع أمريكا','Should remain in the USA'),U.withUs)}</tfoot></table></div>
+    <div><h4>🏢 ${SL('الشركة كلها','The whole company')}</h4><table class="shbt"><tbody>${shRow(SL('كل الحسابات (إمارات + أمريكا + عهد وديون)','All accounts (UAE + USA + custody & debts)'),U.worth-U.assets,{h:SL('القروض على المحل بالسالب','Loans owed are negative')})}${shRow(SL('موجودات أمريكا لسا ما انباعت (تقديري)','Unsold USA assets (estimate)'),U.assets,{sign:1})}${shRow(SL('ناقص رأس المال المدفوع','Less capital paid in'),-U.capT)}</tbody><tfoot>${shRow(prov?SL('الربح (مؤقت)','Profit (provisional)'):SL('الربح النهائي','Final profit'),U.profit)}</tfoot></table></div></div>
+   ${S2.length?`<h4 style="margin-top:12px">🤝 ${SL('حساب الشركاء','Partners')}</h4><div class="tw"><table><thead><tr><th>${SL('الشريك','Partner')}</th><th class="n">${SL('رأس ماله','Capital')}</th><th class="n">${SL('حصته من الربح','Profit share')}</th><th class="n">${SL('دين / تسوية دين','Debt adj.')}</th><th class="n">${SL('مستحقه','Due')}</th><th class="n">${SL('ماسك','Holding')}</th><th class="n">${SL('الفرق','Balance')}</th></tr></thead><tbody>${S2.map(x=>`<tr><td><b>${esc(shPN(x.p.id))}</b> <span class="mut">${+x.p.sh||0}%</span></td><td class="n">${SN(x.cap,0)}</td><td class="n ${x.sh<0?'neg':''}">${SN(x.sh,0)}</td><td class="n">${x.dj?SN(x.dj,0):''}</td><td class="n"><b>${SN(x.due,0)}</b></td><td class="n">${SN(x.h,0)}</td><td class="n ${x.diff<0?'neg':'pos'}">${SN(x.diff,0)} <span class="mut">${x.diff<-0.5?SL('عليه يسلّم','owes'):x.diff>0.5?SL('إله','is owed'):''}</span></td></tr>`).join('')}</tbody></table></div>
+   <div class="mut shh" style="margin-top:6px">${SL('«ماسك» = رصيد الحساب المربوط بالشريك. ضايل بالمحل برّا الشركاء (بنك، عهد، ديون، قروض):','Holding = balance of accounts linked to the partner. Left in the shop outside partners:')} <b>${SN(pool,0)}</b>${U.assets?' + '+SL('موجودات أمريكا','USA assets')+' '+SN(U.assets,0):''}. ${SL('الفروقات بتتسكّر منها بعد ما تنحصّل وتنباع.','Balances are settled from these once collected and sold.')}</div>`:''}</section>
+  <section class="panel"><h3>📒 ${SL('مصاريف وإيرادات أمريكا','USA costs & income')}</h3><div class="tool shrt"><button class="btn sm" onclick="A.shUs('out')">＋ ${SL('مصروف أمريكا','USA cost')}</button><button class="btn sm" onclick="A.shUs('in')">＋ ${SL('إيراد أمريكا','USA income')}</button><button class="btn sec sm" onclick="A.shAdd('tr',{acc:'${U.usa}',to:'${shAcc('bank').id||''}'})">⇄ ${SL('فلوس رجعت للإمارات','Money back to the UAE')}</button><button class="btn sec sm" onclick="A.shUsCars()">📥 ${SL('عبّي الشراء من سجل السيارات','Fill purchases from car records')}</button><button class="btn sec sm" onclick="A.shRateEd()">💲 ${SL('سعر الدولار','USD rate')} ${shRate()}</button></div>
+   ${Object.keys(cat).length?`<div class="shchips" style="margin:6px 0">${Object.entries(cat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{const [kk,c]=k.split('|');return `<span class="sch"><span>${kk==='in'?'💰':'💸'} ${esc(shCN(kk,c))}</span><b>${SN(v,0)}</b></span>`}).join('')}</div>`:''}
+   ${ust.length?shTxTable(ust.slice(0,ST.shMore||300)):`<div class="mut">${SL('لسا ما في حركات. لما تسافر وتخلص معهم، سجّل هون كل مصروف وإيراد هناك (بالدولار)، وكل إشي بينعكس على التصفية فوق وعلى شريط الأرقام.','No entries yet. Record each USA cost and income here (in USD); everything reflects on the settlement above.')}</div>`}</section>
+  <section class="panel"><h3>📦 ${SL('موجودات أمريكا (لسا ما انباعت)','USA assets (unsold)')}</h3><div class="tool"><button class="btn sec sm" onclick="A.shAs()">＋ ${SL('موجود','Asset')}</button></div>
+   ${(s.usAs||[]).length?`<div class="tw"><table><thead><tr><th>${SL('شو','What')}</th><th class="n">${SL('العدد','Qty')}</th><th class="n">$</th><th class="n">${SL('بالدرهم','AED')}</th><th>${SL('الحالة','Status')}</th><th></th></tr></thead><tbody>${s.usAs.map(a=>`<tr onclick="A.shAs('${a.id}')" style="cursor:pointer"><td>${esc(a.nm)}${a.note?'<div class="mut shdet">'+esc(a.note)+'</div>':''}</td><td class="n">${a.qty||1}</td><td class="n">${SN(a.usd||0,0)}</td><td class="n">${SN((a.usd||0)*shRate(),0)}</td><td>${a.sold?'<span class="pill pos">'+SL('انباع ','Sold ')+esc(a.sold.d)+' · $'+SN(a.sold.usd,0)+'</span>':'<span class="pill">'+SL('موجود','Unsold')+'</span>'}</td><td>${a.sold?'':`<button class="btn sm" onclick="event.stopPropagation();A.shAsSold('${a.id}')">💰 ${SL('انباع','Sold')}</button>`}</td></tr>`).join('')}</tbody></table></div>`:`<div class="mut">${SL('سجّل هون السيارات والقطع والبضاعة اللي لسا بأمريكا، بقيمة تقديرية. لما ينباع إشي اضغط «انباع» وبيتسجّل إيراد على حساب أمريكا.','List the cars, parts and stock still in the USA with an estimated value.')}</div>`}</section>`};
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -5820,7 +5884,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L100';
+const APP_VER='L101';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
