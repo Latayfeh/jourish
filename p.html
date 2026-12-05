@@ -2122,7 +2122,7 @@ const EM=()=>{S.emerg=Object.assign({items:[]},S.emerg||{});return S.emerg};
 crud('emerg',()=>EM().items,'بند طوارئ',[{k:'cat',l:'القسم',t:'select',o:()=>EM_CATS},{k:'title',l:'العنوان',t:'text',req:1},{k:'detail',l:'التفاصيل',t:'textarea'},{k:'person',l:'يخص مين (اختياري)',t:'select',o:()=>[{v:'',l:'—'},...[...S.people].filter(p=>p.kind!=='item').sort(byName).map(p=>({v:p.id,l:p.name}))],addP:1}]);
 C.emerg.pre=()=>({cat:ST.emCat||EM_CATS[0]});
 A.emUnlock=async()=>{const pw=$('#em_pw').value;if(!pw)return;$('#em_err').textContent='جاري التحقق…';
-  try{await unwrap(pw,FILE.pw);ST.emOpen=DEK;render()}catch(e){await new Promise(r=>setTimeout(r,800));$('#em_err').textContent='الباسورد خطأ'}};
+  try{if(!await pinOK(pw))throw 0;ST.emOpen=DEK;try{hidSet(true,true)}catch(e){};render()}catch(e){await new Promise(r=>setTimeout(r,800));$('#em_err').textContent='الباسورد خطأ'}};
 function famGuide(){
   const g=[];const byC={};S.accounts.forEach(a=>{(byC[a.country]=byC[a.country]||[]).push(a)});
   g.push(['🏦 الحسابات البنكية',Object.keys(byC).map(c=>`<b>${esc(ctry(c))}:</b> `+byC[c].map(a=>`${esc(accLabel(a))} (${a.cur}) – الرصيد ${fmt(accBal(a))}`).join('، ')).join('<br>')||'—']);
@@ -2134,8 +2134,8 @@ function famGuide(){
   g.push(['🪪 الوثائق',S.docs.map(d=>`${esc((person(d.person)||{}).name||'')}: ${esc(d.type)} (${esc(ctry(d.country))})${d.exp?' – تنتهي '+esc(d.exp):''}`).join('<br>')||'—']);
   return g}
 R.emerg=()=>{
-  if(!ST.emOpen||ST.emOpen!==DEK)return `<section class="panel" style="max-width:460px;margin:30px auto;text-align:center"><div style="font-size:42px">🔒</div><h3>ملف الطوارئ محمي</h3><div class="mut" style="font-size:13px;line-height:1.8">فيه معلومات حساسة. اكتب باسورد البرنامج لفتحه، وبيتقفل لحاله لما تطلع من الصفحة.</div>
-    <input type="password" id="em_pw" style="margin-top:12px" onkeydown="if(event.key==='Enter')A.emUnlock()" aria-label="الباسورد"><div class="err" id="em_err"></div><button class="btn full" onclick="A.emUnlock()">فتح</button></section>`;
+  if(!ST.emOpen||ST.emOpen!==DEK)return `<section class="panel" style="max-width:460px;margin:30px auto;text-align:center"><div style="font-size:42px">🔒</div><h3>ملف الطوارئ محمي</h3><div class="mut" style="font-size:13px;line-height:1.8">فيه معلومات حساسة. اكتب الرمز السري (نفس رمز المحل) أو باسورد البرنامج لفتحه، وبيتقفل لحاله لما تطلع من الصفحة.</div>
+    <input type="password" id="em_pw" style="margin-top:12px" placeholder="الرمز السري أو باسورد البرنامج" onkeydown="if(event.key==='Enter')A.emUnlock()" aria-label="الباسورد"><div class="err" id="em_err"></div><button class="btn full" onclick="A.emUnlock()">فتح</button></section>`;
   const it=EM().items,cat=ST.emCat||'';
   return `<div class="note">🆘 هذا الملف لعائلتك وقت الحاجة: وين فلوسك وأملاكك وأماناتك، ومعلوماتك الطبية وتعليماتك. <b>لا تكتب كلمات سر هون.</b> اطبعه واحفظه بمكان آمن، أو قول لشخص تثق فيه وين بيلاقيه.</div>
   <div class="tool"><button class="btn" data-a="add" data-t="emerg">+ بند</button><button class="btn sec" onclick="A.emPrint()">🖨 طباعة ملف الطوارئ</button></div>
@@ -2902,10 +2902,10 @@ const dunum=m=>fmt((+m||0)/1000,2)+' دونم';
 function herPersonTotals(){const T={};HER().lands.forEach(l=>{const sh=herShares(l);if(!sh.length)return;const sold=herStatus(l).some(s=>s.k==='sold'),a=(+l.area||0)/sh.length,o=(+l.olive||0)/sh.length;
   sh.forEach(n=>{const x=T[n]=T[n]||{n,area:0,olive:0,cnt:0,sold:0};if(sold){x.sold++;return}x.area+=a;x.olive+=o;x.cnt++})});return Object.values(T).sort((a,b)=>b.area-a.area)}
 A.herUnlock=async()=>{const pw=$('#her_pw').value;if(!pw)return;$('#her_err').textContent='جاري التحقق…';
-  try{await unwrap(pw,FILE.pw);ST.herOpen=DEK;render()}catch(e){await new Promise(r=>setTimeout(r,800));$('#her_err').textContent='الباسورد خطأ';$('#her_pw').select()}};
+  try{if(!await pinOK(pw))throw 0;ST.herOpen=DEK;try{hidSet(true,true)}catch(e){};render()}catch(e){await new Promise(r=>setTimeout(r,800));$('#her_err').textContent='الباسورد خطأ';$('#her_pw').select()}};
 A.herLock=()=>{ST.herOpen=null;render();toast('🔒 انقفل إرث العائلة')};
-R.heritage=()=>{if(!ST.herOpen||ST.herOpen!==DEK)return `<section class="panel hlock"><div class="hli">🌳🔒</div><h3>إرث العائلة محمي</h3><div class="mut" style="font-size:13px;line-height:1.8">فيه قسمة الأرض والحجج وبيانات العائلة والوصية. اكتب باسورد البرنامج لفتحه، وبيتقفل لحاله لما تطلع من الصفحة.</div>
-    <input type="password" id="her_pw" style="margin-top:12px" onkeydown="if(event.key==='Enter')A.herUnlock()" aria-label="الباسورد" autocomplete="current-password"><div class="err" id="her_err"></div><button class="btn full" onclick="A.herUnlock()">فتح</button></section>`;
+R.heritage=()=>{if(!ST.herOpen||ST.herOpen!==DEK)return `<section class="panel hlock"><div class="hli">🌳🔒</div><h3>إرث العائلة محمي</h3><div class="mut" style="font-size:13px;line-height:1.8">فيه قسمة الأرض والحجج وبيانات العائلة والوصية. اكتب الرمز السري (نفس رمز المحل) أو باسورد البرنامج لفتحه، وبيتقفل لحاله لما تطلع من الصفحة.</div>
+    <input type="password" id="her_pw" style="margin-top:12px" placeholder="الرمز السري أو باسورد البرنامج" onkeydown="if(event.key==='Enter')A.herUnlock()" aria-label="الباسورد" autocomplete="current-password"><div class="err" id="her_err"></div><button class="btn full" onclick="A.herUnlock()">فتح</button></section>`;
   const h=HER(),T=ST.herTab||'lands';
   const tabs=`<div class="htabs">${[['lands','🗺','الأراضي والقسمة',h.lands.length],['deeds','📜','الحجج',h.deeds.length],['fam','👨‍👩‍👧‍👦','العائلة',h.fam.length],['estate','⚖️','التركة والوصية',(h.estate&&h.estate.heirs||[]).length]].map(t=>`<button type="button" class="${t[0]===T?'on':''}" onclick="ST.herTab='${t[0]}';ST.herP='';render()"><i>${t[1]}</i><span>${t[2]}</span><b>${t[3]}</b></button>`).join('')}</div>`;
   return tabs.replace('</div>','<button type="button" class="hlockb" onclick="A.herLock()" title="قفل">🔒 قفل</button></div>')+(T==='deeds'?herDeeds():T==='fam'?herFam():T==='estate'?herEstate():herLands())};
@@ -3136,11 +3136,11 @@ const tAv=(x,sz)=>{const ph=tPhoto(x);return ph?`<img class="tav" src="${ph}" al
 const tChip=x=>x?`<button type="button" class="tchip ${x.g==='f'?'f':'m'} ${x.dod?'dead':''}" onclick="event.stopPropagation();ST.tp='${x.id}';render()">${tAv(x,26)}<span>${x.dod?'🕊 ':''}${esc(x.name||'—')}</span></button>`:'';
 /* 🔒 القفل */
 A.treeUnlock=async()=>{const pw=$('#tr_pw').value;if(!pw)return;$('#tr_err').textContent='جاري التحقق…';
-  try{await unwrap(pw,FILE.pw);ST.treeOpen=DEK;render()}catch(e){await new Promise(r=>setTimeout(r,800));$('#tr_err').textContent='الباسورد خطأ';$('#tr_pw').select()}};
+  try{if(!await pinOK(pw))throw 0;ST.treeOpen=DEK;try{hidSet(true,true)}catch(e){};render()}catch(e){await new Promise(r=>setTimeout(r,800));$('#tr_err').textContent='الباسورد خطأ';$('#tr_pw').select()}};
 A.treeLock=()=>{ST.treeOpen=null;ST.tp=null;render();toast('🔒 انقفلت شجرة العائلة')};
 /* 🌲 الصفحة */
-R.tree=()=>{if(!ST.treeOpen||ST.treeOpen!==DEK)return `<section class="panel hlock"><div class="hli">🌲🔒</div><h3>شجرة العائلة محمية</h3><div class="mut" style="font-size:13px;line-height:1.8">فيها أفراد العائلة، الأحياء والمتوفين، وصورهم وتواريخهم. اكتب باسورد البرنامج لفتحها، وبتنقفل لحالها لما تطلع من الصفحة.</div>
-    <input type="password" id="tr_pw" style="margin-top:12px" onkeydown="if(event.key==='Enter')A.treeUnlock()" aria-label="الباسورد" autocomplete="current-password"><div class="err" id="tr_err"></div><button class="btn full" onclick="A.treeUnlock()">فتح</button></section>`;
+R.tree=()=>{if(!ST.treeOpen||ST.treeOpen!==DEK)return `<section class="panel hlock"><div class="hli">🌲🔒</div><h3>شجرة العائلة محمية</h3><div class="mut" style="font-size:13px;line-height:1.8">فيها أفراد العائلة، الأحياء والمتوفين، وصورهم وتواريخهم. اكتب الرمز السري (نفس رمز المحل) أو باسورد البرنامج لفتحها، وبتنقفل لحالها لما تطلع من الصفحة.</div>
+    <input type="password" id="tr_pw" style="margin-top:12px" placeholder="الرمز السري أو باسورد البرنامج" onkeydown="if(event.key==='Enter')A.treeUnlock()" aria-label="الباسورد" autocomplete="current-password"><div class="err" id="tr_err"></div><button class="btn full" onclick="A.treeUnlock()">فتح</button></section>`;
   if(ST.tp&&tp(ST.tp))return tPage(tp(ST.tp));ST.tp=null;
   const T=TR(),L=T.p,alive=L.filter(x=>!x.dod).length,narrow=innerWidth<700,tab=ST.tTab||(narrow?'gen':'tree');
   const tabs=`<div class="tabs">${[['tree','🌲 الشجرة'],['gen','🧬 الأجيال'],['anc','🧭 الأصول'],['fan','🌀 الدائري'],['rel','🔗 صلة القرابة'],['stat','📊 إحصائيات'],['cal','📅 المناسبات'],['ppl','👥 الأفراد ('+L.length+')']].map(t=>`<span class="tab ${t[0]===tab?'on':''}" onclick="ST.tTab='${t[0]}';render()">${t[1]}</span>`).join('')}</div>`;
@@ -3609,10 +3609,10 @@ function rgRoles(c){const p=rgRec(c,'p'),f=rgRec(c,'f'),o=[];if(p){o.push('party
   if(f){o.push('her');const E=S.her&&S.her.estate;if(E&&(E.heirs||[]).some(h=>h.n===f.short||h.name===f.short))o.push('heir')}if(c.hId&&!o.includes('heir'))o.push('heir');if(rgRec(c,'t'))o.push('tree');if(c.mId)o.push('mort');if(c.dod||c.mId)o.push('dead');return o}
 const rgPill=r=>`<span class="pill">${esc((RG_ROLES.find(x=>x[0]===r)||['',r])[1])}</span>`;
 /* 🔒 القفل */
-A.regUnlock=async()=>{const pw=$('#rg_pw').value;if(!pw)return;$('#rg_err').textContent='جاري التحقق…';try{await unwrap(pw,FILE.pw);ST.regOpen=DEK;render()}catch(e){await new Promise(r=>setTimeout(r,800));$('#rg_err').textContent='الباسورد خطأ';$('#rg_pw').select()}};
+A.regUnlock=async()=>{const pw=$('#rg_pw').value;if(!pw)return;$('#rg_err').textContent='جاري التحقق…';try{if(!await pinOK(pw))throw 0;ST.regOpen=DEK;try{hidSet(true,true)}catch(e){};render()}catch(e){await new Promise(r=>setTimeout(r,800));$('#rg_err').textContent='الباسورد خطأ';$('#rg_pw').select()}};
 A.regLock=()=>{ST.regOpen=null;ST.rg=null;render();toast('🔒 انقفل سجل الأفراد')};
 PK_LOCKS.rg_pw='regOpen';
-R.reg=()=>{if(!ST.regOpen||ST.regOpen!==DEK)return `<section class="panel hlock"><div class="hli">🆔🔒</div><h3>سجل الأفراد محمي</h3><div class="mut" style="font-size:13px;line-height:1.8">فيه البيانات الشخصية لكل الأفراد من كل الأقسام. اكتب باسورد البرنامج لفتحه، وبينقفل لحاله لما تطلع من الصفحة.</div><input type="password" id="rg_pw" style="margin-top:12px" onkeydown="if(event.key==='Enter')A.regUnlock()" aria-label="الباسورد" autocomplete="current-password"><div class="err" id="rg_err"></div><button class="btn full" onclick="A.regUnlock()">فتح</button></section>`;
+R.reg=()=>{if(!ST.regOpen||ST.regOpen!==DEK)return `<section class="panel hlock"><div class="hli">🆔🔒</div><h3>سجل الأفراد محمي</h3><div class="mut" style="font-size:13px;line-height:1.8">فيه البيانات الشخصية لكل الأفراد من كل الأقسام. اكتب الرمز السري (نفس رمز المحل) أو باسورد البرنامج لفتحه، وبينقفل لحاله لما تطلع من الصفحة.</div><input type="password" id="rg_pw" style="margin-top:12px" placeholder="الرمز السري أو باسورد البرنامج" onkeydown="if(event.key==='Enter')A.regUnlock()" aria-label="الباسورد" autocomplete="current-password"><div class="err" id="rg_err"></div><button class="btn full" onclick="A.regUnlock()">فتح</button></section>`;
   if(!S.regOn){const nf=((S.her&&S.her.fam)||[]).length,nt=((S.tree&&S.tree.p)||[]).length;return `<section class="panel" style="line-height:2"><h3>🆔 بناء سجل الأفراد</h3>بيجمع الأشخاص من كل الأقسام: <b>${S.people.filter(rgIsP).length}</b> من جهات التعامل، <b>${nf}</b> من إرث العائلة، <b>${nt}</b> من الشجرة. المربوطين ببعض بيصيروا بطاقة وحدة، واللي بس أسماؤهم بتتشابه بعرضهم عليك لتقرر. الأرصدة والحركات ما بتتغيّر.<div class="dft" style="padding:0;margin-top:10px"><button class="btn" onclick="A.regBuild()">⬇ نزّل نسخة احتياطية وابنِ السجل</button></div></section>`}
   if(ST.rg&&rg(ST.rg))return rgPage(rg(ST.rg));ST.rg=null;
   if(!S.regM&&((S.mort||[]).length||rgHeirs().length))UI.rgM=1;else UI.rgM=0;const all=RG(),live=all.filter(c=>!c.arch),q=nz(ST.rgQ||''),ro=ST.rgR||'',D=rgDup(),cf=live.filter(c=>Object.keys(c.cf||{}).length);
@@ -3963,13 +3963,13 @@ const mmPn=q=>{const r=mmRec(q);return (r&&(r.name||r.full))||q.n};const mmPk=q=
 const mmPh=q=>{const r=mmRec(q);return r?(q.c?rgPhoto(r):r.photo)||'':''};
 const mmChip=q=>`<span class="mmp">${mmPh(q)?`<img src="${mmPh(q)}" alt="">`:q.m?'🕊':mmRec(q)?'👤':'✍️'} ${esc(mmPn(q))}</span>`;
 PK_LOCKS.mm_pw='mmOpen';
-A.mmUnlock=async()=>{const pw=$('#mm_pw').value;if(!pw)return;$('#mm_err').textContent='جاري التحقق…';try{await unwrap(pw,FILE.pw);ST.mmOpen=DEK;render()}catch(e){await new Promise(r=>setTimeout(r,800));if($('#mm_err')){$('#mm_err').textContent='الباسورد خطأ';$('#mm_pw').select()}}};
+A.mmUnlock=async()=>{const pw=$('#mm_pw').value;if(!pw)return;$('#mm_err').textContent='جاري التحقق…';try{if(!await pinOK(pw))throw 0;ST.mmOpen=DEK;try{hidSet(true,true)}catch(e){};render()}catch(e){await new Promise(r=>setTimeout(r,800));if($('#mm_err')){$('#mm_err').textContent='الباسورد خطأ';$('#mm_pw').select()}}};
 function mmReset(){ST.mmOpen=null;ST.mmF={};ST.mmQ=''}
 A.mmLock=()=>{mmReset();closeM(true);render();toast('🔒 انقفلت الذكريات')};
 function mmList(){const f=ST.mmF||{},q=nz(ST.mmQ||'');return MM().filter(x=>(!q||nz([x.title,x.text,x.place,x.type,...(x.ppl||[]).map(mmPn)].join(' ')).includes(q))&&(!f.y||x.date.slice(0,4)===f.y)&&(!f.t||x.type===f.t)&&(!f.s||x.star)&&(!f.md||x.mood===f.md)&&(!f.p||(x.ppl||[]).some(p=>mmPk(p)===f.p))).sort((a,b)=>(b.date.localeCompare(a.date)||(b.at||'').localeCompare(a.at||''))*(f.old?-1:1))}
 A.mmF=(k,v)=>{const f=ST.mmF=ST.mmF||{};f[k]=f[k]===v?'':v;render()};
 const mmCardH=x=>`<article class="mmc" tabindex="0" onclick="A.mmCard('${x.id}')" onkeydown="if(event.key==='Enter')A.mmCard('${x.id}')"><div class="mmd"><i>${x.mood||'📖'}</i><small>${esc(mmDate(x))}</small>${x.star?'<em title="مميزة">⭐</em>':''}</div><div class="mmb">${x.title?`<b>${esc(x.title)}</b>`:''}<p>${esc((x.text||'').length>260?x.text.slice(0,260)+'…':x.text||'')}</p><div class="mmm"><span class="pill">${esc(x.type||'ذكرى')}</span>${x.place?`<span>📍 ${esc(x.place)}</span>`:''}${(x.ppl||[]).map(mmChip).join('')}${attsOf('memo',x.id).length?`<span>📎 ${attsOf('memo',x.id).length}</span>`:''}</div></div></article>`;
-R.memo=()=>{if(!mmOpen())return `<section class="panel hlock"><div class="hli">📖🔒</div><h3>الذكريات مقفولة</h3><div class="mut" style="font-size:13px;line-height:1.8">هاي صفحتك الخاصة. افتحها بباسورد البرنامج أو بالبصمة / الوجه، وبتنقفل لحالها لما تطلع منها.</div><input type="password" id="mm_pw" style="margin-top:12px" onkeydown="if(event.key==='Enter')A.mmUnlock()" aria-label="الباسورد" autocomplete="current-password"><div class="err" id="mm_err"></div><button class="btn full" onclick="A.mmUnlock()">فتح</button></section>`;
+R.memo=()=>{if(!mmOpen())return `<section class="panel hlock"><div class="hli">📖🔒</div><h3>الذكريات مقفولة</h3><div class="mut" style="font-size:13px;line-height:1.8">هاي صفحتك الخاصة. افتحها بالرمز السري (نفس رمز المحل) أو باسورد البرنامج أو بالبصمة / الوجه، وبتنقفل لحالها لما تطلع منها.</div><input type="password" id="mm_pw" style="margin-top:12px" placeholder="الرمز السري أو باسورد البرنامج" onkeydown="if(event.key==='Enter')A.mmUnlock()" aria-label="الباسورد" autocomplete="current-password"><div class="err" id="mm_err"></div><button class="btn full" onclick="A.mmUnlock()">فتح</button></section>`;
   const all=MM(),L=mmList(),f=ST.mmF||{},act=ST.mmQ||['y','t','s','md','p'].some(k=>f[k]),md=today().slice(5),ty=today().slice(0,4),same=all.filter(x=>x.acc==='d'&&x.date.slice(5)===md&&x.date.slice(0,4)<ty).sort((a,b)=>a.date.localeCompare(b.date));
   const yrs=[...new Set(all.map(x=>x.date.slice(0,4)))].sort().reverse(),tys=[...new Set(all.map(x=>x.type).filter(Boolean))],pp=new Map();all.forEach(x=>(x.ppl||[]).forEach(p=>{const k=mmPk(p);pp.set(k,{l:mmPn(p),n:((pp.get(k)||{}).n||0)+1})}));const P=[...pp].sort((a,b)=>b[1].n-a[1].n);
   const sel=(k,l,o)=>o.length?`<select aria-label="${l}" onchange="(ST.mmF=ST.mmF||{}).${k}=this.value;render()">${mmSel(o,f[k]||'',l)}</select>`:'';
@@ -4345,12 +4345,12 @@ function wlCheck(){const w=WL(),E=[],R=[];
   return {E,R}}
 
 PK_LOCKS.wl_pw='wlOpen';
-A.wlUnlock=async()=>{const pw=$('#wl_pw').value;if(!pw)return;$('#wl_err').textContent='جاري التحقق…';try{await unwrap(pw,FILE.pw);ST.wlOpen=DEK;render()}catch(e){await new Promise(r=>setTimeout(r,800));if($('#wl_err')){$('#wl_err').textContent='الباسورد خطأ';$('#wl_pw').select()}}};
+A.wlUnlock=async()=>{const pw=$('#wl_pw').value;if(!pw)return;$('#wl_err').textContent='جاري التحقق…';try{if(!await pinOK(pw))throw 0;ST.wlOpen=DEK;try{hidSet(true,true)}catch(e){};render()}catch(e){await new Promise(r=>setTimeout(r,800));if($('#wl_err')){$('#wl_err').textContent='الباسورد خطأ';$('#wl_pw').select()}}};
 A.wlLock=()=>{ST.wlOpen=null;closeM(true);render();toast('🔒 انقفلت الوصية')};
 {const o=showPage;showPage=function(p){if(page==='will'&&p!=='will'){ST.wlOpen=null;ST.wlHv=null;ST.wlTab='sum'}return o(p)}}
 {const i=PAGES.findIndex(p=>p[0]==='emerg');PAGES.splice(i+1,0,['will','📜 وصيتي']);const g=NAVG.find(x=>x[1].includes('emerg'));if(g)g[1].push('will')}
 
-R.will=()=>{if(!wlOpen())return `<section class="panel hlock"><div class="hli">📜🔒</div><h3>الوصية مقفولة</h3><div class="mut" style="font-size:13px;line-height:1.8">افتحها بباسورد البرنامج أو بالبصمة / الوجه، وبتنقفل لحالها لما تطلع منها.</div><input type="password" id="wl_pw" style="margin-top:12px" onkeydown="if(event.key==='Enter')A.wlUnlock()" aria-label="الباسورد" autocomplete="current-password"><div class="err" id="wl_err"></div><button class="btn full" onclick="A.wlUnlock()">فتح</button></section>`;
+R.will=()=>{if(!wlOpen())return `<section class="panel hlock"><div class="hli">📜🔒</div><h3>الوصية مقفولة</h3><div class="mut" style="font-size:13px;line-height:1.8">افتحها بالرمز السري (نفس رمز المحل) أو باسورد البرنامج أو بالبصمة / الوجه، وبتنقفل لحالها لما تطلع منها.</div><input type="password" id="wl_pw" style="margin-top:12px" placeholder="الرمز السري أو باسورد البرنامج" onkeydown="if(event.key==='Enter')A.wlUnlock()" aria-label="الباسورد" autocomplete="current-password"><div class="err" id="wl_err"></div><button class="btn full" onclick="A.wlUnlock()">فتح</button></section>`;
   const w=WL(),C=wlCheck(),T=WL_TABS.some(x=>x[0]===ST.wlTab)?ST.wlTab:'sum',cnt={heirs:w.heirs.length,assets:w.assets.length,conds:w.conds.length,docs:w.vers.length};
   return `<section class="mmhd"><div><b>📜 وصيتي</b><span>${w.heirs.length} وارث · ${w.assets.length} ملك${w.date?' · بتاريخ '+esc(w.date):''}</span></div><button class="btn sec sm" onclick="A.wlLock()">🔒 اقفل</button></section>
   <div class="tabs wltabs">${WL_TABS.map(([k,l])=>`<span class="tab ${k===T?'on':''}" data-a="tab" data-t="wlTab" data-v="${k}">${l}${cnt[k]?' ('+cnt[k]+')':''}${k==='sum'&&C.E.length?' ⚠️':''}</span>`).join('')}</div>`+WL_R[T](w,C)};
@@ -5108,14 +5108,14 @@ async function shHash(pin,salt,it){const k=await crypto.subtle.importKey('raw',n
 async function shSetPin(pin){const s=crypto.getRandomValues(new Uint8Array(16));SHP().pin={s:shB64(s),i:SH_IT,h:await shHash(pin,s,SH_IT)};save()}
 async function shCheckPin(pin){const p=SHP().pin;if(!p)return false;return (await shHash(pin,ub64(p.s),p.i))===p.h}
 A.shUnlock=async()=>{const i=$('#sh_pin'),pin=i?i.value:'';if(!pin)return;$('#sh_err').textContent=SL('جاري التحقق…','Checking…');
-  if(await shCheckPin(pin)){ST.shOpen=DEK;ST.shShow=false;render()}else{await new Promise(r=>setTimeout(r,700));if($('#sh_err')){$('#sh_err').textContent=SL('الرمز غلط','Wrong PIN');$('#sh_pin').select()}}};
+  if(await shCheckPin(pin)){ST.shOpen=DEK;ST.shShow=false;try{hidSet(true,true)}catch(e){}render()}else{await new Promise(r=>setTimeout(r,700));if($('#sh_err')){$('#sh_err').textContent=SL('الرمز غلط','Wrong PIN');$('#sh_pin').select()}}};
 A.shPinNew=async(first)=>{const r=await askForm(first?'🔐 '+SL('اختار رمز سري للمحل','Choose a PIN for the shop'):'🔐 '+SL('تغيير الرمز السري','Change PIN'),[{k:'p1',l:SL('الرمز (4 أرقام أو أكثر)','PIN (4+ digits)'),t:'password',req:1},{k:'p2',l:SL('أعده مرة ثانية','Repeat it'),t:'password',req:1}],
-  {ok:SL('حفظ الرمز','Save PIN'),note:SL('هالرمز خاص بقسم المحل بس، غير باسورد البرنامج. إذا نسيته بتقدر تفتح بباسورد البرنامج وتغيّره.','This PIN is only for the shop section. If you forget it, open with the app password and change it.'),check:v=>v.p1.length<4?SL('الرمز لازم 4 خانات على الأقل','At least 4 characters'):v.p1!==v.p2?SL('الرمزين مش متطابقين','PINs do not match'):null});
+  {ok:SL('حفظ الرمز','Save PIN'),note:SL('هالرمز بيفتح المحل وكل الشاشات المحمية (الوصية، سجل الأفراد، المذكرات، الشجرة، الطوارئ، الإرث). إذا نسيته بتقدر تفتح بباسورد البرنامج وتغيّره.','This PIN is only for the shop section. If you forget it, open with the app password and change it.'),check:v=>v.p1.length<4?SL('الرمز لازم 4 خانات على الأقل','At least 4 characters'):v.p1!==v.p2?SL('الرمزين مش متطابقين','PINs do not match'):null});
   if(!r)return false;await shSetPin(r.p1);ST.shOpen=DEK;render();toast('🔐 '+SL('انحفظ الرمز','PIN saved'));return true};
 A.shForgot=async()=>{const r=await askForm('🔑 '+SL('افتح بباسورد البرنامج','Open with the app password'),[{k:'pw',l:SL('باسورد البرنامج','App password'),t:'password',req:1}],{ok:SL('فتح','Open'),check:async v=>{try{await unwrap(v.pw,FILE.pw);return null}catch(e){return SL('الباسورد خطأ','Wrong password')}}});
   if(!r)return;ST.shOpen=DEK;ST.shShow=false;render();A.shPinNew()};
 A.shLock=()=>{ST.shOpen=null;ST.shShow=false;closeM(true);render();toast('🔒 '+SL('انقفل المحل','Shop locked'))};
-A.shEye=()=>{ST.shShow=!ST.shShow;render()};
+A.shEye=()=>{ST.shShow=!ST.shShow;try{hidSet(!ST.shShow,true)}catch(e){}render()};
 A.shLang=()=>{SHP().lang=shEn()?'ar':'en';shSave()};
 {const o=showPage;showPage=function(p){if(page==='shop'&&p!=='shop'){ST.shOpen=null;ST.shShow=false}return o(p)}}
 {const i=PAGES.findIndex(p=>p[0]==='props');PAGES.splice(i+1,0,['shop','🏪 المحل التجاري']);const g=NAVG.find(x=>x[1].includes('props'));if(g)g[1].splice(g[1].indexOf('props')+1,0,'shop')}
@@ -5673,6 +5673,13 @@ A.shScrPrint=()=>{if(!ST.shShow)return info(SL('أظهر الأرقام أول (
   shPrintWin(SH_TN(T),f.filter(x=>!/^(الكل|All)$/.test(x)).join(' · ')||SL('الكل','All'),h)};
 document.head.insertAdjacentHTML('beforeend',`<style>#shbody th,.shdr th{cursor:pointer;user-select:none}#shbody th[data-so]:not([data-so=""])::after,.shdr th[data-so]:not([data-so=""])::after{content:' ' attr(data-so);font-size:10px;color:var(--acc)}.paper .shps .shkpi{display:none}</style>`);
 
+/* 🔐 L106: رمز واحد لكل الشاشات المحمية: رمز المحل، وباسورد البرنامج احتياط */
+async function pinOK(pw){if(!pw)return false;const p=S.shop&&S.shop.pin;
+  if(p){try{if((await shHash(pw,ub64(p.s),p.i))===p.h)return true}catch(e){}}
+  try{await unwrap(pw,FILE.pw);return true}catch(e){return false}}
+/* زر الإخفاء العام (فوق) متزامن مع زر المحل */
+{const o=hidSet;hidSet=function(on,q){const r=o.apply(this,arguments);try{if(ST.shOpen){ST.shShow=!on;if(!q&&page==='shop')render()}}catch(e){}return r}}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -5990,7 +5997,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L105';
+const APP_VER='L106';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
