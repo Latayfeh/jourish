@@ -5381,10 +5381,11 @@ A.shCarPh=id=>A.attMenu('shcar',id);
 function shPicMatch(files){const by={};(SHP().cars||[]).forEach(c=>{if(c.pic){const k=String(c.pic).toLowerCase();(by[k]=by[k]||[]).push(c)}});const out=[];
   for(const f of files){const n=String(f.name||'').toLowerCase(),L=by[n];if(L)L.forEach(c=>{if(!attsOf('shcar',c.id).some(a=>String(a.name).toLowerCase()===n))out.push([f,c])})}
   return out}
-A.shPics=()=>{if(MODE!=='dbx')return info(SL('الصور بتنحفظ مشفّرة على Dropbox. افتح التطبيق من الرابط وهو مربوط مع Dropbox.','Photos are stored encrypted in Dropbox. Open the app linked to Dropbox.'),SL('الصور تحتاج Dropbox','Photos need Dropbox'));
+A.shPics=()=>{if(!(SHP().cars||[]).some(c=>c.pic))return info(SL('السيارات اللي عندك بالتطبيق لسا ما فيها أسماء صورها. استورد ملف المحل الجديد أول (الإعدادات ← استيراد ملف محل)، وبعدين ارجع لهالزر.','Your cars have no photo names yet. Import the new shop file first, then come back.'),'📷 '+SL('خطوة ناقصة','A step is missing'));
+  if(MODE!=='dbx')return info(SL('الصور بتنحفظ مشفّرة على Dropbox. افتح التطبيق من الرابط وهو مربوط مع Dropbox.','Photos are stored encrypted in Dropbox. Open the app linked to Dropbox.'),SL('الصور تحتاج Dropbox','Photos need Dropbox'));
   const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='image/*,.jfif';i.onchange=()=>A.shPicsDo([...i.files]);i.click()};
 A.shPicsDo=async fs=>{const P=shPicMatch(fs);
-  if(!P.length)return info(SL('ما لقيت ولا صورة اسمها بيطابق سيارة (P + الرقم). افتح مجلد IMAGES، اضغط Ctrl+A واختار الكل.','No photo names match a car. Open the IMAGES folder, press Ctrl+A and pick all.'));
+  if(!P.length)return info(SL(`اخترت ${fs.length} ملف، وما لقيت فيهم صورة اسمها بيطابق سيارة (P + الرقم)`+((SHP().cars||[]).some(c=>c.pic&&attsOf('shcar',c.id).length)?'، أو كل الصور انرفعت من قبل':'')+'. افتح مجلد hajj_system\\IMAGES نفسه، اضغط Ctrl+A واختار الكل.','No photo names match a car. Open the IMAGES folder, press Ctrl+A and pick all.'));
   const nc=new Set(P.map(x=>x[1].id)).size;
   if(!(await ask(SL(`لقيت ${P.length} صورة لـ ${nc} سيارة. بتنصغّر وبتنرفع مشفّرة على Dropbox، وبتاخذ كم دقيقة. خلّي الصفحة مفتوحة. نبلّش؟`,`Found ${P.length} photos for ${nc} cars. Upload encrypted now?`),{title:'📷 '+SL('استيراد صور السيارات','Import car photos'),ok:SL('ابدأ','Start')})))return;
   let ok=0,bad=0,k=0;
@@ -5715,7 +5716,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L96';
+const APP_VER='L97';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
