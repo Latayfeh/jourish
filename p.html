@@ -3515,7 +3515,7 @@ function mtopRender(){const top=document.querySelector('#app main .top');if(!top
   const sl=m.querySelector('.mtabs')?m.querySelector('.mtabs').scrollLeft:null,h=new Date().getHours();
   m.innerHTML=`<div class="mhd"><button type="button" class="mic" onclick="${home?'A.lock()':'UI.mG=null;history.back()'}" aria-label="${home?'قفل البرنامج':'رجوع'}">${home?'🔒':'›'}</button>
     <div class="mtt">${home?`<b>${h<12?'صباح الخير':'مساء الخير'}</b><small>${esc(hijri(new Date()).replace(' هـ',''))||'Jourish Life'}</small>`:`<b>${esc(pg?pg[1]:'')}</b><small id="msav">${esc(($('#savest')||{}).textContent||'')}</small>`}</div>
-    ${home?hidBtn('mic'):''}<button type="button" class="mic" onclick="A.search()" aria-label="بحث">🔍</button><button type="button" class="mic" onclick="A.bell(event)" aria-label="التنبيهات">🔔${n?`<em>${n}</em>`:''}</button>
+    ${hidBtn('mic')}<button type="button" class="mic" onclick="A.search()" aria-label="بحث">🔍</button><button type="button" class="mic" onclick="A.bell(event)" aria-label="التنبيهات">🔔${n?`<em>${n}</em>`:''}</button>
     <button type="button" class="mic mob" onclick="$('#nav').classList.toggle('open')" aria-label="كل القوائم">☰</button></div>
    <div class="mtabs"><button type="button" class="mtab ${home&&!og?'on':''}" onclick="UI.mG=null;go('dash')">🏠 الرئيسية</button>${G.map(([g])=>`<button type="button" class="mtab ${g===og||(!og&&!home&&g===cur)?'on':''}" aria-expanded="${g===og}" onclick="UI.mG=${g===og?'null':`'${g}'`};mtopRender()">${esc(g)}</button>`).join('')}</div>
    ${grp?`<div class="mtiles">${grp[1].map(tile).join('')}</div>`:''}`;
@@ -5139,10 +5139,10 @@ R.shop=()=>{const s=SHP();
   if(!s.pin)return `<section class="panel hlock"><div class="hli">🏪🔐</div><h3>${esc(s.nm)}</h3><div class="mut">لازم تختار رمز سري للمحل قبل ما تفتحه.</div><button class="btn full" style="margin-top:12px" onclick="A.shPinNew(true)">اختار الرمز</button></section>`;
   if(!shOpen())return `<section class="panel hlock"><div class="hli">🏪🔒</div><h3>${esc(s.nm)}</h3><div class="mut" style="font-size:13px;line-height:1.8">${SL('اكتب الرمز السري للمحل. بينقفل لحاله لما تطلع منه، والأرقام بتطلع مخفية.','Enter the shop PIN. It locks when you leave and numbers start hidden.')}</div><input type="password" inputmode="numeric" id="sh_pin" style="margin-top:12px" onkeydown="if(event.key==='Enter')A.shUnlock()" aria-label="الرمز" autocomplete="off"><div class="err" id="sh_err"></div><button class="btn full" onclick="A.shUnlock()">${SL('فتح','Open')}</button><button type="button" class="lnk" style="margin-top:8px" onclick="A.shForgot()">${SL('نسيت الرمز؟ افتح بباسورد البرنامج','Forgot? Use the app password')}</button></section>`;
   const T=SH_TABS.some(x=>x[0]===ST.shTab)?ST.shTab:'sum',C=shCalc();
-  return `<div class="shp" dir="${shEn()?'ltr':'rtl'}"><section class="mmhd"><div><b>🏪 ${esc(shEn()&&s.en?s.en:s.nm)}</b><span>${s.tx.length} ${SL('حركة','entries')} · ${s.bank.length} ${SL('سطر كشف','statement lines')}</span></div>
+  return `<div class="shp" dir="${shEn()?'ltr':'rtl'}"><div class="shtop"><section class="mmhd"><div><b>🏪 ${esc(shEn()&&s.en?s.en:s.nm)}</b><span>${s.tx.length} ${SL('حركة','entries')} · ${s.bank.length} ${SL('سطر كشف','statement lines')}</span></div>
    <div class="shtools"><button class="btn sec sm" onclick="A.shEye()" title="${SL('إظهار / إخفاء الأرقام','Show / hide numbers')}">${ST.shShow?'🙈 '+SL('أخفِ الأرقام','Hide'):'👁 '+SL('أظهر الأرقام','Show numbers')}</button><button class="btn sec sm" onclick="A.shLang()">${shEn()?'عربي':'English'}</button><button class="btn sec sm" onclick="A.shLock()">🔒 ${SL('اقفل','Lock')}</button></div></section>
    <div class="shadd"><button class="btn sm" onclick="A.shAdd('out')">＋ ${SL('مصروف','Expense')}</button><button class="btn sm" onclick="A.shAdd('in')">＋ ${SL('إيراد / بيع','Income / sale')}</button><button class="btn sec sm" onclick="A.shAdd('sal')">＋ ${SL('راتب','Salary')}</button><button class="btn sec sm" onclick="A.shAdd('tr')">⇄ ${SL('تحويل','Transfer')}</button><button class="btn sec sm" onclick="A.shAdd('cap')">🤝 ${SL('رأس مال / سحب','Capital / draw')}</button></div>
-   <div class="tabs shtabs">${SH_TABS.map(([k,i,a,e])=>`<span class="tab ${k===T?'on':''}" data-a="tab" data-t="shTab" data-v="${k}">${i} ${SL(a,e)}</span>`).join('')}</div>${SH_R[T](s,C)}</div>`};
+   <div class="tabs shtabs">${SH_TABS.map(([k,i,a,e])=>`<span class="tab ${k===T?'on':''}" data-a="tab" data-t="shTab" data-v="${k}">${i} ${SL(a,e)}</span>`).join('')}</div></div>${SH_R[T](s,C)}</div>`};
 const SH_R={};
 const shYears=s=>[...new Set(s.tx.map(t=>(t.d||'').slice(0,4)).filter(Boolean))].sort();
 const shYSel=(s,key,all)=>{const ys=shYears(s),cur=ST[key]||(all?'all':ys[ys.length-1]);return `<select onchange="ST.${key}=this.value;render()" class="shy">${all?`<option value="all" ${cur==='all'?'selected':''}>${SL('كل السنين','All years')}</option>`:''}${ys.map(y=>`<option ${y===cur?'selected':''}>${y}</option>`).join('')}</select>`};
@@ -5208,12 +5208,27 @@ A.shStUp=()=>{const i=document.createElement('input');i.type='file';i.accept='.x
   const n=shStMerge(rows),k=shAutoLinkRun();shSave();info(`${n} ${SL('سطر جديد انضاف','new lines added')} (${rows.length-n} ${SL('موجودين من قبل','already there')}). ${k?k+SL(' حركة انربطت تلقائياً.',' auto-linked.'):''}`,'🏦 '+SL('كشف البنك','Bank statement'))};i.click()};
 
 /* ---------- المصاريف والإيرادات ---------- */
-const shListTab=k=>(s,C)=>{const y=shCurY(s,k==='out'?'shYo':'shYi',true),fc=ST[k==='out'?'shCo':'shCi']||'';
-  const rows=s.tx.filter(t=>t.k===k&&(y==='all'||(t.d||'').startsWith(y))),byC={};rows.forEach(t=>byC[t.c]=(byC[t.c]||0)+t.a);
-  const sel=rows.filter(t=>!fc||t.c===fc).sort((a,b)=>(b.d||'').localeCompare(a.d||'')),tot=sel.reduce((x,t)=>x+t.a,0),plT=rows.filter(t=>!SH_NOPL.includes(t.c)).reduce((x,t)=>x+t.a,0);
-  return sumBox({l:(k==='out'?'💸 ':'💰 ')+(k==='out'?SL('المصاريف','Expenses'):SL('الإيرادات','Income'))+' '+(y==='all'?SL('كل السنين','all years'):y),v:SN(plT)+' '+s.cur,s:rows.length+' '+SL('حركة','entries')},[])+
-  `<section class="panel"><h3>${SL('حسب التصنيف','By category')} ${shYSel(s,k==='out'?'shYo':'shYi',true)}</h3><div class="shchips"><button class="sch ${!fc?'on':''}" onclick="ST.${k==='out'?'shCo':'shCi'}='';render()"><span>${SL('الكل','All')}</span></button>${Object.entries(byC).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<button class="sch ${fc===c?'on':''}" onclick="ST.${k==='out'?'shCo':'shCi'}='${c}';render()"><span>${esc(shCN(k,c))}</span><b>${SN(v,0)}</b>${SH_NOPL.includes(c)?'<i>'+SL('مش مصروف','not P&L')+'</i>':''}</button>`).join('')}</div></section>
-  <section class="panel"><h3>🧾 ${fc?esc(shCN(k,fc)):SL('كل الحركات','All entries')} (${sel.length}) · ${SN(tot)}</h3>${sel.length?shTxTable(sel.slice(0,ST.shMore||300))+(sel.length>(ST.shMore||300)?`<button class="btn sec sm" onclick="ST.shMore=(ST.shMore||300)+300;render()">${SL('عرض المزيد','Show more')}</button>`:''):`<span class="mut">${SL('ما في حركات.','No entries.')}</span>`}</section>`};
+/* فرز فرعي: الموظف / الحاوية / الطرف / مين دفع / السنة / الشهر */
+const SH_DIMS=[['em','👷','الموظف','Employee'],['ct','🚢','الحاوية','Container'],['pa','👤','الطرف','Party'],['by','✋','مين دفع','Paid by'],['y','📅','السنة','Year'],['m','🗓','الشهر','Month']];
+const SH_DPREF={sal:'em',staff:'em',cont:'ct',cexp:'ct',buy:'ct',rent:'pa'};
+function shDk(t,d){const v=d==='em'?(t.em?shEN(t.em):''):d==='ct'?(t.ct||''):d==='pa'?(t.pa||''):d==='by'?(t.by||''):d==='y'?(t.d||'').slice(0,4):(t.d||'').slice(0,7);return v||'—'}
+function shDimsFor(rows,y){return SH_DIMS.filter(([d])=>{if(d==='y')return y==='all';const ks=new Set(rows.map(t=>shDk(t,d)));if(d==='m')return y!=='all'&&ks.size>1;ks.delete('—');return ks.size>=1&&rows.some(t=>shDk(t,d)!=='—')&&(ks.size>1||rows.some(t=>shDk(t,d)==='—'))})}
+const shListTab=k=>(s,C)=>{const P=k==='out'?'o':'i',yk='shY'+P,ck='shC'+P,dk='shD'+P,vk='shV'+P,qk='shQ'+P,y=shCurY(s,yk,true),fc=ST[ck]||'',q=(ST[qk]||'').trim().toLowerCase();
+  const rows=s.tx.filter(t=>t.k===k&&(y==='all'||(t.d||'').startsWith(y))),byC={},nC={};rows.forEach(t=>{byC[t.c]=(byC[t.c]||0)+t.a;nC[t.c]=(nC[t.c]||0)+1});
+  const plT=rows.filter(t=>!SH_NOPL.includes(t.c)).reduce((x,t)=>x+t.a,0),cats=Object.entries(byC).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...cats.map(x=>Math.abs(x[1])));
+  let L1=rows.filter(t=>!fc||t.c===fc);const dims=fc?shDimsFor(L1,y):[];
+  let dim=dims.some(x=>x[0]===ST[dk])?ST[dk]:(dims.find(x=>x[0]===SH_DPREF[fc])||dims[0]||[''])[0];
+  const grp={};if(dim)L1.forEach(t=>{const g=shDk(t,dim),o=grp[g]||(grp[g]={v:0,n:0});o.v+=t.a;o.n++});
+  const gv=dim&&ST[vk]!=null&&grp[ST[vk]]?ST[vk]:'';
+  const sel=L1.filter(t=>(!gv||shDk(t,dim)===gv)&&(!q||((t.ds||'')+' '+(t.pa||'')+' '+(t.by||'')+' '+(t.em?shEN(t.em):'')+' '+(t.ct||'')).toLowerCase().includes(q))).sort((a,b)=>(b.d||'').localeCompare(a.d||'')),tot=sel.reduce((x,t)=>x+t.a,0);
+  const ds=sel.map(t=>t.d).filter(Boolean).sort(),base=gv?L1.reduce((x,t)=>x+t.a,0):fc?rows.reduce((x,t)=>x+t.a,0):0;
+  const ttl=[fc&&esc(shCN(k,fc)),gv&&esc(gv)].filter(Boolean).join(' › ')||SL('كل الحركات','All entries');
+  return `<section class="panel shflt"><div class="shfh"><h3>${k==='out'?'💸 '+SL('المصاريف','Expenses'):'💰 '+SL('الإيرادات والمبيعات','Income & sales')}</h3>${shYSel(s,yk,true)}<input class="shsq" placeholder="🔍 ${SL('بحث بالبيان أو الاسم','Search description or name')}" value="${esc(ST[qk]||'')}" onkeydown="if(event.key==='Enter'){ST.${qk}=this.value;render()}" onchange="ST.${qk}=this.value;render()"><span class="mut shtot">${SL('المجموع','Total')} <b>${SN(plT,0)}</b> · ${rows.length} ${SL('حركة','entries')}</span></div>
+   <div class="shcat"><button class="shc ${!fc?'on':''}" onclick="ST.${ck}='';ST.${vk}=null;ST.shMore=0;render()"><span>${SL('الكل','All')}</span><b>${SN(rows.reduce((x,t)=>x+t.a,0),0)}</b><small>${rows.length}</small></button>${cats.map(([c,v])=>`<button class="shc ${fc===c?'on':''} ${SH_NOPL.includes(c)?'np':''}" onclick="ST.${ck}=ST.${ck}==='${c}'?'':'${c}';ST.${vk}=null;ST.${dk}='';ST.shMore=0;render()"><span>${esc(shCN(k,c))}</span><b>${SN(v,0)}</b><small>${nC[c]} ${SL('حركة','')}${SH_NOPL.includes(c)?' · '+SL('مش مصروف','not P&L'):''}</small><i style="width:${Math.round(Math.abs(v)/mx*100)}%"></i></button>`).join('')}</div>
+   ${fc&&dims.length?`<div class="shsub"><div class="shdt">${SL('فرز','Split by')}: ${dims.map(([d,i,a2,e])=>`<span class="tab ${d===dim?'on':''}" onclick="ST.${dk}='${d}';ST.${vk}=null;render()">${i} ${SL(a2,e)}</span>`).join('')}</div>
+    <div class="shchips"><button class="sch ${!gv?'on':''}" onclick="ST.${vk}=null;render()"><span>${SL('الكل','All')}</span><b>${SN(L1.reduce((x,t)=>x+t.a,0),0)}</b></button>${Object.entries(grp).sort((a,b)=>dim==='y'||dim==='m'?b[0].localeCompare(a[0]):b[1].v-a[1].v).map(([g,o])=>`<button class="sch ${gv===g?'on':''}" onclick='ST.${vk}=${JSON.stringify(g).replace(/'/g,"\\u0027")};ST.shMore=0;render()'><span>${esc(g)}</span><b>${SN(o.v,0)}</b><i>${o.n}</i></button>`).join('')}</div></div>`:''}</section>
+  <section class="shres">${sumBox({l:'🧾 '+ttl,v:SN(tot)+' '+s.cur,s:sel.length+' '+SL('حركة','entries')+(ds.length?' · '+ds[0]+' → '+ds[ds.length-1]:'')},[{l:SL('متوسط الحركة','Average'),v:sel.length?SN(tot/sel.length,0):'—'},base?{l:SL('من المجموع','Share'),v:Math.round(tot/base*100)+'%'}:null,{l:SL('أكبر حركة','Largest'),v:sel.length?SN(Math.max(...sel.map(t=>t.a)),0):'—'}])}
+   <section class="panel">${sel.length?shTxTable(sel.slice(0,ST.shMore||300))+(sel.length>(ST.shMore||300)?`<button class="btn sec sm" onclick="ST.shMore=(ST.shMore||300)+300;render()">${SL('عرض المزيد','Show more')} (${sel.length-(ST.shMore||300)})</button>`:''):`<span class="mut">${SL('ما في حركات.','No entries.')}</span>`}</section></section>`};
 SH_R.out=shListTab('out');SH_R.in=shListTab('in');
 
 /* ---------- نموذج الإدخال الموحّد ---------- */
@@ -5308,6 +5323,24 @@ A.shRep=()=>{if(!ST.shShow)return info(SL('أظهر الأرقام أول (👁)
 document.head.insertAdjacentHTML('beforeend',`<style>.shp .shtools{display:flex;gap:6px;flex-wrap:wrap}.shadd{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.shtabs{flex-wrap:wrap}.shdet{font-size:11.5px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .shkv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.shkv div{background:var(--sunk);border-radius:10px;padding:8px 10px}.shkv small{display:block;color:var(--mut);font-size:12px}.shkv b{font-family:var(--fh);font-size:16px}
 .shchips{display:flex;flex-wrap:wrap;gap:6px}.shchips .sch.on{outline:2px solid var(--acc)}.shal div{padding:3px 0}.shal .bad{color:var(--neg)}.shal .warn,.warnc{color:var(--amb)}.shgap td{background:var(--warn-bg)}.shset{display:flex;flex-wrap:wrap;gap:8px}.shy{width:auto;display:inline-block;margin-inline-start:8px;padding:2px 6px}</style>`);
+
+/* تثبيت رأس المحل تحت رأس البرنامج */
+function shStick(){const p=document.querySelector('.shp');if(!p)return;const h=[document.querySelector('#mtop'),document.querySelector('#app main .top')].find(e=>e&&e.offsetHeight&&getComputedStyle(e).position==='sticky');const t=h?h.offsetHeight:0,st=p.querySelector('.shtop');p.style.setProperty('--shT',t+'px');p.style.setProperty('--shH',(st?st.offsetHeight:0)+'px')}
+{const o=render;render=function(){const r=o.apply(this,arguments);if(page==='shop')requestAnimationFrame(shStick);return r};addEventListener('resize',()=>{if(page==='shop')shStick()})}
+/* البرنامج بيفتح والمبالغ مخفية دايماً */
+{const en=A.enter;A.enter=function(){const r=en.apply(this,arguments);try{hidSet(true,true)}catch(e){}return r}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.shtop{position:sticky;top:var(--shT,0px);z-index:16;background:var(--bg);padding:6px 0 4px;margin-top:-6px}.shtop .mmhd{margin-bottom:0}.shtop .shadd{margin:6px 0}.shtop .shtabs{margin-bottom:0}
+.shp th{top:calc(var(--shT,0px) + var(--shH,0px))}
+.shflt .shfh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.shflt .shfh h3{margin:0}.shsq{flex:1;min-width:160px;max-width:320px}.shtot{margin-inline-start:auto;font-size:12.5px}.shtot b{color:var(--ink,inherit)}
+.shcat{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px}
+.shc{position:relative;overflow:hidden;text-align:start;border:1px solid var(--line);background:var(--card,var(--bg));border-radius:12px;padding:8px 10px 10px;cursor:pointer;font:inherit;color:inherit;display:flex;flex-direction:column;gap:1px;transition:border-color .15s,box-shadow .15s}
+.shc:hover{border-color:var(--acc)}.shc span{font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shc b{font-size:16px}.shc small{font-size:11px;color:var(--mut)}
+.shc i{position:absolute;bottom:0;inset-inline-start:0;height:3px;background:var(--acc);opacity:.55}.shc.on{border-color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}.shc.on i{opacity:1}.shc.np{border-style:dashed}
+.shsub{margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--acc) 6%,transparent)}.shdt{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12.5px;color:var(--mut)}.shdt .tab{cursor:pointer}
+.shsub .sch i{font-style:normal;font-size:11px;color:var(--mut)}.shres .sumbox{margin-bottom:10px}
+body.hid .shc b{filter:blur(7px);user-select:none}
+</style>`);
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -5626,7 +5659,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L91';
+const APP_VER='L92';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
