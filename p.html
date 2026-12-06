@@ -8,7 +8,7 @@ setTimeout(function(){var b=document.getElementById('lbox');if(!b||b.textContent
  b.innerHTML='<h1 style="margin:0 0 8px">Jourish</h1><p>البرنامج ما اشتغل على هالجهاز. صوّر هالشاشة وابعتها.</p><div dir="ltr" style="font:12px monospace;background:#f1ede8;color:#333;padding:8px;border-radius:8px;word-break:break-all">'+(window.__bootErr.join('<br>')||'no error; boot did not finish')+'<br>UA: '+navigator.userAgent+'</div><button style="margin-top:10px;padding:10px 14px;border-radius:10px;border:0;background:#7a1f33;color:#fff;font:inherit" onclick="location.reload()">إعادة المحاولة</button>'},8000);
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Jourish Life</title>
+<title>الموقع الرسمي</title>
 <meta name="theme-color" content="#7a1f33">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Jourish Life"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -543,13 +543,13 @@ async function boot(){
   if(FH&&FSA){screenLogin();try{if(await FH.queryPermission({mode:'readwrite'})==='granted')remTry()}catch(e){}}else screenWelcome();
 }
 function screenWelcome(){
-  L(`<h1>Jourish Life</h1><p>حياتي وحساباتي – بيانات مشفّرة</p>${location.protocol==="file:"?'<div class="note" style="background:var(--bad-bg);border-color:var(--bad-line)">⚠️ <b>هذي النسخة المحلية القديمة.</b> استخدم الرابط: <b dir="ltr">latayfeh.github.io/jourish/p.html</b></div>':""}
+  L(`<h1 class="sitenm">الموقع الرسمي</h1><p>حساباتي وأملاكي – بيانات مشفّرة</p>${location.protocol==="file:"?'<div class="note" style="background:var(--bad-bg);border-color:var(--bad-line)">⚠️ <b>هذي النسخة المحلية القديمة.</b> استخدم الرابط: <b dir="ltr">latayfeh.github.io/jourish/p.html</b></div>':""}
   <button class="btn full" onclick="useDbx()">☁️ ${dbxLinked()?'فتح من Dropbox':'ربط مع Dropbox'} ${FSA?'':'(للجوال)'}</button>
   ${FSA?`<button class="btn sec full" onclick="A.openFile()">📁 فتح ملف من الكمبيوتر (Jourish_Personal.data)</button>`:'<div class="note">على الجوال استخدم Dropbox. فتح الملفات مباشرة يشتغل على Chrome وEdge في الكمبيوتر بس.</div>'}
   <button class="lnk" onclick="screenCreate()">إنشاء قاعدة بيانات جديدة</button><div class="err" id="err"></div>`);
 }
 function screenLogin(){
-  L(`<h1>Jourish Life</h1><p>أدخل الباسورد لفتح حياتك وحساباتك</p>${location.protocol==="file:"?'<div class="note" style="background:var(--bad-bg);border-color:var(--bad-line)">⚠️ <b>هذي النسخة المحلية القديمة.</b> بياناتك الحين في Dropbox، واستخدم الرابط: <b dir="ltr">latayfeh.github.io/jourish/p.html</b>. أي تعديل هنا ما يوصل للجوال.</div>':""}${MODE==='dbx'?'<div class="pill" style="display:inline-block;margin-bottom:6px">☁️ متصل بـ Dropbox</div>':''}
+  L(`<h1 class="sitenm">الموقع الرسمي</h1><p>أدخل الباسورد لفتح حساباتك</p>${location.protocol==="file:"?'<div class="note" style="background:var(--bad-bg);border-color:var(--bad-line)">⚠️ <b>هذي النسخة المحلية القديمة.</b> بياناتك الحين في Dropbox، واستخدم الرابط: <b dir="ltr">latayfeh.github.io/jourish/p.html</b>. أي تعديل هنا ما يوصل للجوال.</div>':""}${MODE==='dbx'?'<div class="pill" style="display:inline-block;margin-bottom:6px">☁️ متصل بـ Dropbox</div>':''}
   <label>الباسورد</label><input type="password" id="pw" autofocus onkeydown="if(event.key=='Enter')A.login()">
   <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:400"><input type="checkbox" id="trust" style="width:auto"> تذكّرني على هذا الجهاز ${REM_DAYS} يوم (جهازك الشخصي بس)</label><span id="pkslot"></span>
   <button class="btn full" onclick="A.login()">دخول</button><div class="err" id="err"></div>
@@ -1053,6 +1053,7 @@ function migrate(){
 
 /* ========= أدوات ========= */
 const cfgS=()=>S.settings;
+const siteNm=()=>{let n='';try{n=(S&&S.settings&&S.settings.siteName)||localStorage.getItem('jl_name')||''}catch(e){}return n||'الموقع الرسمي'};
 const ctry=c=>(cfgS().countries||{})[c]||c||'';
 const acct=id=>S.accounts.find(a=>a.id===id),person=id=>S.people.find(p=>p.id===id);
 const ACC_KINDS=['حساب جاري','توفير','بطاقة ائتمان','بطاقة مسبقة الدفع','وديعة','نقد','أخرى'];
@@ -1343,7 +1344,7 @@ function buildNav(){
   const a=k=>{if(k==='hb')return `<a href="./#dash" id="n_hb" title="بيفتح بالرقم السري تبع الحبايل"><span class="navi">🏗</span><span>الحبايل (البناية)</span><em>🔒</em></a>`;const pg=PAGES.find(x=>x[0]===k);if(!pg)return '';const m=pg[1].match(/^(\S+)\s(.+)$/);const b=navBadge(k);
     return `<a data-a="go" data-v="${k}" id="n_${k}" class="${page===k?'on':''}"><span class="navi">${m[1]}</span><span>${m[2]}</span>${b?`<em>${b}</em>`:''}</a>`};
   let cl={};try{cl=JSON.parse(localStorage.getItem('jl_navc')||'{}')}catch(e){}
-  $('#nav').innerHTML=`<div class="brand"><i>ج</i><div><b>Jourish Life</b><small>حياتي وحساباتي</small></div></div>`+
+  $('#nav').innerHTML=`<div class="brand"><i>ج</i><div><b class="sitenm">${esc(siteNm())}</b><small>حساباتي وأملاكي</small></div></div>`+
     (()=>{const og=UI.navOpen!==undefined?UI.navOpen:navGroupOf(page);return NAVG.map(([g,ks,col])=>{if(!g)return `<div class="ntop">${ks.map(a).join('')}</div>`;const act=ks.includes(page),open=og===g,m=g.match(/^(\S+)\s(.+)$/);
       return `<div class="ngrp ${act?'act':''} ${open?'open':''}" style="--gc:${col}"><button type="button" class="grpb" aria-expanded="${open}" onclick="A.navT('${g}')"><span class="gi">${m?m[1]:''}</span><span class="gl">${m?m[2]:g}</span>${act&&!open?'<span class="gd"></span>':''}<i>‹</i></button><div class="grpw ${open?'':'hide'}">${ks.map(a).join('')}</div></div>`}).join('')})();
 }
@@ -1354,7 +1355,7 @@ window.addEventListener('hashchange',()=>{if(!S)return;const p=location.hash.sli
 function render(){setTimeout(mbarRender,0);setTimeout(tnavRender,0);setTimeout(()=>{if(S){mtopRender();pkLocks();appBadge()}},0);if(S&&S.people){pNos();regSync()}
   if(!S)return;buildNav();
   const ttl=PAGES.find(p=>p[0]===page)[1].replace(/^\S+\s/,''),sub=PSUB();
-  document.title=(sub?sub+' · ':'')+ttl+' · Jourish Life';
+  document.title=(sub?sub+' · ':'')+ttl+' · '+siteNm();
   $('#crumb').innerHTML=(page==='dash'?'':`<a data-a="go" data-v="dash">الرئيسية</a><span class="sl">/</span>`)+(sub?`<a onclick="ST.person=null;ST.acct=null;ST.prop=null;ST.mem=null;render()">${esc(ttl)}</a><span class="sl">/</span><h1 id="ptitle">${esc(sub)}</h1>`:`<h1 id="ptitle">${esc(ttl)}</h1>`);
   $('#backb').style.visibility=page==='dash'?'hidden':'visible';
   const ps=$('#phsel'),uc=usedCountries();ps.innerHTML=`<option value="">🌍 كل البلدان</option>`+uc.map(c=>`<option value="${c}" ${ST.ctry===c?'selected':''}>🌍 ${esc(ctry(c))}</option>`).join('');ps.value=ST.ctry||'';ps.classList.toggle('act',!!ST.ctry);
@@ -6111,6 +6112,81 @@ A.lockCfg=async()=>{if(!(await pinAsk('تعديل قائمة الأقسام ال
 if(typeof tileInfo==='function'){const o=tileInfo;tileInfo=k=>lkOn(k)&&!pinOpen()?'🔒 محمي':o(k)}
 document.head.insertAdjacentHTML('beforeend',`<style>.lkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:10px;max-height:52vh;overflow:auto}.lkg{border:1px solid var(--line);border-radius:12px;padding:8px 10px}.lkg>b{display:block;font-size:13px;margin-bottom:4px}.lkc{display:flex;gap:6px;align-items:center;font-weight:400;font-size:13px;padding:3px 0;cursor:pointer}.lkc input{width:auto}</style>`);
 
+/* ========= ✏️ L123: اسم الموقع (بينحفظ ببياناتك المشفّرة مش بالكود) ========= */
+const SITE_DEF='الموقع الرسمي';
+function siteSync(){const n=siteNm();try{if(S&&cfgS().siteName)localStorage.setItem('jl_name',cfgS().siteName)}catch(e){}document.querySelectorAll('.sitenm').forEach(e=>e.textContent=n)}
+A.siteName=async()=>{const r=await askForm('✏️ اسم الموقع',[{k:'n',l:'الاسم اللي بيطلع فوق بالقائمة وبشاشة الدخول وبالحبايل',t:'text',req:1,v:cfgS().siteName||SITE_DEF+' - '}],{ok:'حفظ'});if(!r)return;cfgS().siteName=String(r.n).trim()||SITE_DEF;save();siteSync();render();toast('✓ تغيّر اسم الموقع')};
+A.siteDef=()=>{cfgS().siteName=SITE_DEF;save();siteSync();render()};
+{const o=R.dash;R.dash=(...a)=>(S&&!cfgS().siteName?`<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">✏️ سمّي موقعك: الاسم بيطلع فوق بالقائمة وبشاشة الدخول وبالحبايل.<span style="flex:1"></span><button class="btn sm" onclick="A.siteName()">اكتب الاسم</button><button class="btn sec sm" onclick="A.siteDef()">خليه «${SITE_DEF}»</button></div>`:'')+o(...a)}
+{const o=R.settings;R.settings=(...a)=>{const h=o(...a);return ST.stab==='security'?`<section class="panel" style="margin-bottom:10px"><h3>✏️ اسم الموقع</h3><div class="mut" style="font-size:13px">${esc(siteNm())}</div><div class="tool" style="margin:8px 0 0"><button class="btn sm" onclick="A.siteName()">✏️ غيّر الاسم</button></div></section>`+h:h}}
+{const o=render;render=function(){const r=o.apply(this,arguments);try{siteSync()}catch(e){}return r}}
+try{siteSync()}catch(e){}
+
+/* ========= 🏛 L123: بنوك الحبايل بتنتقل للحسابات هون، والحبايل بتعرض الأرصدة من هون =========
+   الحركات القديمة ما بتنمسح من الحبايل، بتضل أرشيف للقراءة. المكررة (نفس الحساب والاتجاه والمبلغ والتاريخ ±3 أيام) ما بتنضاف.
+   «حافظ على الأرصدة»: الرصيد الافتتاحي بيتعدّل بعكس مجموع المنقول، فالرصيد الحالي ما بيتغيّر. */
+function hbAccBal(H,id){const a=(((H.settings||{}).accounts)||[]).find(x=>x.id===id)||{};let b=+a.open||0;
+  (H.bank||[]).forEach(m=>{const v=+m.amt||0;if(m.type==='xfer'){if(m.acc===id)b-=v;if(m.toAcc===id)b+=+m.toAmt||v}else if(m.acc===id)b+=m.type==='in'?v:-v});return Math.round(b*1000)/1000}
+const hbbGuess=ha=>{const L=S.accounts.filter(a=>a.cur===ha.cur),w=nz(ha.name||'').split(/[\s–-]+/).filter(x=>x.length>2&&!/^(بنك|البنك|حساب|دينار|دولار|شيقل)$/.test(x));return (L.find(a=>w.some(t=>nz(accFull(a)).includes(t)))||(L.length===1?L[0]:null)||{}).id||''};
+function hbbPlan(H,map){const used=new Set(),out=[];
+  [...(H.bank||[])].sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(m=>{const fa=map[m.acc]&&acct(map[m.acc]),ta=m.type==='xfer'&&map[m.toAcc]&&acct(map[m.toAcc]);if(!fa&&!ta)return;
+    let k,a,amt,b=null,amt2=0;
+    if(m.type==='xfer'&&fa&&ta){k='x';a=fa;amt=+m.amt||0;b=ta;amt2=+m.toAmt||amt}
+    else if(m.type==='xfer'){if(fa){k='o';a=fa;amt=+m.amt||0}else{k='i';a=ta;amt=+m.toAmt||+m.amt||0}}
+    else{k=m.type==='in'?'i':'o';a=fa;amt=+m.amt||0}
+    const L={m,k,a:a.id,amt,b:b&&b.id,amt2,date:m.date||'',desc:m.desc||m.party||'حركة بنك الحبايل',st:'new',on:true};
+    if(m.lifeRef){L.st='life';L.on=false}
+    else if(S.tx.some(t=>t.hbMove===m.id)){L.st='done';L.on=false}
+    else{const sg=k==='i'?'to':'frm',d0=new Date(L.date).getTime();const t=L.date&&S.tx.find(t=>!used.has(t.id)&&t[sg]&&t[sg].kind==='acct'&&t[sg].id===a.id&&Math.abs((+t[sg].amt||0)-amt)<0.01&&t.date&&Math.abs(new Date(t.date).getTime()-d0)<=3*864e5);
+      if(t){used.add(t.id);L.st='dup';L.on=false;L.dup=t.id}}
+    out.push(L)});return out}
+function hbbApply(lines,keep){const p=hbParty(),batch='hbb'+uid(),d={};let n=0;
+  lines.filter(l=>l.on&&(l.st==='new'||l.st==='dup')).forEach(l=>{const a=acct(l.a);if(!a)return;const leg={kind:'acct',id:a.id,amt:l.amt,cur:a.cur};
+    const t={id:uid(),date:l.date||today(),desc:l.desc,note:'منقولة من بنك الحبايل'+(l.m.party?' · '+l.m.party:''),cat:'',fee:0,imp:batch,hbMove:l.m.id,rate:1};
+    if(l.k==='x'){const b=acct(l.b);t.type='t_acct';t.frm=leg;t.to={kind:'acct',id:b.id,amt:l.amt2,cur:b.cur};t.rate=l.amt?Math.round(l.amt2/l.amt*1e6)/1e6:1;d[b.id]=(d[b.id]||0)+l.amt2;d[a.id]=(d[a.id]||0)-l.amt}
+    else if(l.k==='i'){t.type='t_recv';t.to=leg;t.frm={kind:'party',id:p.id,amt:l.amt,cur:a.cur};d[a.id]=(d[a.id]||0)+l.amt}
+    else{t.type='t_pay';t.frm=leg;t.to={kind:'party',id:p.id,amt:l.amt,cur:a.cur};d[a.id]=(d[a.id]||0)-l.amt}
+    t.aed=Math.round(toAED(l.amt,a.cur,t.date)*100)/100;S.tx.push(t);n++});
+  if(keep)Object.keys(d).forEach(id=>{const a=acct(id);if(a)a.open=Math.round(((+a.open||0)-d[id])*1000)/1000});
+  return{n,batch,d}}
+const lifeBankList=()=>{const m=(LK().hababil||{}).bankMap||{};return [...new Set(Object.values(m))].map(acct).filter(Boolean).map(a=>({id:a.id,name:accFull(a),cur:a.cur,bal:Math.round(accBal(a)*1000)/1000,stmt:a.stmtBal!=null?{bal:a.stmtBal,date:a.stmtDate||''}:null}))};
+async function hbBankPush(force){const h=LK().hababil;if(!h||!h.key||!h.bankMap||MODE!=='dbx'||!navigator.onLine)return;const L=lifeBankList(),k=JSON.stringify(L);
+  if(k===UI.hbbK||(!force&&Date.now()-(UI.hbbT||0)<60000))return;UI.hbbT=Date.now();
+  const o=await hbOpen();if(JSON.stringify((o.H.lifeBank||{}).list)!==k){o.H.lifeBank={at:new Date().toISOString(),list:L};await hbSave(o)}UI.hbbK=k}
+A.hbbPush=async()=>{toast('جاري التحديث…');UI.hbbK=null;try{await hbBankPush(1);toast('✓ انحدّثت أرصدة البنك بالحبايل')}catch(e){toast(hbErr(e),null,1)}};
+{const o=A.hbGo;A.hbGo=async(...a)=>{try{await Promise.race([hbBankPush(1),new Promise(r=>setTimeout(r,4000))])}catch(e){}return o(...a)}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S)hbBankPush(0).catch(()=>{})});
+/* بعد النقل: «حساب الحبايل» ما بيطلع كوجهة للدفعات من هون */
+{const o=hbNamesOf;hbNamesOf=H=>{const r=o(H);if(H&&H.settings&&H.settings.bankLife)r.acc=[];return r}}
+A.hbBank=async()=>{if(MODE!=='dbx')return info('نقل بنوك الحبايل بيشتغل من الرابط على الإنترنت (مع Dropbox).');const h=LK().hababil;if(!h||!h.key)return A.hbLink();
+  toast('جاري قراءة بنوك الحبايل…');let o;try{o=await hbOpen()}catch(e){return toast(hbErr(e),null,1)}hbbStart(o)};
+function hbbStart(o){const HA=((o.H.settings||{}).accounts)||[];if(!HA.length)return info('ما فيه حسابات بنك بالحبايل.');const pm=(LK().hababil||{}).bankMap||{},keep=UI.hbb?UI.hbb.keep!==false:true;UI.hbb={o,HA,keep};
+  dlg(`<form id="hbbf"><div class="dhd"><h3>🏛 نقل بنوك الحبايل للحسابات</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <div class="note">اختار لكل حساب بالحبايل الحساب المقابل إله هون (نفس العملة). الخطوة الجاية بتوريك الحركات قبل أي تغيير: الجديدة بتنضاف، والمكررة ما بتنضاف. ما بينمسح شي من الحبايل.</div>
+   ${HA.map(a=>{const opt=accSorted().filter(x=>x.cur===a.cur),g=pm[a.id]||hbbGuess(a);return `<div class="hbbr"><span><b>🏛 ${esc(a.name)}</b><small>${esc(a.cur)} · ${(o.H.bank||[]).filter(m=>m.acc===a.id||m.toAcc===a.id).length} حركة · رصيده بالحبايل ${fmt(hbAccBal(o.H,a.id))}</small></span><select data-hba="${a.id}"><option value="">— ما تنقل</option>${opt.map(x=>`<option value="${x.id}" ${g===x.id?'selected':''}>${esc(accFull(x))} · ${fmt(accBal(x))}</option>`).join('')}</select></div>`}).join('')}
+   <label class="lkc" style="margin-top:10px"><input type="checkbox" id="hbb_keep" ${keep?'checked':''}> حافظ على الأرصدة الحالية زي ما هي (الحركات القديمة بتنضاف كتاريخ بدون ما تغيّر الرصيد)</label>
+   <div class="dft"><button class="btn" type="submit">التالي: معاينة ←</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div></form>`);
+  $('#hbbf').onsubmit=ev=>{ev.preventDefault();const map={};document.querySelectorAll('[data-hba]').forEach(s=>{if(s.value)map[s.dataset.hba]=s.value});if(!Object.keys(map).length)return toast('اختار حساب واحد على الأقل');
+    UI.hbb.map=map;UI.hbb.keep=$('#hbb_keep').checked;UI.hbb.lines=hbbPlan(o.H,map);hbbPreview()}}
+const hbbOnN=()=>UI.hbb.lines.filter(l=>l.on&&(l.st==='new'||l.st==='dup')).length;
+function hbbPreview(){const U=UI.hbb,c=s=>U.lines.filter(l=>l.st===s).length;
+  const rows=U.lines.map((l,k)=>`<tr><td>${l.st==='new'||l.st==='dup'?`<input type="checkbox" style="width:auto" ${l.on?'checked':''} onchange="UI.hbb.lines[${k}].on=this.checked;$('#hbb_n').textContent=hbbOnN()">`:''}</td><td style="white-space:nowrap">${esc(l.date)}</td><td>${esc(accLabel(acct(l.a)))}${l.b?' ⇄ '+esc(accLabel(acct(l.b))):''}</td><td style="max-width:240px">${esc(l.desc)}</td><td class="n ${l.k==='i'?'pos':'neg'}">${l.k==='i'?'+':'−'}${fmt(l.amt)}</td><td>${{new:'➕ جديدة',dup:'<span class="mut">↺ مكررة (موجودة هون)</span>',done:'<span class="mut">✓ منقولة من قبل</span>',life:'<span class="mut">✓ أصلها من هون</span>'}[l.st]}</td></tr>`).join('');
+  dlg(`<div class="dhd"><h3>🏛 معاينة النقل</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <div class="note">➕ جديدة: <b>${c('new')}</b> · ↺ مكررة: <b>${c('dup')}</b> · ✓ منقولة أو أصلها من هون: <b>${c('done')+c('life')}</b>. ${U.keep?'الأرصدة الحالية بتضل زي ما هي.':'<b>الأرصدة رح تتغيّر</b> بمجموع الحركات المنقولة.'}</div>
+   <div class="xt" style="overflow:auto;max-height:46vh;border:1px solid var(--line);border-radius:12px"><table style="min-width:100%"><thead><tr><th></th><th>التاريخ</th><th>الحساب</th><th>البيان</th><th class="n">المبلغ</th><th>الحالة</th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="mut">ما فيه حركات</td></tr>'}</tbody></table></div>
+   <div class="mut" style="font-size:12px;margin-top:6px;line-height:1.7">الحركات بتنسجّل على «${esc(HB_NAME)}»: الطالع من البنك = حطّيته بالبناية، والداخل = رجعلك منها. بعد النقل صفحة البنك بالحبايل بتصير للعرض بس وبتاخذ أرصدتها من هون.</div>
+   <div class="dft"><button class="btn" id="hbb_go" onclick="A.hbbDo()">✓ انقل <span id="hbb_n">${hbbOnN()}</span> حركة وكمّل</button><button class="btn sec" onclick="hbbStart(UI.hbb.o)">→ رجوع</button><button class="btn sec" onclick="dlgCancel()">إلغاء</button></div>`)}
+A.hbbDo=async()=>{const U=UI.hbb;if(!U)return;const b=$('#hbb_go');if(b)b.disabled=true;const snap=JSON.stringify(S);
+  const r=hbbApply(U.lines,U.keep);LK().hababil.bankMap=U.map;const o=U.o,mp={};Object.keys(U.map).forEach(k=>{const a=acct(U.map[k]);if(a)mp[k]={id:a.id,name:accFull(a)}});
+  o.H.settings=o.H.settings||{};o.H.settings.bankLife={at:today(),map:mp};o.H.lifeBank={at:new Date().toISOString(),list:lifeBankList()};
+  try{await hbSave(o)}catch(e){S=JSON.parse(snap);if(b)b.disabled=false;return toast(hbErr(e)+' ما انتقل شي.',null,1)}
+  UI.hbbK=JSON.stringify(o.H.lifeBank.list);LK().hababil.names=hbNamesOf(o.H);UI.hbb=null;dlgClose();save();render();
+  info(`انتقلت ${r.n} حركة من بنوك الحبايل.${U.keep?' الأرصدة الحالية ضلّت زي ما هي.':''} بالحبايل صارت صفحة البنك للعرض بس وبتاخذ أرصدتها من هون. الخطوة الجاية: طابق كل حساب على رصيد آخر كشف (⚖️ المطابقة) للتأكد.`,'✓ تم النقل')};
+{const o=R.projects;R.projects=(...a)=>{const h=LK().hababil;if(!h||!h.key)return o(...a);const m=h.bankMap;
+  return `<section class="panel" style="margin-bottom:12px"><h3>🏛 بنوك الحبايل</h3>${m?`<div class="mut" style="font-size:13px;line-height:1.8">البنك صار هون بس، والحبايل بتعرض هالأرصدة: ${lifeBankList().map(x=>esc(x.name)+' <b>'+fmt(x.bal)+' '+esc(x.cur)+'</b>').join(' · ')}</div><div class="tool" style="margin-top:8px"><button class="btn sm" onclick="A.hbbPush()">🔄 حدّث الأرصدة بالحبايل هلأ</button><button class="btn sec sm" onclick="A.hbBank()">🏛 نقل حركات جديدة</button></div>`
+   :`<div class="mut" style="font-size:13px;line-height:1.8">انقل حركات بنوك الحبايل (البنك العربي، بنك فلسطين…) لحساباتك هون، بدون تكرار ومع الحفاظ على الأرصدة. بعدها البنك بيصير بمكان واحد، والحبايل بتعرض الأرصدة من هون.</div><div class="tool" style="margin-top:8px"><button class="btn" onclick="A.hbBank()">🏛 ابدأ النقل</button></div>`}</section>`+o(...a)}}
+document.head.insertAdjacentHTML('beforeend',`<style>.hbbr{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px dashed var(--line)}.hbbr>span{flex:1;min-width:180px}.hbbr small{display:block;color:var(--mut);font-size:11.5px}.hbbr select{flex:1;min-width:220px}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -6202,7 +6278,7 @@ async function pkRenew(){const p=await idbGet('pk');if(p&&p.mode==='dev'){p.exp=
 const pkErr=e=>{const n=e&&e.name,m=e&&e.message;return m==='exp'?'مرّت 30 يوم بدون استعمال. اكتب الباسورد مرة وبترجع البصمة تشتغل.':n==='NotAllowedError'?'انلغت البصمة أو خلص الوقت. جرّب مرة ثانية.':n==='InvalidStateError'?'في مفتاح قديم على هالجهاز. شيله من إعدادات الجهاز (كلمات المرور / Passkeys) وجرّب.':n==='SecurityError'?'لازم تفتح البرنامج من رابطه الأصلي.':n==='NotSupportedError'?'هالجهاز ما بيدعم مفاتيح المرور.':'ما زبطت البصمة: '+(m||n||e)};
 /* كل خطوة بيسبقها كبسة منك، لأن آيفون بيرفض طلب البصمة بدون كبسة مباشرة */
 async function pkAsk(raw){
-  const plat=await pkSupported(),app=document.title.includes('Life')?'Jourish Life':'Jourish Home';
+  const plat=await pkSupported(),app='Jourish Life';
   if(!(await ask(plat?'اضغط الزر، وبعدها حط إصبعك أو وجهك (أو رمز Windows Hello على الكمبيوتر).':'هالجهاز ما فيه بصمة مفعّلة. اضغط الزر وبتقدر تستعمل جوالك (بصورة QR) أو مفتاح أمان. وعلى ويندوز الأحسن تفعّل Windows Hello أول: الإعدادات ← الحسابات ← خيارات تسجيل الدخول.',{title:'🔐 سجّل بصمتك أو وجهك',ok:'سجّل الآن'})))return false;
   const salt=pkRnd(32);let c;
   try{c=await navigator.credentials.create({publicKey:{challenge:pkRnd(32),rp:{name:'Jourish'},user:{id:pkRnd(16),name:app,displayName:app},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
@@ -6428,7 +6504,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L122';
+const APP_VER='L123';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;

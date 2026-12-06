@@ -354,7 +354,7 @@ body.fit #page>.tw.fitw th{top:0}
   <main>
     <div class="top">
       <button class="icob mob" onclick="$('#nav').classList.toggle('open')" aria-label="القائمة">☰</button>
-      <button class="icob" id="backb" onclick="history.back()" title="رجوع" aria-label="رجوع">›</button><a class="btn sec sm" id="t_life" href="p.html" title="ارجع لبرنامجي الشخصي" style="white-space:nowrap;text-decoration:none">↩ حياتي</a>
+      <button class="icob" id="backb" onclick="history.back()" title="رجوع" aria-label="رجوع">›</button><a class="btn sec sm" id="t_life" href="p.html" title="ارجع لبرنامجي الشخصي" style="white-space:nowrap;text-decoration:none">↩ الموقع الرسمي</a>
       <div class="crumb" id="crumb"><h1 id="ptitle"></h1></div>
       <button class="sbtn" onclick="A.search()" aria-label="بحث">🔍 <span>ابحث عن أي شي…</span><kbd>Ctrl K</kbd></button>
       <select id="phsel" onchange="ST.ph=this.value;render()" title="فلتر المرحلة: يطبَّق على كل الصفحات والتقارير" aria-label="المرحلة"></select>
@@ -1015,7 +1015,7 @@ function navBadge(p){try{
 function buildNav(){
   const a=k=>{const pg=PAGES.find(x=>x[0]===k);if(!pg)return '';const m=pg[1].match(/^(\S+)\s(.+)$/);const b=navBadge(k);
     return `<a data-a="go" data-v="${k}" id="n_${k}" class="${page===k?'on':''}"><span class="navi">${m[1]}</span><span>${m[2]}</span>${b?`<em>${b}</em>`:''}</a>`};
-  $('#nav').innerHTML=`<div class="brand"><i>ج</i><div><b>Jourish Home</b><small>مشروع الحبايل</small></div></div><a href="p.html" id="n_life" style="background:color-mix(in srgb,var(--pri) 25%,transparent);margin-bottom:6px"><span class="navi">↩</span><span>حياتي (الشخصي)</span></a>`+
+  $('#nav').innerHTML=`<div class="brand"><i>ج</i><div><b>Jourish Home</b><small>مشروع الحبايل</small></div></div><a href="p.html" id="n_life" style="background:color-mix(in srgb,var(--pri) 25%,transparent);margin-bottom:6px"><span class="navi">↩</span><span>الموقع الرسمي</span></a>`+
     NAVG.map(([g,ks])=>(g==='sep'?'<div class="sep"></div>':g?`<div class="grp">${g}</div>`:'')+ks.map(a).join('')).join('');
 }
 const PSUB=()=>{
@@ -1187,7 +1187,7 @@ A.pay=(lk,vid)=>{
   if(!S.vendors.length)return info('أضف معلم أول من صفحة المعلمين');
   const old=lk?payParts(lk):[];const ex=(old.find(p=>p.t==='expenses')||{}).x||{},vl=(old.find(p=>p.t==='vledger')||{}).x||{};
   const v0=vl.vendor||vid||ST.vend||S.vendors[0].id;
-  const so=paySrcOpts(),grp=[...new Set(so.map(o=>o.g))],ilsAcc=ACC().find(a=>a.cur==='ILS');
+  const so=paySrcOpts(),grp=[...new Set(so.map(o=>o.g))],ilsAcc=BL()?null:ACC().find(a=>a.cur==='ILS');
   const srcDef=ex.srcKey||UI.lastSrc||(ilsAcc?'acc:'+ilsAcc.id:(so[0]||{}).v);
   const cur=ex.cur||'ILS';UI.payLk=lk||'';
   $('#modal').innerHTML=`<div class="mod" onclick="if(event.target===this)closeM()"><div role="dialog" aria-modal="true" style="max-width:680px"><div class="dhd"><h3>${lk?'✏️ تعديل دفعة':'💳 دفعة لمعلم'}</h3><button type="button" class="x" onclick="closeM()" aria-label="إغلاق">✕</button></div>
@@ -2161,11 +2161,11 @@ A.newMenu=ev=>{ev.stopPropagation();const d=$('#newdrop');
   d.innerHTML=it.filter(x=>x[3]!=='vault'||V).map(x=>`<button type="button" onclick="A.newPick('${x[0]}')">${x[1]} <span>${x[2]}</span></button>`).join('');d.classList.toggle('hide')};
 A.newPick=t=>{$('#newdrop').classList.add('hide');if(t==='pay')return A.pay();if(t==='mv')return A.mv();if(t==='entry')return go('entry');if(t==='rent')return A.mv(null,{k:'rent'});if(t==='cust')return A.mv(null,{t:'cust:'+(ST.cust||cfgS().custodians[0]||'')});if(t==='vledger'&&!S.vendors.length)return info('أضف معلم أول من صفحة المعلمين');C[t].add()};
 document.addEventListener('click',()=>{const d=$('#newdrop');if(d)d.classList.add('hide')});
-/* ========= 🔐 الرمز السري الموحّد مع حياتي (v46) =========
-   لما تفتح الحبايل من حياتي بعد الرمز: المفتاح بيوصل مرة وحدة عبر sessionStorage وبينمسح فوراً، فبتنفتح بدون باسورد.
-   الخزنة: بعد ما تفتحها مرة بكلمة مرورها وتضغط «ربط بالرمز»، بتنفتح بالرمز السري المختصر (نفس رمز حياتي). */
+/* ========= 🔐 الرمز السري الموحّد مع الموقع الرسمي (v46) =========
+   لما تفتح الحبايل من الموقع الرسمي بعد الرمز: المفتاح بيوصل مرة وحدة عبر sessionStorage وبينمسح فوراً، فبتنفتح بدون باسورد.
+   الخزنة: بعد ما تفتحها مرة بكلمة مرورها وتضغط «ربط بالرمز»، بتنفتح بالرمز السري المختصر (نفس رمز الموقع الرسمي). */
 async function hbHandoff(){let h=null;try{h=JSON.parse(sessionStorage.getItem('jh_hand')||'null');sessionStorage.removeItem('jh_hand')}catch(e){}
-  if(!h||!h.k||Date.now()-(+h.t||0)>120000)return false;E('🔓 جاري الفتح من حياتي…');
+  if(!h||!h.k||Date.now()-(+h.t||0)>120000)return false;E('🔓 جاري الفتح من الموقع الرسمي…');
   try{FILE=await readFile();if(!FILE||!FILE.d)throw 0;DEK=await importDek(ub64(h.k));S=JSON.parse(td.decode(await aesDec(DEK,FILE.d)));
     S.settings=S.settings||{};let ch=false;if(h.pin&&JSON.stringify(S.settings.pin||null)!==JSON.stringify(h.pin)){S.settings.pin=h.pin;ch=true}if(h.pinMin)UI.pinMin=+h.pinMin;
     UI.pinT=Date.now();A.enter();if(ch)save();return true}catch(e){DEK=null;S=null;E('');return false}}
@@ -2179,10 +2179,10 @@ A.vLinkPin=()=>{if(!UI.vraw)return;S.settings.vk=b64(UI.vraw);save();render();to
 A.vUnlinkPin=()=>{delete S.settings.vk;save();render();toast('الخزنة رجعت تنفتح بكلمة مرورها بس')};
 {const o=R.vault;R.vault=()=>{if(FILE&&FILE.vault&&!V&&S.settings.vk&&!ST.vrec&&!ST.vpw){
     if(hPinLive()){setTimeout(vPinOpen,0);return '<div class="box" style="margin:30px auto"><h1>🔐 الخزنة الشخصية</h1><p>🔓 جاري الفتح…</p><div class="err" id="verr"></div></div>'}
-    return `<div class="box" style="margin:30px auto"><h1>🔐 الخزنة الشخصية</h1><p>اكتب الرمز السري المختصر (نفس رمز حياتي).</p><label>الرمز السري</label><input type="password" id="vpin" autofocus onkeydown="if(event.key=='Enter')A.vPin()">
-     <button class="btn full" onclick="A.vPin()">فتح</button><div class="err" id="verr"></div>${S.settings.pin?'':'<div class="note">الرمز لسا ما وصل للحبايل. افتح الحبايل مرة من حياتي (زر 🏗 الحبايل) وبيوصل لحاله.</div>'}<button class="lnk" onclick="ST.vpw=1;render()">فتح بكلمة مرور الخزنة</button></div>`}
+    return `<div class="box" style="margin:30px auto"><h1>🔐 الخزنة الشخصية</h1><p>اكتب الرمز السري المختصر (نفس رمز الموقع الرسمي).</p><label>الرمز السري</label><input type="password" id="vpin" autofocus onkeydown="if(event.key=='Enter')A.vPin()">
+     <button class="btn full" onclick="A.vPin()">فتح</button><div class="err" id="verr"></div>${S.settings.pin?'':'<div class="note">الرمز لسا ما وصل للحبايل. افتح الحبايل مرة من الموقع الرسمي (زر 🏗 الحبايل) وبيوصل لحاله.</div>'}<button class="lnk" onclick="ST.vpw=1;render()">فتح بكلمة مرور الخزنة</button></div>`}
   const h=o();if(!V)return ST.vpw&&S.settings.vk?h.replace('نسيت كلمة مرور الخزنة؟</button>','نسيت كلمة مرور الخزنة؟</button><button class="lnk" onclick="ST.vpw=0;render()">↩ بالرمز السري</button>'):h;
-  return (S.settings.vk?'<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">🔗 الخزنة بتنفتح بالرمز السري المختصر.<span style="flex:1"></span><button class="btn sec sm" onclick="A.vUnlinkPin()">إلغاء الربط</button></div>':UI.vraw?'<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">🔐 بدك الخزنة تنفتح بالرمز السري المختصر (نفس رمز حياتي) بدل كلمة مرورها؟<span style="flex:1"></span><button class="btn sm" onclick="A.vLinkPin()">🔗 ربط بالرمز</button></div>':'')+h}}
+  return (S.settings.vk?'<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">🔗 الخزنة بتنفتح بالرمز السري المختصر.<span style="flex:1"></span><button class="btn sec sm" onclick="A.vUnlinkPin()">إلغاء الربط</button></div>':UI.vraw?'<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">🔐 بدك الخزنة تنفتح بالرمز السري المختصر (نفس رمز الموقع الرسمي) بدل كلمة مرورها؟<span style="flex:1"></span><button class="btn sm" onclick="A.vLinkPin()">🔗 ربط بالرمز</button></div>':'')+h}}
 /* ========= 🏗 الرئيسية الجديدة للحبايل (v47) ========= */
 {const old=R.dash;R.dash=()=>{if(UI.oldDash)return old();
   const ymOf=k=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+k);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
@@ -2190,7 +2190,7 @@ A.vUnlinkPin=()=>{delete S.settings.vk;save();render();toast('الخزنة رج�
   const yr=today().slice(0,4),yTot=sum(E_.filter(e=>(e.date||'').startsWith(yr)),e=>e.amt);
   const phs=PH().filter(p=>!ST.ph||p.id===ST.ph),estT=sum(S.budget.filter(b=>phs.some(p=>p.id===b.phase)),b=>+b.est||0),actT=sum(S.expenses.filter(e=>phs.some(p=>p.id===e.phase)),e=>e.amt),pcT=estT?actT/estT*100:0;
   const V_=[];S.vendors.forEach(v=>PH().forEach(p=>{if(ST.ph&&p.id!==ST.ph)return;const l=S.vledger.filter(x=>x.vendor===v.id&&x.phase===p.id);if(l.length&&!isClosed(v.id,p.id)){const r=sum(l,x=>x.owed-x.paid);if(Math.abs(r)>0.5)V_.push({v,p,r,last:l.map(x=>x.date||'').sort().pop()})}}));V_.sort((a,b)=>b.r-a.r);
-  const owe=sum(V_,x=>x.r),bank=sum(ACC(),a=>accBal(a.id)*rateOf(a.cur)),CU=cfgS().custodians.map(n=>({n,b:custBal(n),last:S.custody.filter(x=>x.custodian===n).map(x=>x.date||'').sort().pop()||''})),cust=sum(CU,x=>x.b);
+  const owe=sum(V_,x=>x.r),bank=BL()?sum(LB(),b=>(+b.bal||0)*rateOf(b.cur)):sum(ACC(),a=>accBal(a.id)*rateOf(a.cur)),CU=cfgS().custodians.map(n=>({n,b:custBal(n),last:S.custody.filter(x=>x.custodian===n).map(x=>x.date||'').sort().pop()||''})),cust=sum(CU,x=>x.b);
   const bld=expTotal(),land=landTotal(),rentPaid=sum(S.rentPays,p=>p.amt),act=S.rent.filter(r=>r.status!=='منهي'),rentDue=Math.max(sum(act,r=>+r.rent||0)-sum(S.rentPays.filter(p=>act.some(t=>t.id===p.tenant)),p=>p.amt),0);
   const last=E_.map(e=>e.date||'').filter(Boolean).sort(),first=last[0]||'',lastD=last[last.length-1]||'';
   const k=(ic,l,v,sub,go,cls)=>`<button type="button" class="hk ${cls||''}" onclick="${go}"><i>${ic}</i><small>${l}</small><b>${v}</b><span>${sub}</span></button>`;
@@ -2210,7 +2210,7 @@ A.vUnlinkPin=()=>{delete S.settings.vk;save();render();toast('الخزنة رج�
    ${k('🧾','صرفنا هذا الشهر',fmt(mNow,0)+' ₪',dp===null?'الشهر الماضي '+fmt(mPrev,0):`<span class="${dp>0?'neg':'pos'}">${dp>0?'↑':'↓'} ${Math.abs(dp)}%</span> عن الماضي (${fmt(mPrev,0)})`,"go('expenses')")}
    ${k('📅','مصروف '+yr,fmt(yTot,0)+' ₪','معدل شهري (12 شهر) '+fmt(avg,0),"go('stats')")}
    ${k('👷','الباقي للمعلمين',fmt(owe,0)+' ₪',V_.length+' حساب مفتوح',"go('vendors')",owe>0.5?'warn':'')}
-   ${k('🏛','رصيد البنك',fmt(bank,0)+' ₪',ACC().length+' حسابات · معادل بالشيقل',"go('bank')")}
+   ${k('🏛','رصيد البنك',fmt(bank,0)+' ₪',(BL()?LB().length+' حسابات · من الموقع الرسمي':ACC().length+' حسابات · معادل بالشيقل'),"go('bank')")}
    ${k('🤝','رصيد العُهَد',fmt(cust,0)+' ₪',CU.filter(x=>Math.abs(x.b)>0.5).length+' عهدة فيها رصيد',"go('custody')")}
    ${k('🏪','الإيجارات',fmt(rentPaid,0)+' ₪','محصّل · مستحق '+fmt(rentDue,0),"go('rent')",rentDue>0.5?'warn':'')}
   </section>
@@ -2221,9 +2221,9 @@ A.vUnlinkPin=()=>{delete S.settings.vk;save();render();toast('الخزنة رج�
    <section class="panel"><h3>🕘 آخر الحركات</h3><div class="feed">${fd.map(x=>`<div class="fi" onclick="${x.go}"><i class="${x.ic}">${x.ic==='n'?'↑':x.ic==='o'?'↓':'⇄'}</i><div>${esc(x.t)}${x.lk?' <span class="pill">🔗</span>':''}<small>${esc(x.d)} · ${esc(x.sub)}</small></div><b class="${x.v<0?'neg':'pos'}">${x.v<0?'−':'+'}${fmt(Math.abs(x.v))} ${x.cur}</b></div>`).join('')||'<div class="mut">ما فيه حركات</div>'}</div></section>
   </div><div class="dcol">
    <section class="panel"><h3>⚠️ يحتاج انتباهك</h3>${al.length?attHTML(al.slice(0,6))+(al.length>6?`<a class="lnk" onclick="A.bell(event)">+ ${al.length-6} تنبيهات ثانية</a>`:''):'<div class="alert ok">كل شي تمام ✓</div>'}</section>
-   <section class="panel"><h3>⚡ إضافة سريعة</h3><div class="quick"><button onclick="A.mv()">⚡ إدخال موحّد</button><button onclick="C.expenses.add()">🧾 مصروف</button><button onclick="A.pay()">💳 دفعة لمعلم</button><button onclick="A.mv(null,{t:'cust:'+(cfgS().custodians[0]||'')})">🤝 عُهدة</button><button onclick="C.bank.add()">🏛 حركة بنك</button><button onclick="A.mv(null,{k:'rent'})">🏪 دفعة إيجار</button><button onclick="go('entry')">＋ صفحة الإدخال</button></div></section>
+   <section class="panel"><h3>⚡ إضافة سريعة</h3><div class="quick"><button onclick="A.mv()">⚡ إدخال موحّد</button><button onclick="C.expenses.add()">🧾 مصروف</button><button onclick="A.pay()">💳 دفعة لمعلم</button><button onclick="A.mv(null,{t:'cust:'+(cfgS().custodians[0]||'')})">🤝 عُهدة</button>${BL()?'':'<button onclick="C.bank.add()">🏛 حركة بنك</button>'}<button onclick="A.mv(null,{k:'rent'})">🏪 دفعة إيجار</button><button onclick="go('entry')">＋ صفحة الإدخال</button></div></section>
    <section class="panel"><h3>👷 المعلمين والموردين المفتوحين</h3>${V_.length?`<div class="hlist">${V_.slice(0,8).map(x=>`<div onclick="go('vendors')"><span><b>${esc(x.v.name)}</b><small>${esc(x.p.short||x.p.name)}${x.last?' · آخر حركة '+esc(x.last):''}</small></span><b class="${x.r>0?'neg':'pos'}">${fmt(x.r,0)} ₪</b></div>`).join('')}</div>${V_.length>8?`<a class="lnk" onclick="go('vendors')">+ ${V_.length-8} حساب ثاني</a>`:''}`:'<div class="alert ok">ما فيه حسابات مفتوحة ✓</div>'}</section>
-   <section class="panel"><h3>💰 الفلوس وين موجودة</h3><div class="hlist">${ACC().map(a=>`<div onclick="go('bank')"><span><b>🏛 ${esc(a.name||a.id)}</b><small>${esc(a.cur)}</small></span><b>${fmt(accBal(a.id))} ${esc(a.cur)}</b></div>`).join('')}${CU.filter(x=>Math.abs(x.b)>0.5||x.last).map(x=>`<div onclick="go('custody')"><span><b>🤝 ${esc(x.n)}</b><small>عهدة${x.last?' · آخر حركة '+esc(x.last):''}</small></span><b class="${x.b<0?'neg':''}">${fmt(x.b)} ₪</b></div>`).join('')}</div></section>
+   <section class="panel"><h3>💰 الفلوس وين موجودة</h3><div class="hlist">${(BL()?LB().map(b=>({n:b.name,c:b.cur,v:+b.bal||0})):ACC().map(a=>({n:a.name||a.id,c:a.cur,v:accBal(a.id)}))).map(a=>`<div onclick="go('bank')"><span><b>🏛 ${esc(a.n)}</b><small>${esc(a.c)}${BL()?' · الموقع الرسمي':''}</small></span><b>${fmt(a.v)} ${esc(a.c)}</b></div>`).join('')}${CU.filter(x=>Math.abs(x.b)>0.5||x.last).map(x=>`<div onclick="go('custody')"><span><b>🤝 ${esc(x.n)}</b><small>عهدة${x.last?' · آخر حركة '+esc(x.last):''}</small></span><b class="${x.b<0?'neg':''}">${fmt(x.b)} ₪</b></div>`).join('')}</div></section>
    ${act.length?`<section class="panel"><h3>🏪 المستأجرين</h3><div class="hlist">${act.map(r=>{const pd=sum(S.rentPays.filter(p=>p.tenant===r.id),p=>p.amt),du=Math.max((+r.rent||0)-pd,0);return `<div onclick="go('rent')"><span><b>${esc(r.name)}</b><small>${r.shop?'محل '+esc(r.shop)+' · ':''}${esc(r.activity||'')}${r.end?' · لحد '+esc(r.end):''}</small></span><b class="${du>0.5?'neg':'pos'}">${du>0.5?'باقي '+fmt(du,0):'✓ مدفوع'}</b></div>`}).join('')}</div></section>`:''}
   </div></div><div class="mut" style="text-align:center;font-size:12px;margin-top:10px"><a class="lnk" onclick="UI.oldDash=1;render()">الشكل القديم</a></div>`}}
 document.head.insertAdjacentHTML('beforeend',`<style>
@@ -2240,6 +2240,20 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .hlist{display:grid}.hlist>div{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px dashed var(--line);cursor:pointer}.hlist>div:last-child{border-bottom:0}.hlist small{display:block;color:var(--mut);font-size:11.5px}.hlist>div>b{white-space:nowrap}
 @media(max-width:1100px){.hks{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:820px){.hhero{grid-template-columns:1fr}.hh2{flex-wrap:wrap}.hks{grid-template-columns:repeat(2,minmax(0,1fr))}.hdg{grid-template-columns:1fr}.hh1 b{font-size:26px}}</style>`);
+/* ========= 🏛 البنك صار بالموقع الرسمي (v49) =========
+   بعد ما تنقل الحركات من الموقع الرسمي (مشاريعي ← بنوك الحبايل): الأرصدة بتيجي من هناك (S.lifeBank)، والحركات القديمة أرشيف للقراءة بس. */
+const BANK_SRC='البنك (الموقع الرسمي)';
+const BL=()=>!!(S&&S.settings&&S.settings.bankLife),LB=()=>(S&&S.lifeBank&&S.lifeBank.list)||[];
+{const o=paySrcOpts;paySrcOpts=()=>{if(!BL())return o();if(!cfgS().sources.includes(BANK_SRC))cfgS().sources.push(BANK_SRC);return o().filter(x=>!x.v.startsWith('acc:'))}}
+{const o=mvToOpts;mvToOpts=()=>BL()?o().filter(x=>!x.v.startsWith('acc:')):o()}
+{const o=R.bank;R.bank=()=>{if(!BL())return o();const L=LB(),at=S.lifeBank&&S.lifeBank.at;let old='';try{old=ACC().length?o():''}catch(e){}
+  return `<section class="panel"><h3>🏛 البنك صار بالموقع الرسمي</h3><div class="mut" style="font-size:13px;line-height:1.8">الحركات والمطابقة بتنسجّل هناك بس، وهون بتنعرض الأرصدة للمتابعة.${at?' آخر تحديث: '+esc(String(at).slice(0,16).replace('T',' ')):''}</div>
+   <div class="hlist" style="margin-top:8px">${L.map(b=>`<div><span><b>🏛 ${esc(b.name)}</b><small>${esc(b.cur)}${b.stmt?' · آخر كشف '+fmt(b.stmt.bal)+' ('+esc(b.stmt.date||'')+')':''}</small></span><b>${fmt(+b.bal||0)} ${esc(b.cur)}${b.cur!=='ILS'?` <small class="mut">≈ ${fmt((+b.bal||0)*rateOf(b.cur),0)} ₪</small>`:''}</b></div>`).join('')||'<div class="mut">لسا ما وصلت الأرصدة. افتح الحبايل من الموقع الرسمي (زر 🏗 الحبايل) وبتوصل لحالها.</div>'}</div>
+   <div class="note" style="margin-top:8px">💡 دفعة من البنك لمعلم أو عهدة: سجّلها من الموقع الرسمي ← «🏗 دفعة للحبايل» وبتنزل هون لحالها. مصروف مباشر من البنك: سجّله هون ومصدره «${BANK_SRC}»، وسجّل الدفعة بالموقع الرسمي.</div></section>
+   ${old?`<details class="bkro panel" style="margin-top:12px" ${ST.bkOpen?'open':''} ontoggle="ST.bkOpen=this.open"><summary style="cursor:pointer;font-weight:700">📜 أرشيف حركات بنك الحبايل القديمة (للقراءة بس)</summary>${old}</details>`:''}`}}
+{const f=()=>{let n='';try{n=localStorage.getItem('jl_name')||''}catch(e){}n=n||'الموقع الرسمي';const a=document.getElementById('t_life');if(a&&a.textContent.includes('↩'))a.textContent='↩ '+n;const b=document.querySelector('#n_life span:last-child');if(b)b.textContent=n};
+  const o=render;render=function(){const r=o.apply(this,arguments);try{f()}catch(e){}return r};try{f()}catch(e){}}
+document.head.insertAdjacentHTML('beforeend','<style>.bkro button,.bkro .tab[onclick]{display:none!important}</style>');
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -2529,7 +2543,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v48';
+const APP_VER='v49';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
