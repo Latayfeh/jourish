@@ -1804,8 +1804,8 @@ function propPage(p){
   const L=S.leases.filter(l=>l.prop===p.id),T=byDate(propTx(p)),inc=sum(T.filter(t=>t.type!=='exp'&&t.type!=='party_cr'),t=>t.aed||0),ex=sum(T.filter(t=>t.type==='exp'||t.type==='party_cr'),t=>t.aed||0);
   const lcard=l=>{const s=leaseStatus(l),t=person(l.tenant),near=s.rows.filter(r=>r.date<=addDays(today(),120)&&r.st!=='old').slice(-8);
     return `<section class="panel" style="margin-top:12px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;flex:1">📄 ${esc(l.unit||'عقد')} · ${t?`<a class="lnk" data-a="person" data-id="${t.id}">${esc(t.name)}</a>`:'—'} <span class="pill">${leaseActive(l)?'ساري':'منتهي'}</span></h3>
-     <button class="btn sm" onclick="A.rentIn('${l.id}')">🏘 قبض إيجار</button><button class="btn sec sm" onclick="A.leaseDoc('${l.id}')">📄 ${attsOf('leases',l.id).length?'العقد ('+attsOf('leases',l.id).length+')':'إرفاق العقد'}</button><button class="btn sec sm" data-a="edit" data-t="leases" data-id="${l.id}">تعديل</button></div>
-     <div class="sumlist" style="margin-top:8px"><div><span>الإيجار السنوي</span><b>${fmt(yearAmt(l))} ${esc(l.cur)}</b></div><div><span>الدفعة</span><b>${fmt(l.amount)} ${esc(l.cur)} · كل ${esc(l.every==='شهري'?'شهر':l.every==='سنوي'?'سنة':l.every.replace(/^كل /,''))}</b></div>${l.paidUntil?`<div><span>مقبوض قبل البرنامج لغاية</span><b>${esc(l.paidUntil)}</b></div>`:''}<div><span>المدة</span><b>${esc(l.start||'')} ← ${esc(l.end||'مفتوح')}</b></div><div><span>المستحق لليوم</span><b>${fmt(s.due)} ${l.cur}</b></div><div><span>المقبوض</span><b class="pos">${fmt(s.paid)} ${l.cur}</b></div><div><span>المتأخر</span><b class="${s.over>0.5?'neg':''}">${fmt(s.over)} ${l.cur}</b></div><div><span>الدفعة الجاية</span><b>${s.next?esc(s.next.date)+' · '+fmt(s.next.amt-s.next.paid)+' '+l.cur:'—'}</b></div></div>
+     <button class="btn sm" onclick="A.rentIn('${l.id}')">🏘 قبض إيجار</button><button class="btn sec sm" onclick="A.leaseDoc('${l.id}')">📄 ${attsOf('leases',l.id).length?'العقد ('+attsOf('leases',l.id).length+')':'إرفاق العقد'}</button><button class="btn sec sm" onclick="A.leaseMove('${l.id}')">🔁 حساب القبض</button><button class="btn sec sm" data-a="edit" data-t="leases" data-id="${l.id}">تعديل</button></div>
+     <div class="sumlist" style="margin-top:8px"><div><span>الإيجار السنوي</span><b>${fmt(yearAmt(l))} ${esc(l.cur)}</b></div><div><span>الدفعة</span><b>${fmt(l.amount)} ${esc(l.cur)} · كل ${esc(l.every==='شهري'?'شهر':l.every==='سنوي'?'سنة':l.every.replace(/^كل /,''))}</b></div>${l.paidUntil?`<div><span>مقبوض قبل البرنامج لغاية</span><b>${esc(l.paidUntil)}</b></div>`:''}<div><span>المدة</span><b>${esc(l.start||'')} ← ${esc(l.end||'مفتوح')}</b></div><div><span>المستحق لليوم</span><b>${fmt(s.due)} ${l.cur}</b></div><div><span>المقبوض</span><b class="pos">${fmt(s.paid)} ${l.cur}</b></div><div><span>المتأخر</span><b class="${s.over>0.5?'neg':''}">${fmt(s.over)} ${l.cur}</b></div><div><span>الدفعة الجاية</span><b>${s.next?esc(s.next.date)+' · '+fmt(s.next.amt-s.next.paid)+' '+l.cur:'—'}</b></div><div><span>الإيجار بيوصل على</span><b>${leaseCollL(l)} <a class="lnk" onclick="A.leaseMove('${l.id}')">🔁 غيّر</a></b></div></div>
      ${near.length?`<div class="xt" style="overflow-x:auto;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--card)"><table style="min-width:100%"><thead><tr><th>الاستحقاق</th><th class="n">المبلغ</th><th class="n">المقبوض</th><th>الحالة</th></tr></thead><tbody>${near.map(r=>`<tr><td>${esc(r.date)}</td><td class="n">${fmt(r.amt)}</td><td class="n">${fmt(r.paid)}</td><td>${stBadge(r.st)}</td></tr>`).join('')}</tbody></table></div>`:''}</section>`};
   const PB=pbSum(p),pc=esc(p.cur||'JOD');
   return sumBox({l:'صافي دخل العقار (من يوم الشراء)',v:fmt(PB.net,0)+' '+pc,s:esc(p.kind||'')+' · '+esc(ctry(p.country))+(p.location?' · '+esc(p.location):'')},[{l:'القيمة التقديرية',v:fmt(p.value||0,0)+' '+pc},{l:'الإيجارات',v:fmt(PB.inc,0)+' '+pc,c:'pos'},{l:'المصاريف',v:fmt(PB.ops,0)+' '+pc,c:'neg'},{l:'ثمن الشراء',v:fmt(PB.buy,0)+' '+pc}])+
@@ -1878,6 +1878,20 @@ R.bs=()=>{const d=bsData(),line=(l,v,go)=>`<div ${go?`style="cursor:pointer" onc
   <section class="panel" style="margin-top:12px"><h3>تطور صافي الثروة <span class="mut" style="font-weight:400;font-size:12.5px">لقطة كل شهر تنحفظ تلقائياً لما تفتح البرنامج</span></h3>${sn.length>1?line_(sn):sn.length?`<div class="mut">أول لقطة: ${esc(sn[0].k)} · ${fmt(sn[0].net,0)} د. الرسم بيبيّن من الشهر الجاي.</div>`:'<div class="mut">ما فيه لقطات بعد</div>'}</section>`};
 const line_=sn=>line(sn.map(s=>({l:monthLabel(s.k),v:Math.max(0,s.net)})));
 
+/* L112: حساب قبض الإيجار + نقل الدفعات المسجّلة لحساب ثاني */
+const leaseCollL=l=>{const c=l.collect||'',id=c.slice(c.indexOf(':')+1);if(c.startsWith('acct:')){const a=acct(id);return a?'🏦 '+esc(accFull(a)):'<span class="neg">حساب محذوف</span>'}
+  if(c.startsWith('party:')){const p=person(id);return '👤 '+esc(p?p.name:'—')}return '<span class="neg">مش محدد (بينحط على أول حساب بنفس العملة)</span>'};
+const lmConv=(g,a,d)=>{if(g.cur!==a.cur){g.amt=Math.round(conv(+g.amt||0,g.cur,a.cur,d)*100)/100;g.cur=a.cur}g.id=a.id};
+A.leaseMove=async lid=>{const l=lease(lid);if(!l)return;const T=leaseTx(l).filter(t=>t.to&&t.to.kind==='acct'),c=l.collect||'',cur=c.startsWith('acct:')?c.slice(5):'';
+  const by={};T.forEach(t=>{by[t.to.id]=(by[t.to.id]||0)+1});const now=Object.keys(by).map(id=>{const a=acct(id);return (a?accFull(a):'؟')+': '+by[id]+' دفعة'}).join('، ');
+  const r=await askForm('🔁 حساب قبض الإيجار – '+leaseLabel(l),[{k:'acc',l:'الإيجار بيوصل على حساب',t:'select',req:1,wide:1,o:[{v:'',l:'— اختار الحساب'},...accSorted().map(a=>({v:a.id,l:'🏦 '+accFull(a)}))],v:cur},
+    {k:'mv',l:'الدفعات اللي انسجّلت قبل',t:'select',wide:1,o:[{v:'1',l:'انقلها كمان للحساب هاد'},{v:'0',l:'خلّيها متل ما هي، بس الجاي'}],v:'1'},{k:'from',l:'انقل بس اللي من تاريخ (فاضي = كلها)',t:'date',v:''}],
+    {ok:'حفظ',note:T.length?'الدفعات المسجّلة هلأ: '+esc(now)+'. النقل بيصلّح رصيد الحسابين، وبتقدر تتراجع عنه من الإشعار اللي بيطلع.':'ما فيه دفعات مسجّلة على هالعقد بعد. الحساب اللي بتختاره بيصير هو الأساسي لما تقبض.'});
+  if(!r)return;const a=acct(r.acc);if(!a)return;const bk={c:l.collect,tx:[],rc:[]};l.collect='acct:'+a.id;let n=0;
+  if(r.mv==='1')T.filter(t=>t.to.id!==a.id&&(!r.from||(t.date||'')>=r.from)).forEach(t=>{bk.tx.push([t,{...t.to}]);lmConv(t.to,a,t.date);n++});
+  (S.recur||[]).filter(x=>x.tpl&&x.tpl.lease===lid&&x.tpl.to&&x.tpl.to.kind==='acct'&&x.tpl.to.id!==a.id).forEach(x=>{bk.rc.push([x,{...x.tpl.to}]);lmConv(x.tpl.to,a,today())});
+  save();render();toast('✓ الإيجار صار على '+accFull(a)+(n?' · انتقلت '+n+' دفعة':''),()=>{l.collect=bk.c;bk.tx.forEach(([t,o])=>t.to=o);bk.rc.forEach(([x,o])=>x.tpl.to=o);save();render()})};
+
 /* ========= 🔁 الحركات المتكررة + 📈 توقع السيولة ========= */
 const EVERY_R=['أسبوعي','شهري','كل شهرين','ربع سنوي','نصف سنوي','سنوي'];
 function nextDate(ds,every){if(every==='أسبوعي')return addDays(ds,7);const n=EVERY[every]||1,d=new Date(ds+'T00:00:00'),day=d.getDate(),t=new Date(d.getFullYear(),d.getMonth()+n,1),last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(day,last));return iso(t)}
@@ -1901,9 +1915,9 @@ const rBadge=s=>({late:'<span class="neg">⛔ متأخرة</span>',today:'<span 
 A.recurRec=id=>{const r=recur(id);if(!r)return;const t=JSON.parse(JSON.stringify(r.tpl));openEntry(null,{...t,date:r.next,desc:t.desc||r.title,recurId:id})};
 A.recurSkip=async id=>{const r=recur(id);if(!r)return;if(!(await ask(`تخطّي دفعة ${r.next} من «${r.title}» بدون ما تنسجّل؟`,{title:'تخطّي',ok:'تخطّي'})))return;const old=r.next;r.next=nextDate(r.next,r.every);save();render();toast('✓ الموعد الجاي '+r.next,()=>{r.next=old;save();render()})};
 A.recurEdit=id=>{const r=recur(id);if(!r)return;const m=rMain(r);
-  openForm('تعديل – حركة متكررة',[{k:'title',l:'الاسم',t:'text',req:1},{k:'amt',l:'المبلغ ('+m.cur+')',t:'number',req:1},{k:'every',l:'التكرار',t:'select',o:()=>EVERY_R},{k:'next',l:'الموعد الجاي',t:'date',req:1},{k:'end',l:'ينتهي بتاريخ (اختياري)',t:'date'},{k:'remind',l:'ذكّرني قبل (أيام)',t:'number',d:3},{k:'auto',l:'التسجيل',t:'select',o:()=>[{v:'0',l:'بذكّرني وأنا بسجّلها'},{v:'1',l:'تنسجّل لحالها بموعدها'}]},{k:'active',l:'الحالة',t:'select',o:()=>[{v:'1',l:'شغّالة'},{v:'0',l:'موقوفة'}]}],
-  {id:r.id,title:r.title,amt:m.amt,every:r.every,next:r.next,end:r.end||'',remind:r.remind??3,auto:r.auto?'1':'0',active:r.active===false?'0':'1'},o=>{const k=o.amt/(+m.amt||1);r.title=o.title;r.every=o.every;r.next=o.next;r.end=o.end;r.remind=num(o.remind);r.auto=o.auto==='1';r.active=o.active!=='0';
-   if(r.tpl.frm)r.tpl.frm.amt=Math.round(r.tpl.frm.amt*k*100)/100;if(r.tpl.to)r.tpl.to.amt=Math.round(r.tpl.to.amt*k*100)/100})};
+  openForm('تعديل – حركة متكررة',[{k:'title',l:'الاسم',t:'text',req:1},{k:'amt',l:'المبلغ ('+m.cur+')',t:'number',req:1},...(m.kind==='acct'?[{k:'acc',l:'الحساب',t:'select',o:()=>accSorted().map(a=>({v:a.id,l:'🏦 '+accFull(a)}))}]:[]),{k:'every',l:'التكرار',t:'select',o:()=>EVERY_R},{k:'next',l:'الموعد الجاي',t:'date',req:1},{k:'end',l:'ينتهي بتاريخ (اختياري)',t:'date'},{k:'remind',l:'ذكّرني قبل (أيام)',t:'number',d:3},{k:'auto',l:'التسجيل',t:'select',o:()=>[{v:'0',l:'بذكّرني وأنا بسجّلها'},{v:'1',l:'تنسجّل لحالها بموعدها'}]},{k:'active',l:'الحالة',t:'select',o:()=>[{v:'1',l:'شغّالة'},{v:'0',l:'موقوفة'}]}],
+  {id:r.id,acc:m.kind==='acct'?m.id:'',title:r.title,amt:m.amt,every:r.every,next:r.next,end:r.end||'',remind:r.remind??3,auto:r.auto?'1':'0',active:r.active===false?'0':'1'},o=>{const k=o.amt/(+m.amt||1);r.title=o.title;r.every=o.every;r.next=o.next;r.end=o.end;r.remind=num(o.remind);r.auto=o.auto==='1';r.active=o.active!=='0';
+   if(r.tpl.frm)r.tpl.frm.amt=Math.round(r.tpl.frm.amt*k*100)/100;if(r.tpl.to)r.tpl.to.amt=Math.round(r.tpl.to.amt*k*100)/100;if(o.acc&&m.kind==='acct'&&o.acc!==m.id){const a=acct(o.acc);if(a){if(a.cur!==m.cur){m.amt=Math.round(conv(+m.amt||0,m.cur,a.cur,today())*100)/100;m.cur=a.cur}m.id=a.id}}})};
 C.recur={arr:()=>S.recur,title:'حركة متكررة',add:()=>{info('اعمل الحركة مرة وحدة من "＋ إدخال"، وفعّل خيار «🔁 كرّرها» تحت النموذج قبل الحفظ.','حركة متكررة جديدة')},edit:id=>A.recurEdit(id)};
 /* التوقع: كل الأحداث الجاية اللي بتأثر على السيولة */
 function forecast(days){
@@ -3513,7 +3527,7 @@ function mtopRender(){const top=document.querySelector('#app main .top');if(!top
   const lb=k=>{const p=PAGES.find(x=>x[0]===k);return p?p[1].match(/^(\S+)\s(.+)$/):null},grp=G.find(x=>x[0]===og);
   const tile=k=>{const p=k==='hb'?['','🏗','الحبايل']:lb(k);if(!p)return '';const inf=tileInfo(k);return `<button type="button" class="mtile ${page===k?'on':''}" onclick="UI.mG=null;${k==='hb'?"location.href='./#dash'":`go('${k}')`}"><i>${p[1]}</i><b>${esc(p[2])}</b>${inf?`<small>${esc(inf)}</small>`:''}</button>`};
   const sl=m.querySelector('.mtabs')?m.querySelector('.mtabs').scrollLeft:null,h=new Date().getHours();
-  m.innerHTML=`<div class="mhd"><button type="button" class="mic" onclick="${home?'A.lock()':'UI.mG=null;history.back()'}" aria-label="${home?'قفل البرنامج':'رجوع'}">${home?'🔒':'›'}</button>
+  m.innerHTML=`<div class="mhd"><button type="button" class="mic" onclick="${home?'A.lock()':'UI.mG=null;A.navBack()'}" aria-label="${home?'قفل البرنامج':'رجوع'}">${home?'🔒':'›'}</button>
     <div class="mtt">${home?`<b>${h<12?'صباح الخير':'مساء الخير'}</b><small>${esc(hijri(new Date()).replace(' هـ',''))||'Jourish Life'}</small>`:`<b>${esc(pg?pg[1]:'')}</b><small id="msav">${esc(($('#savest')||{}).textContent||'')}</small>`}</div>
     ${hidBtn('mic')}<button type="button" class="mic pgpr" onclick="A.pgPrint()" aria-label="طباعة الصفحة" title="طباعة الصفحة">🖨</button><button type="button" class="mic" onclick="A.search()" aria-label="بحث">🔍</button><button type="button" class="mic" onclick="A.bell(event)" aria-label="التنبيهات">🔔${n?`<em>${n}</em>`:''}</button>
     <button type="button" class="mic mob" onclick="$('#nav').classList.toggle('open')" aria-label="كل القوائم">☰</button></div>
@@ -4673,9 +4687,20 @@ document.head.insertAdjacentHTML('beforeend',`<style>.wlsl{margin-top:8px}.wlsl 
 const SUBS=[['accounts','acct','كل الحسابات'],['people','person','كل جهات التعامل'],['props','prop','كل الأملاك'],['family','mem','كل العائلة']];
 const subNow=()=>SUBS.find(([p,k])=>page===p&&ST[k]);
 A.subBack=()=>{const s=subNow();if(!s)return false;ST[s[1]]=null;render();window.scrollTo(0,0);return true};
-SUBS.forEach(([p,k,l])=>{const o=R[p];if(!o)return;R[p]=(...a)=>{const h=o(...a);return ST[k]&&page===p?`<div class="subback"><button type="button" class="btn sec sm" onclick="A.subBack()">→ ${l}</button></div>`+h:h}});
-{const b=$('#backb');if(b)b.onclick=()=>{if(!A.subBack())history.back()}}
-document.head.insertAdjacentHTML('beforeend','<style>.subback{margin:0 0 10px}</style>');
+SUBS.forEach(([p,k,l])=>{const o=R[p];if(!o)return;R[p]=(...a)=>{const h=o(...a);return ST[k]&&page===p?`<div class="subback"><button type="button" class="btn sec sm" onclick="A.subBack()">→ ${l}</button><button type="button" class="btn sec sm" onclick="go('dash')">🏠 الرئيسية</button></div>`+h:h}});
+{const b=$('#backb');if(b)b.onclick=()=>A.navBack()}
+document.head.insertAdjacentHTML('beforeend','<style>.subback,.pgnav{margin:0 0 10px;display:flex;gap:6px;flex-wrap:wrap}.pgnav{display:none}@media(max-width:820px){.pgnav{display:flex}}</style>');
+
+/* L112: رجوع ذكي — من صفحة الحساب (أو الجهة/العقار/الفرد) للقائمة أول، وبعدين للصفحة اللي قبل، وإذا ما فيه قبل للرئيسية.
+   زر الرجوع تبع الجوال نفسه كمان بيرجع من صفحة الحساب للقائمة، مش برّا البرنامج */
+UI.hist=[];
+{const o=showPage;showPage=function(p){if(UI.hist[UI.hist.length-1]!==p)UI.hist.push(p);if(UI.hist.length>40)UI.hist.shift();return o.apply(this,arguments)}}
+{const o=A.subBack;A.subBack=()=>{const r=o();if(r){try{if(history.state&&history.state.jlSub===page&&location.hash.slice(1)===page)history.back()}catch(e){}}return r}}
+A.navBack=()=>{if(A.subBack())return;const cur=page;if(UI.hist[UI.hist.length-1]===cur)UI.hist.pop();const prev=UI.hist[UI.hist.length-1];
+  if(!prev||prev===cur){go('dash');return}history.back();setTimeout(()=>{if(page===cur)go(prev)},350)};
+{const o=render;render=function(){const r=o.apply(this,arguments);try{if(S&&subNow()&&location.hash.slice(1)===page&&!(history.state&&history.state.jlSub===page))history.pushState({jlSub:page},'',location.href)}catch(e){}
+  const pg=$('#page');if(S&&pg&&page!=='dash'&&!pg.querySelector('.subback'))pg.insertAdjacentHTML('afterbegin','<div class="pgnav"><button type="button" class="btn sec sm" onclick="A.navBack()">→ رجوع</button><button type="button" class="btn sec sm" onclick="go(\'dash\')">🏠 الرئيسية</button></div>');return r}}
+addEventListener('popstate',e=>{if(!S)return;const s=subNow();if(s&&!(e.state&&e.state.jlSub===page)){ST[s[1]]=null;render();window.scrollTo(0,0)}});
 
 /* ========= 🗂 شجرة التصنيفات: رئيسي ← بند =========
    S.settings.catTree=[{k,l,dir:'out'|'in',link:'car'|'mem'|'prop'|'trip'|'',subs:[…]}]
@@ -6194,7 +6219,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L111';
+const APP_VER='L112';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
