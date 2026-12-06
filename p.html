@@ -539,7 +539,7 @@ async function remTry(){const r=await idbGet('rem');if(!r||!r.ct||r.exp<Date.now
 async function boot(){
   FH=await idbGet('fh');
   try{if(await dbxFinish()){toast('✓ انربط Dropbox');return screenLogin()}}catch(e){toast('فشل الربط مع Dropbox',null,1)}
-  if(MODE==='dbx'&&dbxLinked()){screenLogin();return remTry()}
+  if(MODE==='dbx'&&dbxLinked()){screenLogin();if(typeof hbHandoff==='function'&&await hbHandoff())return;return remTry()}
   if(FH&&FSA){screenLogin();try{if(await FH.queryPermission({mode:'readwrite'})==='granted')remTry()}catch(e){}}else screenWelcome();
 }
 function screenWelcome(){
@@ -1330,7 +1330,7 @@ async function entSave(){
 
 /* ========= الصفحات ========= */
 const PAGES=[['dash','🏠 الرئيسية'],['entry','＋ إدخال'],['people','👥 جهات التعامل'],['reg','🆔 سجل الأفراد'],['amana','💼 الأمانات والعهد'],['accounts','🏦 الحسابات'],['journal','📒 السجل'],['recur','🔁 المتكررة والتوقع'],['transfers','🔁 التحويلات'],['rates','💱 أسعار الصرف'],['docs','🪪 الوثائق'],['props','🏘 الأملاك والإيجارات'],['heritage','🌳 إرث العائلة'],['tree','🌲 شجرة العائلة'],['cars','🚗 السيارات'],['assets','🏧 الودائع والأسهم'],['ss','🏛 الضمان والتقاعد'],['family','👨‍👩‍👧 العائلة'],['occ','🎉 المناسبات والواجب'],['diwan','🏛 ديوان العائلة'],['mort','🕊 سجل الوفيات'],['memo','📖 الذكريات'],['trips','✈️ السفرات'],['emerg','🆘 ملف الطوارئ'],['projects','🏗 مشاريعي'],['pl','📊 قائمة الدخل'],['bs','⚖️ الميزانية'],['zakat','🌙 الزكاة'],['archive','🗄 الأرشيف'],['reports','🖨 التقارير'],['settings','⚙️ الإعدادات']];
-const NAVG=[[null,['dash','entry']],['👥 الناس والأمانات',['reg','people','amana'],'#4f8cff'],['💰 الفلوس والحسابات',['accounts','journal','recur','transfers','rates'],'#22a565'],['👨‍👩‍👧 العائلة والحياة',['family','tree','mort','memo','occ','diwan','trips','docs','emerg'],'#e0609a'],['🏘 الأملاك والاستثمار',['hb','props','heritage','cars','assets','ss','projects'],'#e6a23c'],['📊 التحليل والتقارير',['pl','bs','zakat','reports'],'#9b7bf0'],['⚙️ النظام',['archive','settings'],'#8a94a6']];
+const NAVG=[[null,['dash','entry']],['👥 الناس والأمانات',['reg','people','amana'],'#4f8cff'],['💰 الفلوس والحسابات',['accounts','assets','journal','recur','transfers','rates'],'#22a565'],['👨‍👩‍👧 العائلة والحياة',['family','tree','mort','memo','occ','diwan','trips','docs','emerg'],'#e0609a'],['🏘 الأملاك والاستثمار',['hb','props','heritage','cars','ss','projects'],'#e6a23c'],['📊 التحليل والتقارير',['pl','bs','zakat','reports'],'#9b7bf0'],['⚙️ النظام',['archive','settings'],'#8a94a6']];
 const navGroupOf=p=>(NAVG.find(x=>x[0]&&x[1].includes(p))||[])[0]||null;
 function navBadge(p){try{
   if(p==='accounts'){const t=sum(S.accounts.filter(a=>inC(a.country)),a=>toAED(accBal(a),a.cur));return fmt(t,0)+' د'}
@@ -1598,7 +1598,7 @@ R.assets=()=>{
   const dp=[...S.deposits].filter(d=>inC(d.country)).sort((a,b)=>(a.end||'9').localeCompare(b.end||'9'));
   const sc=sum(S.stocks,s=>(+s.shares||0)*(+s.price||0)),dv=sum(dp,d=>toAED(+d.amt||0,d.cur));
   return sumBox({l:'مجموع الودائع والأسهم',v:fmt(dv+sc,0)+' د'},[{l:'الودائع',v:fmt(dv,0),s:dp.length+' وديعة'},{l:'الأسهم',v:fmt(sc,0),s:S.stocks.length+' سهم'}])+
-  `<section class="panel" style="margin-top:12px"><h3>🏧 الودائع <button class="btn sec sm" onclick="A.depOpen()">+ فتح وديعة</button></h3>${table([{l:'التفاصيل',k:'desc'},{l:'البلد',f:d=>esc(ctry(d.country))},{l:'المبلغ',n:1,f:d=>fmt(d.amt)+' '+d.cur},{l:'الفائدة %',n:1,f:d=>d.rate||''},{l:'البداية',k:'start'},{l:'الانتهاء',f:d=>{const n=daysTo(d.end);return d.end?`<span class="${n!==null&&n<=45?'neg':''}">${esc(d.end)}${n!==null&&n<=45?(n<0?' (انتهت)':' ('+n+' يوم)'):''}</span>`:''}}],dp,{tab:'deposits'})}</section>
+  `${[...new Set(dp.map(d=>d.country))].map(c=>depPanel(c).replace('🏧 الودائع','🏧 الودائع – '+(typeof ctryF==='function'?ctryF(c):esc(ctry(c))))).join('')||'<section class="panel" style="margin-top:12px"><h3>🏧 الودائع <button class="btn sec sm" onclick="A.depOpen()">+ فتح وديعة</button></h3><div class="mut">ما فيه ودائع. اضغط «+ فتح وديعة».</div></section>'}
   <section class="panel" style="margin-top:12px"><h3>📈 الأسهم <button class="btn sec sm" data-a="add" data-t="stocks">+ سهم</button></h3>${table([{l:'التاريخ',f:dateF},{l:'السوق',k:'market'},{l:'الشركة',k:'company'},{l:'الرمز',k:'sym'},{l:'الأسهم',n:1,f:s=>fmt(s.shares,0)},{l:'السعر',n:1,f:s=>fmt(s.price,3)},{l:'القيمة',n:1,f:s=>fmt((+s.shares||0)*(+s.price||0))}],byDate(S.stocks),{tab:'stocks'})}</section>`;
 };
 
@@ -3676,7 +3676,7 @@ function tileInfo(k){try{const D=()=>UI.mD||(UI.mD=dashData()),f=v=>fmt(v,0);swi
 function mtopRender(){const top=document.querySelector('#app main .top');if(!top)return;let m=$('#mtop');if(!m){m=document.createElement('div');m.id='mtop';top.before(m);const st=$('#savest');if(st)new MutationObserver(()=>{const x=$('#msav');if(x)x.textContent=st.textContent}).observe(st,{childList:true,characterData:true,subtree:true})}
   UI.mD=null;const cur=navGroupOf(page),og=UI.mG||null,G=NAVG.filter(x=>x[0]),pg=PAGES.find(x=>x[0]===page),n=getAlerts().length,home=page==='dash';
   const lb=k=>{const p=PAGES.find(x=>x[0]===k);return p?p[1].match(/^(\S+)\s(.+)$/):null},grp=G.find(x=>x[0]===og);
-  const tile=k=>{const p=k==='hb'?['','🏗','الحبايل']:lb(k);if(!p)return '';const inf=tileInfo(k);return `<button type="button" class="mtile ${page===k?'on':''}" onclick="UI.mG=null;${k==='hb'?"location.href='./#dash'":`go('${k}')`}"><i>${p[1]}</i><b>${esc(p[2])}</b>${inf?`<small>${esc(inf)}</small>`:''}</button>`};
+  const tile=k=>{const p=k==='hb'?['','🏗','الحبايل']:lb(k);if(!p)return '';const inf=tileInfo(k);return `<button type="button" class="mtile ${page===k?'on':''}" onclick="UI.mG=null;${k==='hb'?"A.hbGo()":`go('${k}')`}"><i>${p[1]}</i><b>${esc(p[2])}</b>${inf?`<small>${esc(inf)}</small>`:''}</button>`};
   const sl=m.querySelector('.mtabs')?m.querySelector('.mtabs').scrollLeft:null,h=new Date().getHours();
   m.innerHTML=`<div class="mhd"><button type="button" class="mic" onclick="${home?'A.lock()':'UI.mG=null;A.navBack()'}" aria-label="${home?'قفل البرنامج':'رجوع'}">${home?'🔒':'›'}</button>
     <div class="mtt">${home?`<b>${h<12?'صباح الخير':'مساء الخير'}</b><small>${esc(hijri(new Date()).replace(' هـ',''))||'Jourish Life'}</small>`:`<b>${esc(pg?pg[1]:'')}</b><small id="msav">${esc(($('#savest')||{}).textContent||'')}</small>`}</div>
@@ -6053,6 +6053,57 @@ input[type=date]::-webkit-calendar-picker-indicator:hover{opacity:1;background:c
 /* L111 */
 document.head.insertAdjacentHTML('beforeend',`<style>.shclr{border-radius:999px;color:var(--neg);border-color:color-mix(in srgb,var(--neg) 40%,var(--line))}.shclr:hover{background:color-mix(in srgb,var(--neg) 10%,transparent)}.dyb.loc{background:color-mix(in srgb,var(--pos) 13%,transparent);color:var(--pos)}</style>`);
 
+/* ========= 🔐 الرمز السري الموحّد (L120) =========
+   رمز واحد (رمز المحل المختصر، أو باسورد البرنامج) بيفتح كل الأقسام المحمية مرة وحدة.
+   بيضل مفتوح وانت متنقّل لحد ما تضغط «🔒 قفل» بأي قسم، أو تمر 10 دقائق (قابلة للتغيير) بدون نشاط، أو ينقفل البرنامج.
+   القائمة نفسها (مين محمي) بتتعدّل من شاشة «🔐 الأقسام المحمية»، وهي كمان بتنفتح بالرمز.
+   الحبايل: إذا محمية، بتطلب الرمز، وبعدها بتنفتح بدون باسوردها (مفتاحها محفوظ من الربط)، والرمز بينتقل معها عشان الخزنة. */
+const LK_FLAG={accounts:'acOpen',shop:'shOpen',will:'wlOpen',memo:'mmOpen',reg:'regOpen',tree:'treeOpen',heritage:'herOpen',emerg:'emOpen'};
+const LK_DEF=['accounts','shop','will','memo','reg','tree','heritage','emerg','hb','assets'];
+const lkSet=()=>new Set(Array.isArray(cfgS().locks)?cfgS().locks:LK_DEF);
+const lkOn=p=>lkSet().has(p);
+const pinOpen=()=>!!DEK&&ST.pin===DEK;
+const lkMin=()=>+cfgS().pinMin||10;
+function pinOn(){ST.pin=DEK;UI.pinT=Date.now();const L=lkSet();Object.keys(LK_FLAG).forEach(p=>{if(L.has(p))ST[LK_FLAG[p]]=DEK})}
+function pinOff(quiet){const was=pinOpen();ST.pin=null;const L=lkSet();Object.keys(LK_FLAG).forEach(p=>{if(L.has(p))ST[LK_FLAG[p]]=null});ST.shShow=false;if(was&&!quiet)toast('🔒 انقفلت الأقسام المحمية')}
+A.pinLock=()=>{pinOff();closeM(true);render()};
+/* قبل كل رسم: الأقسام اللي مش محمية مفتوحة دايماً، وفتح أي قسم محمي بيفتح الكل */
+{const o=render;render=function(){if(S&&DEK){const L=lkSet();Object.keys(LK_FLAG).forEach(p=>{if(!L.has(p))ST[LK_FLAG[p]]=DEK});
+  if(!pinOpen()&&Object.keys(LK_FLAG).some(p=>L.has(p)&&ST[LK_FLAG[p]]===DEK))pinOn();if(pinOpen())Object.keys(LK_FLAG).forEach(p=>{if(L.has(p))ST[LK_FLAG[p]]=DEK})}
+  return o.apply(this,arguments)}}
+/* زر القفل بأي قسم بيقفل الكل */
+['acLock','emLock','herLock','mmLock','regLock','treeLock','wlClose','shLock'].forEach(k=>{const o=A[k];if(typeof o!=='function')return;A[k]=(...a)=>{const r=o(...a);pinOff(true);render();return r}});
+/* شاشة قفل عامة للأقسام اللي ما إلها قفل خاص */
+const pinGate=(t)=>`<section class="panel" style="max-width:460px;margin:30px auto;text-align:center"><div style="font-size:42px">🔒</div><h3>${esc(t)} محمي</h3><div class="mut" style="font-size:13px;line-height:1.8">اكتب الرمز السري المختصر أو باسورد البرنامج. بيفتح كل الأقسام المحمية مرة وحدة، وبتضل مفتوحة لحد ما تقفلها أو تمر ${lkMin()} دقائق بدون استعمال.</div>
+  <input type="password" id="pin_pw" style="margin-top:12px" placeholder="الرمز السري أو باسورد البرنامج" onkeydown="if(event.key==='Enter')A.pinUnlock()" aria-label="الرمز السري" autocomplete="current-password"><div class="err" id="pin_err"></div><button class="btn full" onclick="A.pinUnlock()">فتح</button></section>`;
+A.pinUnlock=async()=>{const i=$('#pin_pw');const pw=i?i.value:'';if(!pw)return;$('#pin_err').textContent='جاري التحقق…';
+  if(await pinOK(pw)){pinOn();try{hidSet(true,true)}catch(e){};render();if(UI.pinAfter){const f=UI.pinAfter;UI.pinAfter=null;f()}}else{await new Promise(r=>setTimeout(r,800));if($('#pin_err')){$('#pin_err').textContent='الرمز خطأ';i.select()}}};
+PAGES.forEach(([p,t])=>{if(LK_FLAG[p]||!R[p]||p==='dash'||p==='settings')return;const o=R[p];R[p]=(...a)=>lkOn(p)&&!pinOpen()?pinGate(t.replace(/^\S+\s/,'')):o(...a)});
+if(typeof PK_LOCKS==='object')PK_LOCKS.pin_pw='pin';
+/* الخمول: بعد X دقائق بدون نشاط بتنقفل الأقسام المحمية (البرنامج نفسه بيضل مفتوح) */
+['click','keydown','touchstart','scroll'].forEach(e=>document.addEventListener(e,()=>{UI.pinT=Date.now()},{passive:true,capture:true}));
+setInterval(()=>{if(S&&pinOpen()&&Date.now()-(UI.pinT||0)>lkMin()*60000){pinOff();render()}},20000);
+/* طلب الرمز من أي مكان (للحبايل وشاشة الإعداد) */
+async function pinAsk(why){if(pinOpen())return true;const r=await askForm('🔐 الرمز السري',[{k:'pw',l:'الرمز السري المختصر أو باسورد البرنامج',t:'password',req:1}],{ok:'فتح',note:why||'',check:async v=>(await pinOK(v.pw))?null:'الرمز خطأ'});if(!r)return false;pinOn();render();return true}
+/* 🏗 الحبايل: بالرمز، وبتنفتح بمفتاحها المحفوظ بدون باسوردها */
+A.hbGo=async()=>{if(lkOn('hb')&&!(await pinAsk('الحبايل محمية. بعد الرمز بتنفتح بدون باسوردها.')))return;const h=(S.links||{}).hababil;
+  try{if(h&&h.key)sessionStorage.setItem('jh_hand',JSON.stringify({k:h.key,pin:S.shop&&S.shop.pin||null,t:Date.now(),pinMin:lkMin()}))}catch(e){}location.href='./#dash'};
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(!a||!S)return;const u=new URL(a.getAttribute('href'),location.href);
+  if(u.origin===location.origin&&/\/(index\.html)?$/.test(u.pathname)&&u.pathname!==location.pathname){e.preventDefault();e.stopPropagation();A.hbGo()}},true);
+/* ⚙️ شاشة الأقسام المحمية */
+A.lockCfg=async()=>{if(!(await pinAsk('تعديل قائمة الأقسام المحمية بيحتاج الرمز.')))return;const L=lkSet(),nm=k=>k==='hb'?'🏗 الحبايل والخزنة':((PAGES.find(x=>x[0]===k)||[])[1]||k);
+  const grp=NAVG.filter(g=>g[0]).map(([g,ks])=>`<div class="lkg"><b>${esc(g)}</b>${ks.filter(k=>k==='hb'||(PAGES.find(x=>x[0]===k)&&k!=='settings')).map(k=>`<label class="lkc"><input type="checkbox" data-lk="${k}" ${L.has(k)?'checked':''}> ${esc(nm(k))}</label>`).join('')}</div>`).join('');
+  dlg(`<form id="lkf"><div class="dhd"><h3>🔐 الأقسام المحمية</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <div class="note">علّم الأقسام اللي بدك ياها تطلب الرمز السري. رمز واحد بيفتحها كلها مرة وحدة، وبتنقفل كلها مع بعض.</div><div class="lkgrid">${grp}</div>
+   <label for="lk_min" style="margin-top:10px;display:block">تنقفل لحالها بعد كم دقيقة بدون استعمال</label><select id="lk_min">${[5,10,15,30,60].map(n=>`<option value="${n}" ${n===lkMin()?'selected':''}>${n} دقائق</option>`).join('')}</select>
+   <div class="dft"><button class="btn" type="submit">حفظ</button><button class="btn sec" type="button" onclick="document.querySelectorAll('[data-lk]').forEach(c=>c.checked=LK_DEF.includes(c.dataset.lk))">الافتراضي</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div></form>`);
+  $('#lkf').onsubmit=ev=>{ev.preventDefault();cfgS().locks=[...document.querySelectorAll('[data-lk]')].filter(c=>c.checked).map(c=>c.dataset.lk);cfgS().pinMin=+$('#lk_min').value||10;dlgClose();save();pinOn();render();toast('✓ انحفظت قائمة الأقسام المحمية ('+cfgS().locks.length+')')}};
+/* زر بالإعدادات ← الأمان */
+{const o=R.settings;R.settings=(...a)=>{const h=o(...a);return ST.stab==='security'?h.replace('<div class="grid2">',`<section class="panel" style="margin-bottom:10px"><h3>🔐 الأقسام المحمية بالرمز السري</h3><div class="mut" style="font-size:13px;line-height:1.8">${lkSet().size} قسم محمي · بتنقفل بعد ${lkMin()} دقائق بدون استعمال · ${pinOpen()?'🔓 مفتوحة هلأ':'🔒 مقفولة هلأ'}</div><div class="tool" style="margin:8px 0 0"><button class="btn sm" onclick="A.lockCfg()">⚙️ اختيار الأقسام المحمية</button>${pinOpen()?'<button class="btn sec sm" onclick="A.pinLock()">🔒 اقفلها هلأ</button>':''}</div></section><div class="grid2">`):h}}
+/* البلاطات: القسم المحمي المقفول ما بيعرض أرقام */
+if(typeof tileInfo==='function'){const o=tileInfo;tileInfo=k=>lkOn(k)&&!pinOpen()?'🔒 محمي':o(k)}
+document.head.insertAdjacentHTML('beforeend',`<style>.lkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:10px;max-height:52vh;overflow:auto}.lkg{border:1px solid var(--line);border-radius:12px;padding:8px 10px}.lkg>b{display:block;font-size:13px;margin-bottom:4px}.lkc{display:flex;gap:6px;align-items:center;font-weight:400;font-size:13px;padding:3px 0;cursor:pointer}.lkc input{width:auto}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -6370,7 +6421,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L119';
+const APP_VER='L121';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
