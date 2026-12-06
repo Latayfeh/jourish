@@ -1807,6 +1807,12 @@ A.acLock=()=>{ST.acOpen=null;render()};
 {const o=showPage;showPage=function(p){if(page==='accounts'&&p!=='accounts')ST.acOpen=null;return o.apply(this,arguments)}}
 document.head.insertAdjacentHTML('beforeend',`<style>.dpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.dpc{border:1px solid var(--line);border-radius:14px;padding:11px 13px;cursor:pointer;background:var(--card,transparent);transition:border-color .15s,box-shadow .15s}.dpc:hover{border-color:var(--pri);box-shadow:0 2px 10px rgba(0,0,0,.06)}.dph{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.dph b{flex:1;font-size:14px}.dpg{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}.dpg small,.dpsum small{display:block;color:var(--mut);font-size:11.5px}.dpg b{font-size:13.5px}.dpsum{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0 4px;padding:11px 13px;border-radius:12px;background:color-mix(in srgb,var(--pri) 7%,transparent);border:1px solid color-mix(in srgb,var(--pri) 22%,var(--line))}.dpsum b{font-size:15px}.dpfg input[readonly]{opacity:.75}</style>`);
 
+/* L114: فتح وديعة من أي مكان: إذا الحسابات مقفولة بيفتح شاشة الرمز، وبعد الفتح بتطلع شاشة الوديعة */
+A.depQuick=()=>{if(ST.acOpen&&ST.acOpen===DEK)return A.depOpen();UI.depAfter=1;ST.acct=null;go('accounts');setTimeout(()=>{const i=$('#ac_pw');if(i)i.focus()},80)};
+{const o=A.acUnlock;A.acUnlock=async()=>{await o();if(UI.depAfter&&ST.acOpen===DEK){UI.depAfter=0;A.depOpen()}}}
+{const o=showPage;showPage=function(p){if(p!=='accounts')UI.depAfter=0;return o.apply(this,arguments)}}
+document.head.insertAdjacentHTML('beforeend','<style>.tnp.tndep{border-style:dashed}</style>');
+
 /* ========= 🏘 الأملاك والإيجارات ========= */
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const addDays=(s,n)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return iso(d)};
@@ -2864,7 +2870,7 @@ function tnavRender(){const top=document.querySelector('#app main .top');if(!top
   const G=NAVG.filter(x=>x[0]),grp=G.find(x=>x[0]===og);
   t.innerHTML=`<div class="tnr">${NAVG[0][1].map(k=>`<button type="button" class="tng home ${page===k?'on':''}" onclick="UI.tnavG=undefined;go('${k}')">${esc(lb(k))}</button>`).join('')}<span class="tnsep"></span>
     ${G.map(([g,ks,col])=>{const m=g.match(/^(\S+)\s(.+)$/);return `<button type="button" class="tng ${g===cur?'act':''} ${g===og?'open':''}" style="--gc:${col}" onclick="UI.tnavG=${g===og?'null':`'${g}'`};tnavRender()" aria-expanded="${g===og}"><i>${m?m[1]:''}</i>${m?m[2]:g}</button>`}).join('')}</div>
-    ${grp?`<div class="tns" style="--gc:${grp[2]}">${grp[1].map(pb).join('')}</div>`:''}`}
+    ${grp?`<div class="tns" style="--gc:${grp[2]}">${grp[1].map(pb).join('')}${grp[1].includes('accounts')?`<button type="button" class="tnp tndep" onclick="A.depQuick()">🏧 فتح وديعة</button>`:''}</div>`:''}`}
 document.head.insertAdjacentHTML('beforeend',`<style>
 #tnav{display:none}
 @media(min-width:821px){
@@ -3600,7 +3606,7 @@ function mtopRender(){const top=document.querySelector('#app main .top');if(!top
     ${hidBtn('mic')}<button type="button" class="mic pgpr" onclick="A.pgPrint()" aria-label="طباعة الصفحة" title="طباعة الصفحة">🖨</button><button type="button" class="mic" onclick="A.search()" aria-label="بحث">🔍</button><button type="button" class="mic" onclick="A.bell(event)" aria-label="التنبيهات">🔔${n?`<em>${n}</em>`:''}</button>
     <button type="button" class="mic mob" onclick="$('#nav').classList.toggle('open')" aria-label="كل القوائم">☰</button></div>
    <div class="mtabs"><button type="button" class="mtab ${home&&!og?'on':''}" onclick="UI.mG=null;go('dash')">🏠 الرئيسية</button>${G.map(([g])=>`<button type="button" class="mtab ${g===og||(!og&&!home&&g===cur)?'on':''}" aria-expanded="${g===og}" onclick="UI.mG=${g===og?'null':`'${g}'`};mtopRender()">${esc(g)}</button>`).join('')}</div>
-   ${grp?`<div class="mtiles">${grp[1].map(tile).join('')}</div>`:''}`;
+   ${grp?`<div class="mtiles">${grp[1].map(tile).join('')}${grp[1].includes('accounts')?`<button type="button" class="mtile mtdep" onclick="UI.mG=null;A.depQuick()"><i>🏧</i><b>فتح وديعة</b><small>بالرمز السري</small></button>`:''}</div>`:''}`;
   const tb=m.querySelector('.mtabs'),on=m.querySelector('.mtab.on');if(sl!=null)tb.scrollLeft=sl;if(on&&innerWidth<=820)on.scrollIntoView({block:'nearest',inline:'nearest'})}
 /* الضغط برّا بيسكّر البلاطات */
 document.addEventListener('click',e=>{const m=$('#mtop');if(m&&UI.mG&&!e.composedPath().includes(m)){UI.mG=null;mtopRender()}});
@@ -6287,7 +6293,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L113';
+const APP_VER='L114';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
