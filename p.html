@@ -3041,7 +3041,7 @@ function herFam(){const h=HER(),F=h.fam.slice().sort((a,b)=>(a.order||0)-(b.orde
 const famList=()=>famShorts();
 A.herLand=id=>{const l=id?HER().lands.find(x=>x.id===id):null;
   openForm(l?'✏️ '+(l.loc||'قطعة'):'🗺 قطعة أرض جديدة',[{k:'no',l:'الرقم',t:'number'},{k:'loc',l:'الموقع',t:'text',req:1},{k:'area',l:'المساحة (م²)',t:'number'},{k:'olive',l:'عدد الزيتون',t:'number'},{k:'rows',l:'عدد الأسراب',t:'number'},
-   {k:'s1',l:'الحصة 1',t:'list',o:famList},{k:'s2',l:'الحصة 2',t:'list',o:famList},{k:'s3',l:'الحصة 3',t:'list',o:famList},{k:'s4',l:'الحصة 4',t:'list',o:famList},...[1,2,3,4].flatMap(i=>[{k:'x'+i,l:'الحصة '+i+' – وضعها هلأ',t:'select',o:HER_XO},{k:'t'+i,l:'الحصة '+i+' – صارت لـ / تبديل مع',t:'list',o:famList}]),{k:'status',l:'الحالة والتفاصيل',t:'textarea',wide:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}],
+   {k:'s1',l:'الحصة 1',t:'list',o:famList},{k:'s2',l:'الحصة 2',t:'list',o:famList},{k:'s3',l:'الحصة 3',t:'list',o:famList},{k:'s4',l:'الحصة 4',t:'list',o:famList},...[1,2,3,4].flatMap(i=>[{k:'x'+i,l:'الحصة '+i+' – وضعها هلأ',t:'select',o:()=>HER_XO},{k:'t'+i,l:'الحصة '+i+' – صارت لـ / تبديل مع',t:'list',o:famList}]),{k:'status',l:'الحالة والتفاصيل',t:'textarea',wide:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}],
    l||{no:(Math.max(0,...HER().lands.map(x=>+x.no||0))+1)},o=>{['no','area','olive','rows'].forEach(k=>o[k]=num(o[k]));if(l)Object.assign(l,o);else HER().lands.push({id:uid(),...o})});
   if(l)setTimeout(()=>{const f=$('#fft');if(f)f.insertAdjacentHTML('beforeend',`<button class="btn sec sm" type="button" onclick="A.herAtt('herLand','${l.id}','${esc((l.loc||'').replace(/'/g,''))}')">📎 مرفقات</button><button class="btn red sm" type="button" onclick="A.herDel('lands','${l.id}')">حذف</button>`)},30)};
 A.herDeed=id=>{const d=id?HER().deeds.find(x=>x.id===id):null,holders=[...new Set([...famShorts().filter(n=>n!=='الوالدة'),...HER().deeds.map(x=>x.holder).filter(Boolean)])];
@@ -6343,7 +6343,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L117';
+const APP_VER='L118';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
