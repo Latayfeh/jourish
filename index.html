@@ -2205,7 +2205,7 @@ A.vUnlinkPin=()=>{delete S.settings.vk;save();render();toast('الخزنة رج�
   return `${ST.ph?`<div class="note">المعروض: <b>${esc(phN(ST.ph))}</b> فقط. <a class="lnk" onclick="ST.ph='';render()">عرض كل المراحل</a></div>`:''}
   <section class="hhero"><div class="hh1"><small>🏗 مشروع الحبايل${ST.ph?' · '+esc(phN(ST.ph)):''}</small><b>${fmt(bld+land,0)} ₪</b><span>إجمالي المشروع مع الأرض · البناء ${fmt(bld,0)} · الأرض ${fmt(land,0)}</span></div>
    <div class="hh2"><div class="hring" style="--p:${Math.min(pcT,100)}"><b>${estT?Math.round(pcT)+'%':'—'}</b><small>من التقدير</small></div>
-    <div class="hhs"><div><small>المصروف على المراحل</small><b>${fmt(actT,0)} ₪</b></div><div><small>التقدير الكلي</small><b>${estT?fmt(estT,0)+' ₪':'—'}</b></div><div><small>${actT>estT&&estT?'زيادة عن التقدير':'باقي حسب التقدير'}</small><b class="${actT>estT&&estT?'neg':''}">${estT?fmt(Math.abs(estT-actT),0)+' ₪':'—'}</b></div><div><small>الفترة</small><b>${esc(first||'—')} ← ${esc(lastD||'—')}</b></div></div></div></section>
+    <div class="hhs"><div><small>المصروف على المراحل</small><b>${fmt(actT,0)} ₪</b></div><div><small>التقدير الكلي</small><b>${estT?fmt(estT,0)+' ₪':'—'}</b></div><div><small>${actT>estT&&estT?'زيادة عن التقدير':'باقي حسب التقدير'}</small><b class="${actT>estT&&estT?'neg':''}">${estT?fmt(Math.abs(estT-actT),0)+' ₪':'—'}</b></div><div><small>الفترة</small><b>${esc(first||'—')} ← ${esc(lastD||'—')}</b></div>${estT>actT&&avg>0?(()=>{const n=Math.round((estT-actT)/avg*10)/10,d=new Date();d.setMonth(d.getMonth()+Math.ceil(n));return `<div class="hfc"><small>📈 التوقّع بالمعدل الحالي (${fmt(avg,0)} ₪ بالشهر)</small><b>الباقي من التقدير بيكفي تقريباً ${fmt(n,1)} شهر · لحد ${monthLabel(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}</b></div>`})():''}</div></div></section>
   <section class="hks">
    ${k('🧾','صرفنا هذا الشهر',fmt(mNow,0)+' ₪',dp===null?'الشهر الماضي '+fmt(mPrev,0):`<span class="${dp>0?'neg':'pos'}">${dp>0?'↑':'↓'} ${Math.abs(dp)}%</span> عن الماضي (${fmt(mPrev,0)})`,"go('expenses')")}
    ${k('📅','مصروف '+yr,fmt(yTot,0)+' ₪','معدل شهري (12 شهر) '+fmt(avg,0),"go('stats')")}
@@ -2230,7 +2230,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .hhero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px;align-items:center;padding:18px 20px;margin-bottom:14px;border-radius:16px;color:#fff;background:repeating-radial-gradient(circle at 0 120%,rgba(255,255,255,.05) 0 1px,transparent 1px 11px),linear-gradient(135deg,#1f2a36,#3b2a1a);box-shadow:0 6px 18px rgba(0,0,0,.12)}
 .hh1 small{opacity:.8;font-size:13px}.hh1 b{display:block;font-size:32px;margin:4px 0}.hh1 span{opacity:.8;font-size:12.5px}
 .hh2{display:flex;gap:16px;align-items:center}.hring{--p:0;flex:none;width:104px;height:104px;border-radius:50%;display:grid;place-items:center;align-content:center;background:radial-gradient(closest-side,#2a2a30 78%,transparent 80% 100%),conic-gradient(#c9a063 calc(var(--p)*1%),rgba(255,255,255,.15) 0)}.hring b{font-size:22px}.hring small{font-size:11px;opacity:.8}
-.hhs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;flex:1}.hhs small{display:block;opacity:.75;font-size:12px}.hhs b{font-size:16px}.hhs .neg{color:#ffb4b4}
+.hhs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;flex:1}.hhs small{display:block;opacity:.75;font-size:12px}.hhs b{font-size:16px}.hhs .neg{color:#ffb4b4}.hfc{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.15);padding-top:8px}.hfc b{font-size:14px}
 .hks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:16px}.hk{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:2px;text-align:right;font:inherit;color:inherit;transition:transform .12s,box-shadow .12s}.hk:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.08)}.hk i{font-style:normal;font-size:20px}.hk small{color:var(--mut);font-size:12px}.hk b{font-size:19px}.hk span{font-size:11.5px;color:var(--mut)}.hk.warn{border-color:#f0a85a;box-shadow:inset 0 3px 0 #f0a85a}
 .hdg{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px}
 .hphs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.hph{border:1px solid var(--line);border-radius:14px;padding:11px 13px;cursor:pointer;background:var(--card)}.hph:hover{border-color:#c9a063}.hph header b{display:block}.hph header span{font-size:12px}.hph.over{border-color:#e8590c}
@@ -2529,7 +2529,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v47';
+const APP_VER='v48';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;

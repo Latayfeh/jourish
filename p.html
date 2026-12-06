@@ -1371,7 +1371,7 @@ function getAlerts(){
   const al=[],c=cfgS(),A_=(lvl,msg,act)=>al.push({lvl,msg,act});
   [...S.docs.filter(d=>!docOld(d)),...pfLoose()].forEach(d=>{const n=daysTo(d.exp);if(n===null||n>90||!inC(d.country))return;const p=d.pn?{name:d.pn}:person(d.person);A_(n<0?'bad':'',`${d.type} – ${p?p.name:''} (${ctry(d.country)}) ${n<0?'منتهية من '+(-n)+' يوم':'تنتهي بعد '+n+' يوم'}`,"go('docs')")});
   (S.trips||[]).forEach(tp=>{const n=daysTo(tp.from);if(n!==null&&n>=0&&n<=21)A_('',`✈️ سفرة «${tp.name||tp.dest}» بعد ${n} يوم`,"ST.trip='"+tp.id+"';go('trips')");if(n!==null&&n>=0&&n<=120)tripPassWarn(tp).forEach(w=>A_('bad','🛂 '+w+' (سفرة «'+(tp.name||tp.dest)+'»)',"go('docs')"))});
-  S.deposits.forEach(d=>{const n=daysTo(d.end);if(n!==null&&n<=45&&inC(d.country))A_(n<0?'bad':'',`وديعة «${d.desc}» (${fmt(d.amt)} ${d.cur}) ${n<0?'انتهت من '+(-n)+' يوم':'تنتهي بعد '+n+' يوم'}`,"go('assets')")});
+  S.deposits.forEach(d=>{const n=daysTo(d.end);if(n!==null&&n<=45&&inC(d.country))A_(n<0?'bad':'',`${typeof lkOn==='function'&&lkOn('assets')&&!pinOpen()?'وديعة 🔒':`وديعة «${d.desc}» (${fmt(d.amt)} ${d.cur})`} ${n<0?'انتهت من '+(-n)+' يوم':'تنتهي بعد '+n+' يوم'}`,"go('assets')")});
   S.accounts.filter(a=>inC(a.country)).forEach(a=>{const b=accBal(a);if(b<-0.5)A_('bad',`رصيد ${accLabel(a)} بالسالب (${fmt(b)} ${a.cur})`,"ST.acct='"+a.id+"';go('accounts')")});
   S.people.filter(p=>String(p.note||'').startsWith('راجع')&&inC(p.country)).slice(0,8).forEach(p=>A_('',`راجع «${p.name}»: ${p.note.slice(0,80)}`,"ST.person='"+p.id+"';go('people')"));
   S.leases.forEach(l=>{const p=prop(l.prop);if(!p||!inC(p.country))return;const st=leaseStatus(l);if(st.over>0.5)A_('bad',`إيجار متأخر: ${leaseLabel(l)} – ${fmt(st.over)} ${l.cur}`,"A.rentIn('"+l.id+"')");
@@ -1427,7 +1427,7 @@ R.dash=()=>{
    <section class="panel"><h3>الحركة آخر 6 شهور <span class="mut" style="font-weight:400;font-size:12.5px">بالدرهم · وارد وصادر الحسابات</span></h3>${bars(D.months.flatMap(m=>[{l:monthLabel(m.k)+' ↑',v:Math.round(m.in),c:'#2f7a5b'},{l:'↓',v:Math.round(m.out),c:'#7a1f33'}]),{h:120})}</section>
   </div><div class="dcol">
    ${monthPanel()}
-   ${hbDash()}
+   ${depSoon()}${hbDash()}
    ${members().length?(()=>{const mk=monthKey(),M=members().map(p=>[p,sum(memTx(p.id).filter(t=>ym(t.date)===mk),memAmt)]);return `<section class="panel" style="cursor:pointer" onclick="go('family')"><h3>👨‍👩‍👧 مصروف العائلة هالشهر <b style="float:left">${fmt(sum(M,x=>x[1]),0)} د</b></h3><div class="sumlist">${M.filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>`<div><span>${esc(x[0].name)}</span><b>${fmt(x[1],0)}</b></div>`).join('')||'<div><span class="mut">ما فيه مصاريف هالشهر</span><b></b></div>'}</div></section>`})():''}
    <section class="panel"><h3>إضافة سريعة</h3><div class="quick">${quick}</div><a class="lnk" onclick="go('entry')">كل أنواع الإدخال ←</a></section>
    ${(S.recur.length||S.leases.length)?(()=>{const F=forecast(30);return `<section class="panel"><h3>📅 الجاي خلال 30 يوم</h3><div class="feed">${F.ev.filter(e=>e.v).slice(0,5).map(e=>`<div class="fi" onclick="${e.k==='recur'?`A.recurRec('${e.id}')`:`A.rentIn('${e.id}')`}"><i class="${e.v>0?'n':'o'}">${e.v>0?'↑':'↓'}</i><div>${esc(e.t)}<small>${esc(e.real)}</small></div><b class="${e.v>0?'pos':'neg'}">${fmt(e.v,0)} د</b></div>`).join('')||'<div class="mut">ما فيه شي</div>'}</div><div class="mut" style="font-size:12.5px;margin-top:6px">الرصيد المتوقع بعد 30 يوم: <b>${fmt(F.end,0)} د</b></div><a class="lnk" onclick="go('recur')">التوقع الكامل ←</a></section>`})():''}
@@ -1811,6 +1811,13 @@ A.depQuick=()=>{if(ST.acOpen&&ST.acOpen===DEK)return A.depOpen();UI.depAfter=1;S
 {const o=A.acUnlock;A.acUnlock=async()=>{await o();if(UI.depAfter&&ST.acOpen===DEK){UI.depAfter=0;A.depOpen()}}}
 {const o=showPage;showPage=function(p){if(p!=='accounts')UI.depAfter=0;return o.apply(this,arguments)}}
 document.head.insertAdjacentHTML('beforeend','<style>.tnp.tndep{border-style:dashed}</style>');
+
+/* L122: ودائع قربت تنتهي (30 يوم) على الرئيسية */
+function depSoon(){const L=S.deposits.filter(d=>{const n=daysTo(d.end);return n!==null&&n<=30&&n>=-60}).sort((a,b)=>(a.end||'').localeCompare(b.end||''));if(!L.length)return '';
+  const lk=typeof lkOn==='function'&&lkOn('assets')&&!pinOpen();
+  if(lk)return `<section class="panel dsoon"><h3>🏧 ودائع قربت تنتهي</h3><div class="mut" style="font-size:13px">فيه ${L.length} وديعة بتنتهي خلال 30 يوم أو انتهت. <a class="lnk" onclick="go('assets')">🔒 افتح بالرمز</a></div></section>`;
+  return `<section class="panel dsoon"><h3>🏧 ودائع قربت تنتهي <span class="mut" style="font-weight:400;font-size:12.5px">خلال 30 يوم</span></h3>${L.map(d=>{const n=daysTo(d.end);return `<div class="dsr"><span><b>${esc(depName(d))}</b><small>${typeof ctryF==='function'?ctryF(d.country):esc(ctry(d.country))} · ${fmt(d.amt)} ${esc(d.cur)}${d.rate?' · '+d.rate+'%':''}</small></span><em class="${n<0?'neg':n<=7?'neg':''}">${n<0?'انتهت من '+(-n)+' يوم':n===0?'بتنتهي اليوم':'باقي '+n+' يوم'}<small>${esc(d.end)}</small></em><span class="dsb"><button class="btn sm" onclick="A.depRenew('${d.id}')">🔁 تجديد</button><button class="btn sec sm" onclick="A.depInt('${d.id}')">💰 الفائدة</button></span></div>`}).join('')}</section>`}
+document.head.insertAdjacentHTML('beforeend',`<style>.dsr{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px dashed var(--line)}.dsr:last-child{border-bottom:0}.dsr>span:first-child{flex:1;min-width:160px}.dsr small{display:block;color:var(--mut);font-size:11.5px;font-weight:400}.dsr em{font-style:normal;font-weight:700;font-size:13px;text-align:center}.dsb{display:flex;gap:6px}</style>`);
 
 /* ========= 🏘 الأملاك والإيجارات ========= */
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -6421,7 +6428,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L121';
+const APP_VER='L122';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
