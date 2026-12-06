@@ -1460,7 +1460,7 @@ function partyStmt(p,cur){const L=[];
 /* تاريخ التسجيل: من الحقل created، أو من رقم التعريف (فيه وقت الإنشاء) */
 const pCreated=p=>{if(p.created)return p.created;const m=/^i([0-9a-z]{8})/.exec(p.id||'');if(m){const t=parseInt(m[1],36);if(t>1.4e12&&t<4e12)return iso(new Date(t))}return ''};
 const pLast=p=>{let d='';S.tx.forEach(t=>{if(t.date>d&&txHits(t,l=>l.kind==='party'&&l.id===p.id))d=t.date});return d};
-const pAvatar=p=>p.photo?`<img class="avatar" src="${p.photo}" alt="" style="width:34px;height:34px;flex:none">`:`<span class="avatar" style="width:34px;height:34px;font-size:15px;${p.tag==='عائلة'?'':p.tag==='بنك'||p.tag==='جهة / شركة'?'background:#e7eef8;color:#3f6db3':'background:var(--sunk);color:var(--ink)'}">${esc((p.name||'?').trim().slice(0,1))}</span>`;
+const pAvatar=p=>(p.photo||(typeof logoSrc==='function'&&(p.tag==='بنك'||p.tag==='جهة / شركة')&&logoSrc(p.name)))?`<img class="avatar" src="${p.photo||logoSrc(p.name)}" alt="" style="width:34px;height:34px;flex:none">`:`<span class="avatar" style="width:34px;height:34px;font-size:15px;${p.tag==='عائلة'?'':p.tag==='بنك'||p.tag==='جهة / شركة'?'background:#e7eef8;color:#3f6db3':'background:var(--sunk);color:var(--ink)'}">${esc((p.name||'?').trim().slice(0,1))}</span>`;
 R.people=()=>{
   if(ST.person)return personPage(person(ST.person));
   const q=nz(ST.pq),base=S.people.filter(p=>!p.fam&&inC(p.country));
@@ -1750,7 +1750,7 @@ const depName=d=>d.desc||[d.bank,+d.term?depTL(+d.term):''].filter(Boolean).join
 function depPanel(c){const L=S.deposits.filter(d=>d.country===c).sort((a,b)=>(a.end||'9').localeCompare(b.end||'9'));if(!L.length)return '';
   const tot=groupSum(L,d=>d.cur,d=>+d.amt||0);
   return `<section class="panel" style="margin-top:12px"><h3>🏧 الودائع <span class="mut" style="font-weight:400;font-size:12.5px">${Object.keys(tot).map(k=>fmt(tot[k])+' '+k).join(' + ')}</span> <button class="btn sec sm" onclick="A.depOpen()">+ فتح وديعة</button></h3><div class="dpl">${L.map(d=>{const k=depCalc(d),n=daysTo(d.end);
-    return `<div class="dpc" onclick="A.depOpen('${d.id}')"><div class="dph"><b>${esc(depName(d))}</b><span class="pill">${esc(d.bank||'')}</span>${d.renew==='1'?'<span class="pill">🔁 تجديد تلقائي</span>':''}</div>
+    return `<div class="dpc" onclick="A.depOpen('${d.id}')"><div class="dph"><b>${esc(depName(d))}</b><span class="pill">${d.bank&&typeof logo==='function'?logo(d.bank,16)+' ':''}${esc(d.bank||'')}</span>${d.renew==='1'?'<span class="pill">🔁 تجديد تلقائي</span>':''}</div>
      <div class="dpg"><div><small>المبلغ</small><b>${fmt(d.amt)} ${esc(d.cur)}</b></div><div><small>الفائدة</small><b>${d.rate?fmt(d.rate,2)+'%':'—'}</b></div><div><small>الفائدة المتوقعة</small><b class="pos">${k?fmt(k.tot)+' '+esc(d.cur):'—'}</b></div><div><small>الاستحقاق</small><b class="${n!==null&&n<=45?'neg':''}">${esc(d.end||'—')}${n!==null&&n<=45?(n<0?' (انتهت)':' ('+n+' يوم)'):''}</b></div></div></div>`}).join('')}</div></section>`}
 A.depOpen=id=>{const d0=id?S.deposits.find(x=>x.id===id):null,d=d0?{...d0}:{country:ST.bankC||ST.ctry||(S.accounts[0]||{}).country||'Jordan',start:today(),term:'12',pay:'end',renew:'0'};
   if(!d.cur)d.cur=(S.accounts.find(a=>a.country===d.country)||{}).cur||'JOD';if(!d.bank)d.bank=(S.accounts.find(a=>a.country===d.country)||{}).bank||'';
@@ -6187,6 +6187,35 @@ A.hbbDo=async()=>{const U=UI.hbb;if(!U)return;const b=$('#hbb_go');if(b)b.disabl
    :`<div class="mut" style="font-size:13px;line-height:1.8">انقل حركات بنوك الحبايل (البنك العربي، بنك فلسطين…) لحساباتك هون، بدون تكرار ومع الحفاظ على الأرصدة. بعدها البنك بيصير بمكان واحد، والحبايل بتعرض الأرصدة من هون.</div><div class="tool" style="margin-top:8px"><button class="btn" onclick="A.hbBank()">🏛 ابدأ النقل</button></div>`}</section>`+o(...a)}}
 document.head.insertAdjacentHTML('beforeend',`<style>.hbbr{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px dashed var(--line)}.hbbr>span{flex:1;min-width:180px}.hbbr small{display:block;color:var(--mut);font-size:11.5px}.hbbr select{flex:1;min-width:220px}</style>`);
 
+/* ========= 🎨 L124: شعارات البنوك والجهات + أعلام الدول =========
+   الشعار بترفعه أنت (صورة) وبينحفظ ببياناتك المشفّرة. إذا ما في صورة: شارة بالحروف الأولى بلون ثابت للبنك.
+   نفس الشعار بيطلع بالحسابات والودائع وجهات التعامل وأي مكان فيه اسم البنك أو الجهة. */
+const LOGOS=()=>{const c=cfgS();if(!c.logos||typeof c.logos!=='object')c.logos={};return c.logos};
+const LG_COL=[[/العربي|arab/i,'#0b4f9c'],[/فلسطين|palestine/i,'#0a7a3e'],[/القاهره|القاهرة|cairo/i,'#b0122b'],[/الاسكان|الإسكان|housing/i,'#d4161c'],[/الاسلامي|الإسلامي|islamic/i,'#1b7f4b'],[/الاتحاد|union/i,'#5b2a86'],[/الاردن|الأردن|jordan/i,'#0b5aa8'],[/الامارات|الإمارات|emirates/i,'#0a2a5c'],[/ابوظبي|أبوظبي|abu ?dhabi|adcb/i,'#c41230'],[/المشرق|mashreq/i,'#e04a1f'],[/الكويت|kuwait/i,'#00467f'],[/نقد|كاش|cash/i,'#6b7280']];
+const lgKey=n=>nz(String(n||'').trim()).toLowerCase();
+const lgCol=n=>{const s=String(n||'');for(const [r,c] of LG_COL)if(r.test(s))return c;let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))>>>0;return `hsl(${h%360} 45% 38%)`};
+const lgIni=n=>{const w=String(n||'?').replace(/[()«»"'.]/g,' ').split(/\s+/).filter(x=>x&&!/^(بنك|البنك|مصرف|المصرف|شركة|شركه|bank|of|the)$/i.test(x));const f=x=>x.replace(/^ال(?=..)/,'').slice(0,1);return (w.length>1?f(w[0])+f(w[1]):f(w[0]||String(n||'?'))).toUpperCase()};
+function logoSrc(n){if(!n)return '';const L=LOGOS(),k=lgKey(n);if(L[k])return L[k];const p=(S.people||[]).find(x=>x.photo&&lgKey(x.name)===k);return p?p.photo:''}
+function logo(n,sz){sz=sz||22;if(!n)return '';const u=logoSrc(n),st=`width:${sz}px;height:${sz}px`;
+  return u?`<img class="lgo" src="${u}" alt="" style="${st}">`:/نقد|كاش/.test(n)?`<span class="lgo lgm" style="${st};background:#6b7280;font-size:${Math.round(sz*.55)}px">💵</span>`:`<span class="lgo lgm" style="${st};background:${lgCol(n)};font-size:${Math.round(sz*.42)}px">${esc(lgIni(n))}</span>`}
+A.logoSet=n=>{if(!n)return;const k=lgKey(n),set=u=>{if(u)LOGOS()[k]=u;else delete LOGOS()[k];save();render();toast(u?'✓ انحفظ شعار '+n:'انشال الشعار')};
+  if(LOGOS()[k])photoAsk('🎨 شعار '+n,()=>pickPhoto(128,set),()=>set(''));else pickPhoto(128,set)};
+/* شاشة كل الشعارات */
+A.logos=()=>{const banks=[...new Set([...S.accounts.map(a=>a.bank),...S.deposits.map(d=>d.bank)].filter(b=>b&&!/نقد|كاش/.test(b)))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const orgs=S.people.filter(p=>p.tag==='بنك'||p.tag==='جهة / شركة').map(p=>p.name).filter(n=>!banks.some(b=>lgKey(b)===lgKey(n)));
+  const row=n=>`<div class="lgr"><span class="lgb" onclick="A.logoSet(${esc(JSON.stringify(n))})">${logo(n,34)}</span><b>${esc(n)}</b><span style="flex:1"></span><button type="button" class="btn sec sm" onclick="A.logoSet(${esc(JSON.stringify(n))})">${logoSrc(n)?'🔁 غيّر':'📷 ارفع شعار'}</button></div>`;
+  dlg(`<div class="dhd"><h3>🎨 شعارات البنوك والجهات</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <div class="note">ارفع صورة الشعار (من موقع البنك أو صورة شاشة) وبيطلع جنب الاسم بكل مكان: الحسابات، الودائع، جهات التعامل. بدون صورة بيطلع شعار بالحروف الأولى. الدول بتطلع بأعلامها لحالها.</div>
+   <div style="max-height:56vh;overflow:auto">${banks.length?'<h4 style="margin:10px 0 4px">🏦 البنوك</h4>'+banks.map(row).join(''):''}${orgs.length?'<h4 style="margin:12px 0 4px">🏢 الجهات والشركات</h4>'+orgs.map(row).join(''):''}${banks.length||orgs.length?'':'<div class="mut">ما فيه بنوك أو جهات لسا.</div>'}</div>
+   <div class="dft"><button class="btn sec" onclick="dlgClose()">تم</button></div>`)};
+/* الحسابات: الشعار جنب اسم البنك + زر الشعارات */
+{const o=R.accounts;R.accounts=(...a)=>{let h=o(...a);if(ST.acct){const ac=acct(ST.acct);return ac&&ac.bank?h.replace(/^/,`<div class="lghd"><span class="lgb" onclick="A.logoSet(${esc(JSON.stringify(ac.bank))})" title="🎨 شعار البنك">${logo(ac.bank,40)}</span><div><b>${esc(ac.bank)}</b><small>${ctryF(ac.country)} · ${esc(accNm(ac))} · ${esc(ac.cur)}</small></div></div>`):h}
+  const banks=[...new Set(S.accounts.filter(x=>x.country===ST.bankC).map(x=>x.bank))];banks.forEach(b=>{h=h.split(`<h3>${esc(b)}</h3>`).join(`<h3 class="lgh3"><span class="lgb" onclick="A.logoSet(${esc(JSON.stringify(b))})" title="🎨 شعار البنك">${logo(b,26)}</span> ${esc(b)}</h3>`)});
+  return h.replace('<button class="btn sec" onclick="A.depOpen()">🏧 فتح وديعة</button>','<button class="btn sec" onclick="A.depOpen()">🏧 فتح وديعة</button><button class="btn sec" onclick="A.logos()">🎨 الشعارات</button>')}}
+document.head.insertAdjacentHTML('beforeend',`<style>.lgo{display:inline-grid;place-items:center;border-radius:28%;object-fit:contain;background:#fff;vertical-align:middle;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.08)}.lgm{color:#fff;font-weight:800;font-family:var(--fh);line-height:1;letter-spacing:-.5px}
+.lgb{cursor:pointer;display:inline-flex}.lgh3{display:flex;align-items:center;gap:8px}.lgr{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)}.lgr:last-child{border-bottom:0}
+.lghd{display:flex;gap:12px;align-items:center;margin-bottom:10px}.lghd b{display:block;font-size:17px}.lghd small{color:var(--mut);font-size:12.5px}.dph .lgo{margin-inline-start:auto}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -6504,7 +6533,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L123';
+const APP_VER='L124';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
