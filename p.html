@@ -3006,7 +3006,7 @@ function herLands(){const h=HER(),P=ST.herP||'',q=(ST.herQ||'').trim(),PT=herPT(
   const card=l=>{const st=herStatus(l),sh=herShares(l),main=st[0],wm=herWM(l,P);
     return `<article class="hland${wm?' hwm '+wm.k:''}" ${wm?`data-wm="${esc(wm.t)}"`:''} style="--sc:${main.c}" onclick="A.herLand('${l.id}')"><header><span class="hno">${l.no||''}</span><h4>${esc(l.loc||'')}</h4>${st.map(s=>`<span class="hst" style="--sc:${s.c}">${s.i} ${s.l}</span>`).join('')}</header>
      <div class="hmet"><div><b>${fmt(+l.area||0,0)}</b><small>م²</small></div><div><b>${+l.olive||0}</b><small>🌳 زيتون</small></div><div><b>${+l.rows||0}</b><small>أسراب</small></div><div><b>${sh.length||'—'}</b><small>حصص</small></div></div>
-     <div class="hsh">${sh.length?herSlots(l).map(herSlotH).join(''):'<span class="mut">ما فيه تقسيم</span>'}</div>
+     ${herV()==='cur'&&sh.length?herOwnH(l):`<div class="hsh">${sh.length?herSlots(l).map(herSlotH).join(''):'<span class="mut">ما فيه تقسيم</span>'}</div>`}
      ${l.status?`<p class="hnote">${esc(l.status)}</p>`:''}${attsOf('herLand',l.id).length?`<span class="hatt">📎 ${attsOf('herLand',l.id).length}</span>`:''}</article>`};
   const X=h.extra.filter(x=>!P||x.owner===P);
   return herVBar(P)+kpis+people+`<div class="tool"><button class="btn" onclick="A.herLand()">＋ قطعة أرض</button><input id="herq" placeholder="بحث بالموقع أو الاسم أو الحالة…" value="${esc(ST.herQ||'')}" oninput="ST.herQ=this.value;render();const e=$('#herq');e.focus();e.setSelectionRange(99,99)" style="max-width:280px"><span style="flex:1"></span><button class="btn sec sm" onclick="A.repHer('lands')">🖨 تقرير ${herV()==='base'?'القسمة الأساسية':'الوضع الحالي'}${P?' – '+esc(P):''}</button></div>
@@ -3124,12 +3124,12 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 </style>`);
 
 /* ===== L116: القسمة الأساسية ↔ الوضع الحالي ===== */
-const HER_X={ok:['على حاله','✅'],sold:['مباعة','⛔'],swap:['تبديل مع','🔄'],ceded:['تنازل لـ','🤝'],mort:['مرهونة','🔒']};
+const HER_X={ok:['على حاله','✅'],sold:['مباعة','⛔'],bought:['انشرت من قبل','🛒'],swap:['تبديل مع','🔄'],ceded:['تنازل لـ','🤝'],mort:['مرهونة','🔒']};
 const HER_XO=[{v:'',l:'— حسب حالة القطعة'},...Object.keys(HER_X).map(k=>({v:k,l:HER_X[k][1]+' '+HER_X[k][0]}))];
 const herV=()=>ST.herV==='base'?'base':'cur';
 /* كل حصة: صاحبها الأصلي، وضعها، ولمين صارت. إذا الوضع مش محدد: القطعة المباعة نهائياً = مباعة، غير هيك على حاله */
-function herSlots(l){const landSold=herStatus(l).some(x=>x.k==='sold');return [1,2,3,4].map(i=>{const n=(l['s'+i]||'').trim();if(!n)return null;const st=l['x'+i]||(landSold?'sold':'ok'),to=(l['t'+i]||'').trim();
-  return{i,n,st,to,now:st==='sold'?'':(st==='swap'||st==='ceded')&&to?to:n}}).filter(Boolean)}
+function herSlots(l){const landSold=herStatus(l).some(x=>x.k==='sold'),inf=herInfer(l);return [1,2,3,4].map(i=>{const n=(l['s'+i]||'').trim();if(!n)return null;const g=inf[i]||{},man=!!l['x'+i],st=l['x'+i]||g.st||(landSold?'sold':'ok'),to=((man?l['t'+i]:g.to)||l['t'+i]||'').trim();
+  return{i,n,st,to,auto:!man&&!!g.st,now:st==='sold'?'':(st==='swap'||st==='ceded'||st==='bought')&&to?to:n}}).filter(Boolean)}
 const herInv=(l,P)=>herSlots(l).some(x=>x.n===P||(herV()==='cur'&&x.now===P));
 /* مجاميع كل شخص حسب العرض: الأساسية = الحصص الأصلية كلها؛ الحالي = اللي بيملكه هلأ (بعد البيع والتبديل والتنازل) */
 function herPT(){const T={},cur=herV()==='cur',g=n=>T[n]=T[n]||{n,area:0,olive:0,cnt:0,sold:0,got:0,mort:0};
@@ -3139,7 +3139,7 @@ function herPT(){const T={},cur=herV()==='cur',g=n=>T[n]=T[n]||{n,area:0,olive:0
   return Object.values(T).sort((a,b)=>b.area-a.area)}
 /* العلامة المائية للكرت (بالحالي بس) */
 function herWM(l,P){if(herV()!=='cur')return null;const S_=herSlots(l);if(!S_.length)return null;
-  const lost=x=>x.st==='sold'?{k:'wsold',t:'مباع'}:x.st==='swap'?{k:'wswap',t:'تبديل'+(x.to?' مع '+x.to:'')}:x.st==='ceded'?{k:'wced',t:'تنازل'+(x.to?' لـ '+x.to:'')}:null;
+  const lost=x=>x.st==='sold'?{k:'wsold',t:'مباع'}:x.st==='bought'?{k:'wsold',t:'انباعت'+(x.to?' لـ '+x.to:'')}:x.st==='swap'?{k:'wswap',t:'تبديل'+(x.to?' مع '+x.to:'')}:x.st==='ceded'?{k:'wced',t:'تنازل'+(x.to?' لـ '+x.to:'')}:null;
   if(P){if(S_.some(x=>x.now===P)){const m=S_.find(x=>x.now===P&&x.st==='mort');return m?{k:'wmort',t:'مرهون'}:null}const x=S_.find(x=>x.n===P);return x?lost(x):null}
   if(S_.every(x=>x.st==='sold'))return{k:'wsold',t:'مباع'};if(S_.every(x=>x.st==='mort'))return{k:'wmort',t:'مرهون'};return null}
 /* شارة الحصة: بالأساسية الاسم الأصلي؛ بالحالي الأصلي مشطوب ← الجديد، أو علامة البيع/الرهن */
@@ -3147,7 +3147,7 @@ function herSlotH(x){const b=`<i>${x.i}</i>`;if(herV()!=='cur'||x.st==='ok')retu
   const X=HER_X[x.st]||['',''];if(x.st==='sold')return `<span class="hsi hsx" title="مباعة">${b}<s>${herPill(x.n)}</s> ⛔</span>`;
   if(x.st==='mort')return `<span class="hsi" title="مرهونة">${b}${herPill(x.n)} 🔒</span>`;
   return `<span class="hsi hsx" title="${esc(X[0]+' '+(x.to||''))}">${b}<s>${herPill(x.n)}</s> ${X[1]}→ ${x.to?herPill(x.to):'<span class="mut">؟</span>'}</span>`}
-function herVBar(P){const v=herV(),L=HER().lands,nd=L.filter(l=>herStatus(l).some(s=>['swap','ceded','mort','bought'].includes(s.k))&&![1,2,3,4].some(i=>l['x'+i])).length;
+function herVBar(P){const v=herV(),L=HER().lands,nd=L.filter(l=>herStatus(l).some(s=>['swap','ceded','mort','bought'].includes(s.k))&&!herSlots(l).some(x=>x.st!=='ok')).length;
   return `<div class="hvbar"><div class="hvseg"><button type="button" class="${v==='base'?'on':''}" onclick="ST.herV='base';render()">📜 القسمة الأساسية</button><button type="button" class="${v==='cur'?'on':''}" onclick="ST.herV='cur';render()">📍 الوضع الحالي</button></div>
    <span class="mut hvtx">${v==='base'?'زي ما انقسمت أول مرة، قبل أي بيع أو تبديل'+(P?' · حصص '+esc(P)+' الأصلية':''):'صافي اللي بيملكه '+(P?esc(P):'كل واحد')+' هلأ. المباع والمبدّل والمتنازل عنه ظاهر بعلامة مائية'}</span>
    ${v==='cur'&&nd?`<span class="hvwarn">⚠️ ${nd} قطعة حالتها فيها تبديل أو تنازل أو رهن بس ما انحدد لأي حصة. افتح القطعة وحدد «وضعها هلأ» لكل حصة عشان الحالي يطلع دقيق.</span>`:''}</div>`}
@@ -3172,6 +3172,33 @@ document.head.insertAdjacentHTML('beforeend',`<style>
     kp([['عدد القطع',L.length]].concat(P&&cur?[['بيملك منها هلأ',own.length]]:[]).concat([['المساحة الكلية',fmt(sum(L,l=>+l.area||0),0)+' م²'],['الزيتون',fmt(sum(L,l=>+l.olive||0),0)]]).concat(P?[['حصة '+P+' '+(cur?'هلأ':'الأصلية'),fmt((PT[0]||{}).area||0,0)+' م²']]:[]))+
     rt([{l:'م',k:'no'},{l:'الموقع',k:'loc'},{l:'المساحة م²',n:1,f:l=>fmt(+l.area||0,0)},{l:'زيتون',n:1,f:l=>+l.olive||0},{l:'أسراب',n:1,f:l=>+l.rows||0},shC(1),shC(2),shC(3),shC(4),stC],L)+
     '<h3>👥 لكل شخص '+(cur?'(الوضع الحالي)':'(القسمة الأساسية)')+'</h3>'+rt([{l:'الاسم',k:'n'},{l:'الحصص',n:1,k:'cnt'},{l:'المساحة م²',n:1,f:x=>fmt(x.area,0)},{l:'الزيتون',n:1,f:x=>fmt(x.olive,1)}].concat(cur?[{l:'طلعت من إيده',n:1,k:'sold'},{l:'صارت إله',n:1,k:'got'},{l:'مرهونة',n:1,k:'mort'}]:[]),PT))}}
+
+/* ===== L119: قراءة الملاحظات + المالك الفعلي ===== */
+const hNz=t=>String(t||'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+function herKnown(){const N=new Set(famShorts());HER().lands.forEach(l=>[1,2,3,4].forEach(i=>{['s','t'].forEach(k=>{const v=(l[k+i]||'').trim();if(v)N.add(v)})}));(HER().extra||[]).forEach(x=>{if(x.owner)N.add(x.owner)});return [...N].sort((a,b)=>b.length-a.length)}
+/* أسماء مذكورة بجملة مع مكانها */
+function herFind(c,names){const out=[],used=[];names.forEach(n=>{const z=hNz(n);if(!z)return;const re=new RegExp('(^|[^\u0621-\u064A])[لوب]?('+z.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')(?=$|[^\u0621-\u064A])','g');let m;
+  while((m=re.exec(c))){const at=m.index+m[1].length;if(!used.some(u=>at<u[1]&&at+z.length>u[0])){used.push([at,at+z.length]);out.push({n,at})}}});return out.sort((a,b)=>a.at-b.at)}
+/* بيرجع لكل رقم حصة {st,to} من نص «الحالة والتفاصيل» */
+function herInfer(l){const R_={},sl=[1,2,3,4].map(i=>({i,n:(l['s'+i]||'').trim()})).filter(x=>x.n),hold=[...new Set(sl.map(x=>x.n))],txt=hNz(l.status);if(!txt||!sl.length)return R_;
+  const names=herKnown(),set=(n,st,to)=>sl.filter(x=>x.n===n&&!R_[x.i]).forEach(x=>{R_[x.i]={st,to}});
+  txt.split(/\+|،|,|؛|\n|\.(?!\d)| و(?=(?:تم|تبديل|حصه|حصة|شراء|تنازل)\b)/).map(c=>(c||'').trim()).filter(Boolean).forEach(c=>{const F=herFind(c,names),H=F.filter(f=>hold.includes(f.n)),hs=c.search(/حص[ةه]/);
+    const after=k=>{const i=c.search(k);if(i<0)return null;const m=c.slice(i).match(k);return F.find(f=>f.at>=i+m[0].length)||null};
+    const share=()=>{if(hs<0)return [];return F.filter(f=>f.at>hs&&hold.includes(f.n)).slice(0,1).map(f=>f.n)};
+    if(/مرهون/.test(c)){(share().length?share():H.slice(0,1).map(f=>f.n)).forEach(n=>set(n,'mort',''));return}
+    if(/تبديل|البدل|بدل /.test(c)){const x=share()[0]||(H[0]||{}).n;if(!x)return;const z=(after(/ مع /)||F.find(f=>f.n!==x)||{}).n;if(z&&z!==x)set(x,'swap',z);return}
+    if(/تنازل/.test(c)){const x=share()[0]||(H[0]||{}).n;if(!x)return;const z=(after(/ (ل|الي|لصالح) ?/)||F.find(f=>f.n!==x)||{}).n;if(z&&z!==x)set(x,'ceded',z);return}
+    if(/شراء|الشراء|اشتر|البيع (الي|ل)/.test(c)){const y=(after(/من قبل|من طرف/)||after(/اشتر[يا]ه? /)||after(/البيع (الي|ل) ?/)||{}).n;if(!y)return;
+      const sel=share().filter(n=>n!==y);(sel.length?sel:hold.filter(n=>n!==y)).forEach(n=>set(n,'bought',y))}});return R_}
+const herCntW=n=>n===1?'حصة':n===2?'حصتين':n+' حصص';
+/* بالحالي: مين بيملك القطعة هلأ وكيف */
+function herOwnH(l){const S_=herSlots(l),tot=S_.length,O={};S_.forEach(x=>{if(!x.now)return;(O[x.now]=O[x.now]||[]).push(x)});const own=Object.keys(O),sold=S_.filter(x=>!x.now);
+  const how=o=>{const L=O[o],mine=L.filter(x=>x.n===o).length,g={};L.filter(x=>x.n!==o).forEach(x=>{const k=x.st+'|'+x.n;g[k]=(g[k]||0)+1});
+    return [mine?(mine>1?'حصصه الأصلية ('+mine+')':'حصته الأصلية'):'',...Object.keys(g).map(k=>{const [st,n]=k.split('|'),c=g[k];return (c>1?herCntW(c)+' ':'حصة ')+n+' ('+({bought:'شراء',swap:'تبديل',ceded:'تنازل'}[st]||'')+')'})].filter(Boolean).join(' + ')};
+  const auto=S_.some(x=>x.auto);
+  return `<div class="hown">${own.map(o=>{const m=O[o].filter(x=>x.st==='mort').length;return `<div class="howr">${herPill(o)}<b class="howf">${O[o].length===tot?'كاملة':O[o].length+' من '+tot}</b>${m?`<span class="howm">🔒 ${m===O[o].length?'مرهونة':herCntW(m)+' مرهونة'}</span>`:''}</div>`}).join('')||'<span class="mut">ما ضل إشي للعيلة</span>'}</div>
+   <div class="howt">${own.map(o=>`<div><b>${esc(o)}:</b> ${esc(how(o))}</div>`).join('')}${sold.length?`<div class="neg">⛔ ${herCntW(sold.length)} انباعت لبرّا العيلة (${[...new Set(sold.map(x=>x.n))].map(esc).join('، ')})</div>`:''}${auto?'<div class="mut howa">📖 من الملاحظات · للتصحيح: «وضعها هلأ» بالقطعة</div>':''}</div>`}
+document.head.insertAdjacentHTML('beforeend',`<style>.hown{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}.howr{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px;background:var(--card)}.howf{font-size:12.5px}.howm{font-size:11.5px;color:#d9480f}.howt{font-size:12.5px;line-height:1.75;border-inline-start:3px solid color-mix(in srgb,var(--pri) 35%,var(--line));padding-inline-start:8px;margin:2px 0 6px}.howa{font-size:11px}</style>`);
 
 /* ========= ⚖️ التركة والوصية (تبويب بإرث العائلة) =========
    الأصول ومين ماسكها → ناقص الوصية (نسبة) والخصومات → الباقي للتوزيع على الحصص (ذكر حصتين، أنثى حصة)
@@ -6343,7 +6370,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L118';
+const APP_VER='L119';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
