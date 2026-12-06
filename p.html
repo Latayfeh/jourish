@@ -5718,14 +5718,14 @@ A.pgPrint=()=>{if(page==='shop')return A.shScrPrint();if(typeof hidOn==='functio
 
 /* 📓 L109: يومية المحل (ملفات المبيعات والمصاريف اليومية): تفصيل للاطلاع والتقارير، ما بتأثر على الأرصدة */
 SH_TABS.splice(SH_TABS.findIndex(x=>x[0]==='in')+1,0,['day','📓','اليومية','Daily book']);
-const shDay=s=>(s&&s.day)||[];
+const shDayRaw=s=>(s&&s.day)||[];const shDay=s=>shDayAll(s);
 const shDayMs=s=>[...new Set(shDay(s).map(r=>r.d.slice(0,7)))].sort();
 const shDayCts=s=>[...new Set(shDay(s).map(r=>r.ct).filter(Boolean))].sort((a,b)=>(+a||0)-(+b||0));
 const shDayAgg=L=>{const g={a:0,r:0,f:0,bx:0,bk:0,ns:0,ne:0};L.forEach(x=>{g.a+=x.a;g.r+=x.r;g.f+=x.f;g.bx+=x.bx;g.bk+=x.bk+x.o;x.s==='s'?g.ns++:g.ne++});return g};
 const shBooksM=(s,m)=>{let i=0,o=0;s.tx.forEach(t=>{if(t.us||!(t.d||'').startsWith(m))return;if(t.k==='in')i+=+t.a||0;else if(t.k==='out'&&!SH_NOPL.includes(t.c))o+=+t.a||0});return{i,o}};
 async function shDayImport(d){const s=SHP();if(!s||!shOpen())return info(SL('افتح قسم المحل أول، بعدين استورد ملف اليومية.','Open the shop first.'));
   const L=(d.rows||[]).filter(r=>r&&/^\d{4}-\d\d-\d\d$/.test(r.d||'')&&(r.s==='s'||r.s==='e'));if(!L.length)return info(SL('ما في أسطر يومية بالملف.','No daily lines in the file.'));
-  if(shDay(s).length&&!(await ask(SL(`في يومية موجودة (${shDay(s).length} سطر). بدك تستبدلها بالملف الجديد (${L.length} سطر)؟ باقي حسابات المحل ما بتتغيّر.`,'Replace the existing daily book? The rest of the shop stays as is.'),{title:SL('استبدال اليومية','Replace daily book'),ok:SL('استبدل','Replace')})))return;
+  if(shDayRaw(s).length&&!(await ask(SL(`في يومية موجودة (${shDayRaw(s).length} سطر). بدك تستبدلها بالملف الجديد (${L.length} سطر)؟ باقي حسابات المحل ما بتتغيّر.`,'Replace the existing daily book? The rest of the shop stays as is.'),{title:SL('استبدال اليومية','Replace daily book'),ok:SL('استبدل','Replace')})))return;
   s.day=L.map(r=>({d:r.d,s:r.s,ds:String(r.ds||'').slice(0,200),a:+r.a||0,r:+r.r||0,db:+r.db||0,f:+r.f||0,bx:+r.bx||0,bk:+r.bk||0,o:+r.o||0,ct:r.ct?String(r.ct):''}));
   ST.shTab='day';ST.shDm='all';shSave();const ms=shDayMs(s);
   info(SL(`انستوردت اليومية: ${L.length} سطر من ${ms[0]} لـ ${ms[ms.length-1]}. باقي الحسابات ما تغيّرت. احذف ملف الاستيراد من جهازك هلأ.`,`Daily book imported: ${L.length} lines.`),'✓ '+SL('تم','Done'))}
@@ -5736,7 +5736,7 @@ function shDayLines(L,asc,daySub){const R2=L.slice().sort((a,b)=>asc?(a.d<b.d?-1
   const flush=()=>{if(daySub&&buf.length>1){const g=shDayAgg(buf);h+=`<tr class="sho"><td colspan="4"><small>${SL('مجموع يوم ','Day total ')}${cur}</small></td><td class="n"><small>${g.a?SN(g.a):''}</small></td><td class="n"><small>${g.r?SN(g.r):''}</small></td><td class="n"><small>${g.f?SN(g.f):''}</small></td><td class="n"><small>${g.bx?SN(g.bx):''}</small></td><td class="n"><small>${g.bk?SN(g.bk):''}</small></td></tr>`}buf=[]};
   R2.forEach(x=>{if(x.d!==cur){flush();cur=x.d}buf.push(x);h+=shDayTr(x)});flush();
   return `<div class="tw"><table class="shled">${SH_DAYH()}<tbody>${h}</tbody>${shDayFt(shDayAgg(L))}</table></div>`}
-function shDayMonths(s,click){const D=shDay(s),ms=shDayMs(s);let T={a:0,r:0,f:0,bx:0,bk:0,bi:0,bo:0};
+function shDayMonths(s,click,y){const D=shDay(s),ms=shDayMs(s).filter(m=>!y||m.startsWith(y));let T={a:0,r:0,f:0,bx:0,bk:0,bi:0,bo:0};
   const rows=ms.map(m=>{const g=shDayAgg(D.filter(x=>x.d.startsWith(m))),b=shBooksM(s,m);T.a+=g.a;T.r+=g.r;T.f+=g.f;T.bx+=g.bx;T.bk+=g.bk;T.bi+=b.i;T.bo+=b.o;
     return `<tr${click?` onclick="ST.shDm='${m}';ST.shMore=0;render()" style="cursor:pointer"`:''}><td>${m}</td><td class="n">${SN(g.a,0)}</td><td class="n">${SN(g.r,0)}</td><td class="n">${SN(g.f,0)}</td><td class="n">${SN(g.bx,0)}</td><td class="n">${SN(g.bk,0)}</td><td class="n">${SN(b.i,0)}</td><td class="n">${SN(g.a-b.i,0)}</td><td class="n">${SN(g.bx+g.bk,0)}</td><td class="n">${SN(b.o,0)}</td></tr>`}).join('');
   return `<div class="tw"><table class="shled"><thead><tr><th>${SL('الشهر','Month')}</th><th class="n">${SL('مبيعات اليومية','Daily sales')}</th><th class="n">${SL('إيداعات / مردود','Deposits / returns')}</th><th class="n">${SL('عهدة للصندوق','Float in')}</th><th class="n">${SL('مصاريف من الصندوق','Till expenses')}</th><th class="n">${SL('من البنك وغيره','Bank & other')}</th><th class="n">${SL('إيرادات الدفاتر','Books income')}</th><th class="n">${SL('فرق الإيراد','Income diff')}</th><th class="n">${SL('مصاريف اليومية','Daily expenses')}</th><th class="n">${SL('مصاريف الدفاتر','Books expenses')}</th></tr></thead><tbody>${rows}</tbody>
@@ -5771,6 +5771,106 @@ SH_RD.day=['مبيعات ومصاريف اليومية لكل شهر مع مقا
 SH_RD.dct=['شو انباع من كل كونتينر حسب اليومية','What each container sold per the daily book'];
 {const o=shRepBody;shRepBody=function(v,p,s,C){return v==='day'?shRepDay(p,s):v==='dct'?shRepDct(s):o.apply(this,arguments)}}
 {const o=shPerOpt;shPerOpt=function(v,s,C){return v==='day'?shDayPerOpt(s):o.apply(this,arguments)}}
+
+/* 📓 L110: اليومية بتكمّل من الدفاتر + إدخال يدوي + تصميم جديد */
+const SH_MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],SH_MNE=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const SH_WD=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],SH_WDE=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const shMName=m=>SL(SH_MN[+m.slice(5,7)-1],SH_MNE[+m.slice(5,7)-1])+' '+m.slice(0,4);
+const shWDay=d=>{const i=new Date(d+'T12:00:00').getDay();return SL(SH_WD[i],SH_WDE[i])};
+/* آخر يوم بملفات اليومية المستوردة؛ بعده الأسطر بتنحسب من الدفاتر */
+const shDayCut=s=>{const R2=shDayRaw(s);return R2.length?R2.reduce((m,x)=>x.d>m?x.d:m,''):''};
+function shDayAll(s){const R2=shDayRaw(s).map((x,i)=>Object.assign({},x,{src:'i',ri:i})),cut=shDayCut(s),A2=s.acc||[],K=id=>(A2.find(a=>a.id===id)||{}).k,out=[];
+  (s.tx||[]).forEach(t=>{if(t.us||!t.d||(cut&&t.d<=cut))return;const a=+t.a||0;if(!a)return;const ct=t.ct?((String(t.ct).match(/\d+/)||[t.ct])[0]):'',b={d:t.d,ds:t.ds||'',ct,a:0,r:0,db:0,f:0,bx:0,bk:0,o:0,src:'b',tid:t.id};
+    if(t.k==='in'){b.s='s';b.a=a;b.ds=b.ds||shCN('in',t.c);if(K(t.acc)!=='cash'&&K(t.acc)!=='bank')b.ds+=' ('+shAN(t.acc)+')'}
+    else if(t.k==='out'){b.s='e';b.ds=b.ds||shCN('out',t.c);const k=K(t.acc);if(k==='cash')b.bx=a;else if(k==='bank')b.bk=a;else{b.o=a;b.ds+=' ('+shAN(t.acc)+')'}}
+    else if(t.k==='tr'){const f=K(t.acc),to=K(t.to);if(f==='cash'&&to==='bank'){b.s='s';b.r=a;b.ds=b.ds||SL('إيداع بالبنك','Bank deposit')}else if(f==='bank'&&to==='cash'){b.s='e';b.f=a;b.ds=b.ds||SL('سحب من البنك للصندوق','Bank to cash')}else return}
+    else return;out.push(b)});
+  return R2.concat(out)}
+/* الفترة المختارة: يوم، أو شهر، أو سنة، أو الكل */
+function shDayPer(s){const ms=shDayMs(s),ys=[...new Set(ms.map(m=>m.slice(0,4)))];let d=/^\d{4}-\d\d-\d\d$/.test(ST.shDd||'')?ST.shDd:'',m=ms.includes(ST.shDm)?ST.shDm:'',y=ys.includes(ST.shDy)?ST.shDy:'';
+  if(d){m=d.slice(0,7);y=d.slice(0,4)}else if(m)y=m.slice(0,4);return{d,m,y,ms,ys,key:d||m||y||'all'}}
+A.shDayY=y=>{ST.shDy=y;ST.shDm='';ST.shDd='';ST.shMore=0;render()};
+A.shDayM=m=>{ST.shDm=m;ST.shDy=m.slice(0,4);ST.shDd='';ST.shMore=0;render()};
+A.shDayGo=d=>{if(!/^\d{4}-\d\d-\d\d$/.test(d||'')){ST.shDd='';render();return}ST.shDd=d;ST.shDm=d.slice(0,7);ST.shDy=d.slice(0,4);ST.shMore=0;render()};
+A.shDayStep=n=>{const s=SHP(),P=shDayPer(s);if(P.d){const t=new Date(P.d+'T12:00:00');t.setDate(t.getDate()+n);return A.shDayGo(t.toISOString().slice(0,10))}
+  if(P.m){const i=P.ms.indexOf(P.m)+n;if(i>=0&&i<P.ms.length)A.shDayM(P.ms[i]);return}if(P.y){const i=P.ys.indexOf(P.y)+n;if(i>=0&&i<P.ys.length)A.shDayY(P.ys[i])}};
+const shDayAmt=x=>{const L=[];if(x.a)L.push([x.a,SL('مبيع','Sale'),'pos']);if(x.r)L.push([x.r,SL('إيداع / مردود','Deposit'),'blu']);if(x.f)L.push([x.f,SL('عهدة للصندوق','Float'),'amb']);if(x.bx)L.push([x.bx,SL('من الصندوق','Till'),'neg']);if(x.bk)L.push([x.bk,SL('من البنك','Bank'),'neg']);if(x.o)L.push([x.o,SL('أخرى','Other'),'neg']);return L};
+const shDayRow=x=>`<tr class="dyr" onclick="${x.src==='b'?`A.shEd('${x.tid}')`:`A.shDayEd(${x.ri})`}" title="${SL('اضغط للتعديل','Click to edit')}"><td class="dyi">${x.s==='s'?'💰':'💸'}</td><td>${esc(x.ds)||'—'}${x.ct?` <span class="dyb">${SL('ك ','Ct ')}${esc(x.ct)}</span>`:''}${x.db?` <span class="dyb amb">${SL('دين','Debt')} ${SN(x.db,0)}</span>`:''}${x.src==='b'?` <span class="dyb src">📒 ${SL('دفاتر','Books')}</span>`:''}</td><td class="n">${shDayAmt(x).map(([v,l,c])=>`<span class="dya ${c}"><small>${l}</small>${SN(v)}</span>`).join('')}</td></tr>`;
+function shDayCards(L,desc){const by={};L.forEach(x=>(by[x.d]=by[x.d]||[]).push(x));const ks=Object.keys(by).sort();if(desc)ks.reverse();
+  return ks.map(d=>{const g=shDayAgg(by[d]),sale=by[d].filter(x=>x.s==='s').sort((a,b)=>b.a-a.a),exp=by[d].filter(x=>x.s==='e');
+    return `<div class="dyc"><div class="dyh"><span class="dyd"><b>${d.slice(8)}</b><small>${shWDay(d)}</small></span><span class="dyt">${shMName(d.slice(0,7))}</span><span style="flex:1"></span>${g.a?`<span class="dyp pos">💰 ${SN(g.a)}</span>`:''}${g.r?`<span class="dyp blu">🏦 ${SN(g.r)}</span>`:''}${g.bx+g.bk?`<span class="dyp neg">💸 ${SN(g.bx+g.bk)}</span>`:''}</div><table class="dytb"><tbody>${sale.concat(exp).map(shDayRow).join('')}</tbody></table></div>`}).join('')}
+function shDayMGrid(s,P){const D=shDay(s);if(!P.y)return '';
+  return `<div class="dymg">${SH_MN.map((n,i)=>{const m=P.y+'-'+String(i+1).padStart(2,'0'),has=P.ms.includes(m),g=has?shDayAgg(D.filter(x=>x.d.startsWith(m))):null;
+    return `<button type="button" class="dym ${m===P.m?'on':''}" ${has?`onclick="A.shDayM('${m}')"`:'disabled'}><b>${SL(n,SH_MNE[i])}</b><small>${g?SN(g.a,0):'—'}</small></button>`}).join('')}</div>`}
+SH_R.day=(s,C)=>{const D=shDay(s),P=shDayPer(s),cut=shDayCut(s),k=ST.shDk2||'',ct=ST.shDc||'',q=(ST.shDq||'').trim().toLowerCase();
+  if(!D.length)return shDayEmpty();
+  const L=D.filter(x=>(P.key==='all'||x.d.startsWith(P.key))&&(!k||x.s===k)&&(!ct||x.ct===ct)&&(!q||(x.ds||'').toLowerCase().includes(q))),g=shDayAgg(L),lim=ST.shMore||250,plain=!k&&!ct&&!q;
+  const lbl=P.d?shWDay(P.d)+' '+P.d:P.m?shMName(P.m):P.y?SL('سنة ','Year ')+P.y:SL('كل الفترة','All time')+` (${P.ms[0]} → ${P.ms[P.ms.length-1]})`;
+  const b=P.m&&!P.d&&plain?shBooksM(s,P.m):null,lo=D.reduce((m,x)=>!m||x.d<m?x.d:m,''),hi=D.reduce((m,x)=>x.d>m?x.d:m,'');
+  const Ls=L.slice().sort((a,b2)=>a.d<b2.d?1:a.d>b2.d?-1:0),showL=P.d||P.m?L:Ls.slice(0,lim);
+  return `<section class="panel dyw"><div class="dyhd"><h3>📓 ${SL('يومية المحل','Daily book')}</h3><span style="flex:1"></span><button class="btn sm" onclick="A.shDayAdd('s')">＋ 💰 ${SL('مبيع','Sale')}</button><button class="btn sm dyx" onclick="A.shDayAdd('e')">＋ 💸 ${SL('مصروف','Expense')}</button></div>
+   <div class="dyys"><button type="button" class="dyy ${P.key==='all'?'on':''}" onclick="A.shDayY('')">${SL('الكل','All')}</button>${P.ys.map(y=>`<button type="button" class="dyy ${y===P.y?'on':''}" onclick="A.shDayY('${y}')">${y}</button>`).join('')}</div>
+   ${shDayMGrid(s,P)}
+   <div class="dynav"><button type="button" class="dyar" onclick="A.shDayStep(1)" ${P.key==='all'?'disabled':''} aria-label="${SL('التالي','Next')}">›</button><div class="dylbl"><b>${esc(lbl)}</b>${P.d?`<button type="button" class="dyclr" onclick="A.shDayGo('')">✕ ${SL('الشهر كامل','Whole month')}</button>`:''}</div><button type="button" class="dyar" onclick="A.shDayStep(-1)" ${P.key==='all'?'disabled':''} aria-label="${SL('السابق','Previous')}">‹</button>
+    <label class="dydate"><span>📅 ${SL('روح ليوم','Go to day')}</span><input type="date" class="shdt" value="${P.d||''}" min="${lo}" max="${hi}" onchange="A.shDayGo(this.value)"></label></div>
+   <div class="dyf"><div class="dyseg">${[['',SL('الكل','All')],['s','💰 '+SL('المبيعات','Sales')],['e','💸 '+SL('المصاريف','Expenses')]].map(([v,l])=>`<button type="button" class="${k===v?'on':''}" onclick="ST.shDk2='${v}';render()">${l}</button>`).join('')}</div>
+    <select class="dysel" onchange="ST.shDc=this.value;render()"><option value="">🚢 ${SL('كل الكونتينرات','All containers')}</option>${shDayCts(s).map(x=>`<option value="${x}" ${x===ct?'selected':''}>${SL('كونتينر ','Container ')+esc(x)}</option>`).join('')}</select>
+    <input class="shsq dysq" placeholder="🔍 ${SL('بحث: قطعة، سيارة، مصروف','Search: part, car, expense')}" value="${esc(ST.shDq||'')}" onkeydown="if(event.key==='Enter'){ST.shDq=this.value;render()}" onchange="ST.shDq=this.value;render()"></div>
+   <div class="dyk"><div class="pos"><small>💰 ${SL('المبيعات','Sales')} · ${g.ns}</small><b>${SN(g.a)}</b></div><div class="blu"><small>🏦 ${SL('إيداعات / مردود','Deposits / returns')}</small><b>${SN(g.r)}</b></div><div class="amb"><small>👜 ${SL('عهدة للصندوق','Float in')}</small><b>${SN(g.f)}</b></div><div class="neg"><small>💸 ${SL('من الصندوق / الكاش','Till / cash')}</small><b>${SN(g.bx)}</b></div><div class="neg"><small>🏦 ${SL('من البنك وغيره','Bank & other')}</small><b>${SN(g.bk)}</b></div></div>
+   ${b?`<div class="dycmp">${SL('بالدفاتر لنفس الشهر: إيرادات ','Books for this month: income ')}<b>${SN(b.i)}</b> · ${SL('مصاريف ','expenses ')}<b>${SN(b.o)}</b>${Math.abs(g.a-b.i)>.5?` · <span class="warnc">${SL('فرق الإيراد ','Income diff ')}${SN(g.a-b.i)}</span>`:' ✓'}</div>`:''}
+   <p class="mut shh">${cut?SL(`لحد ${cut} الأسطر من ملفات اليومية، وبعده بتنسحب لحالها من الدفاتر (📒) فبتضل محدّثة لليوم. اضغط على أي سطر لتعديله.`,`Up to ${cut} from the daily files, after that from the books (📒). Click a line to edit.`):SL('الأسطر من الدفاتر (📒). اضغط على أي سطر لتعديله.','Lines come from the books. Click to edit.')+` <button class="btn sec sm" onclick="A.shImport()">⬆ ${SL('استيراد ملف اليومية (JSON)','Import daily file (JSON)')}</button>`} ${SL('اليومية للاطلاع والتقارير، والأرصدة من الدفاتر.','Balances come from the books.')}</p></section>
+   ${!P.m&&plain?`<section class="panel"><h3>📅 ${SL('ملخص كل شهر (اضغط على الشهر لتفاصيله)','Per month (click for details)')}</h3>${shDayMonths(s,true,P.y)}</section>`:''}
+   <section class="panel"><h3>${P.d||P.m?SL('يوم بيوم','Day by day'):SL('آخر الأسطر','Latest lines')} (${L.length})</h3>${L.length?shDayCards(showL,!(P.d||P.m))+(!(P.d||P.m)&&L.length>lim?`<button class="btn sec sm" onclick="ST.shMore=${lim+250};render()">${SL('عرض المزيد','Show more')}</button>`:''):`<span class="mut">${SL('ما في نتائج.','No results.')}</span>`}</section>`};
+A.shDayAdd=k=>{const s=SHP(),P=shDayPer(s),cut=shDayCut(s),d=P.d||(P.m?(P.m===today().slice(0,7)?today():P.m+'-01'):today());
+  if(cut&&d<=cut)return A.shDayEd(null,k,d);A.shAdd(k==='s'?'in':'out',{d})};
+A.shDayEd=async(i,k,d)=>{const s=SHP(),x=i!=null?shDayRaw(s)[i]:{d,s:k||'s'};if(!x)return;const nw=i==null;
+  const r=await askForm(nw?'＋ '+SL('سطر يومية','Daily line'):'✏️ '+SL('سطر يومية','Daily line'),[{k:'d',l:SL('التاريخ','Date'),t:'date',v:x.d,req:1},{k:'s',l:SL('النوع','Kind'),t:'select',o:[{v:'s',l:'💰 '+SL('مبيع / وارد','Sale / in')},{v:'e',l:'💸 '+SL('مصروف / صادر','Expense / out')}],v:x.s},{k:'ds',l:SL('التفاصيل','Details'),v:x.ds||'',wide:1,req:1},{k:'ct',l:'🚢 '+SL('رقم الكونتينر (اختياري)','Container no. (optional)'),v:x.ct||''},
+    {k:'a',l:SL('مبيع','Sale'),t:'number',v:x.a||''},{k:'r',l:SL('إيداع / مردود','Deposit / return'),t:'number',v:x.r||''},{k:'f',l:SL('عهدة للصندوق','Float in'),t:'number',v:x.f||''},{k:'bx',l:SL('مصروف من الصندوق','From till'),t:'number',v:x.bx||''},{k:'bk',l:SL('مصروف من البنك','From bank'),t:'number',v:x.bk||''}],
+    {ok:SL('حفظ','Save'),note:(SL('سطر تفصيل باليومية بس، ما بيغيّر الأرصدة.','Detail line only; balances do not change.'))+(nw?'':` <button type="button" class="btn sec sm" onclick="A.shDayDel(${i})">🗑 ${SL('احذف هالسطر','Delete this line')}</button>`)});if(!r)return;
+  const o={d:r.d,s:r.s,ds:r.ds,ct:(r.ct||'').trim(),a:num(r.a),r:num(r.r),db:x.db||0,f:num(r.f),bx:num(r.bx),bk:num(r.bk),o:x.o||0};
+  if(!s.day)s.day=[];if(nw)s.day.push(o);else s.day[i]=o;s.day.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);ST.shDd=o.d;ST.shDm=o.d.slice(0,7);ST.shDy=o.d.slice(0,4);shSave()};
+A.shDayDel=async i=>{dlgCancel();const s=SHP(),x=shDayRaw(s)[i];if(!x)return;if(!(await ask(SL('تحذف سطر اليومية «','Delete daily line «')+esc(x.ds||'')+'»؟',{danger:true,ok:SL('حذف','Delete')})))return;s.day.splice(i,1);shSave()};
+document.head.insertAdjacentHTML('beforeend',`<style>
+input[type=date],input[type=month]{font:inherit;color:var(--ink);background:var(--card,var(--bg));border:1px solid var(--line);border-radius:10px;padding:7px 10px;min-height:38px;transition:border-color .15s,box-shadow .15s}
+input[type=date]:focus,input[type=month]:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 22%,transparent)}
+input[type=date]::-webkit-calendar-picker-indicator,input[type=month]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.65;border-radius:6px;padding:2px}
+input[type=date]::-webkit-calendar-picker-indicator:hover{opacity:1;background:color-mix(in srgb,var(--pri) 14%,transparent)}
+.dyw{background:linear-gradient(180deg,color-mix(in srgb,var(--pri) 7%,var(--card,var(--bg))),var(--card,var(--bg)) 140px)}
+.dyhd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.dyhd h3{margin:0}.dyhd .btn{border-radius:999px}.dyhd .dyx{background:var(--neg);border-color:var(--neg)}
+.dyys{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.dyy{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card,var(--bg));color:inherit;border-radius:999px;padding:5px 14px;font-weight:600;transition:.15s}
+.dyy:hover{border-color:var(--pri)}.dyy.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.dymg{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:6px;margin-bottom:10px}
+.dym{font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;border:1px solid var(--line);background:var(--card,var(--bg));color:inherit;border-radius:12px;padding:7px 4px;transition:.15s}
+.dym small{color:var(--mut);font-size:11px;direction:ltr}.dym:hover:not(:disabled){border-color:var(--pri);transform:translateY(-1px)}.dym:disabled{opacity:.38;cursor:default}
+.dym.on{background:var(--pri);border-color:var(--pri);color:#fff}.dym.on small{color:#fff;opacity:.85}
+.dynav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.dyar{font:inherit;font-size:20px;line-height:1;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card,var(--bg));color:inherit;cursor:pointer}.dyar:disabled{opacity:.35;cursor:default}.dyar:hover:not(:disabled){border-color:var(--pri);color:var(--pri)}
+.dylbl{flex:1;min-width:150px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}.dylbl b{font-size:17px}
+.dyclr{font:inherit;font-size:12px;border:0;background:none;color:var(--pri);cursor:pointer}
+.dydate{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}
+.dyf{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.dyf .dysq{flex:1;min-width:170px}
+.dyseg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--card,var(--bg))}
+.dyseg button{font:inherit;border:0;background:none;color:inherit;padding:5px 12px;border-radius:999px;cursor:pointer}.dyseg button.on{background:var(--pri);color:#fff}
+.dysel{border-radius:10px;min-height:38px;width:auto!important;flex:0 0 auto;max-width:220px}.dyf .dysq{width:auto!important}.dydate span{white-space:nowrap}.dydate input{width:auto}
+.dyk{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:4px 0 8px}
+.dyk>div{border:1px solid var(--line);border-radius:14px;padding:9px 12px;background:var(--card,var(--bg));border-inline-start:4px solid var(--mut);display:flex;flex-direction:column;gap:3px}
+.dyk small{color:var(--mut);font-size:12px}.dyk b{font-size:18px;direction:ltr;text-align:end}
+.dyk .pos{border-inline-start-color:var(--pos)}.dyk .neg{border-inline-start-color:var(--neg)}.dyk .blu{border-inline-start-color:var(--blue)}.dyk .amb{border-inline-start-color:var(--amb)}
+.dycmp{font-size:13px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--pri) 8%,transparent);margin-bottom:6px}
+.dyc{border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden;background:var(--card,var(--bg))}
+.dyh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:color-mix(in srgb,var(--pri) 6%,transparent);border-bottom:1px solid var(--line)}
+.dyd{display:flex;flex-direction:column;align-items:center;min-width:46px;line-height:1.1}.dyd b{font-size:20px}.dyd small{font-size:11px;color:var(--mut)}
+.dyt{color:var(--mut);font-size:13px}
+.dyp{font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 10px;direction:ltr}
+.dyp.pos{background:color-mix(in srgb,var(--pos) 13%,transparent);color:var(--pos)}.dyp.neg{background:color-mix(in srgb,var(--neg) 12%,transparent);color:var(--neg)}.dyp.blu{background:color-mix(in srgb,var(--blue) 13%,transparent);color:var(--blue)}
+.dytb{width:100%;border-collapse:collapse}.dytb td{padding:7px 12px;border-bottom:1px solid var(--line);vertical-align:middle}.dytb tr:last-child td{border-bottom:0}
+.dyr{cursor:pointer}.dyr:hover td{background:color-mix(in srgb,var(--pri) 5%,transparent)}.dyi{width:26px;text-align:center}
+.dyb{display:inline-block;font-size:11px;border-radius:6px;padding:1px 6px;background:color-mix(in srgb,var(--blue) 12%,transparent);color:var(--blue);margin-inline-start:4px}.dyb.amb{background:color-mix(in srgb,var(--amb) 14%,transparent);color:var(--amb)}.dyb.src{background:color-mix(in srgb,var(--mut) 12%,transparent);color:var(--mut)}
+.dya{display:inline-flex;flex-direction:column;align-items:flex-end;margin-inline-start:10px;font-weight:600;direction:ltr}.dya small{font-size:10.5px;font-weight:400;color:var(--mut);direction:rtl}
+.dya.pos{color:var(--pos)}.dya.neg{color:var(--neg)}.dya.blu{color:var(--blue)}.dya.amb{color:var(--amb)}
+.paper .dyc{break-inside:avoid}.paper .dyh,.paper .dyk>div{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+</style>`);
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -6089,7 +6189,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L109';
+const APP_VER='L110';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
