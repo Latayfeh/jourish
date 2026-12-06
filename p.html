@@ -6239,7 +6239,7 @@ const hcXT=(x,t)=>x?(HER_X[x]||['',''])[1]+' '+(HER_X[x]||[x])[0]+(t?' '+t:''):'
 function hcCurM(l,c){const i=hcSlot(l,c.n),ax=i?(l['x'+i]||''):'',at=i?(l['t'+i]||''):'',wl=i&&l['w'+i]?HER().lands.find(y=>y.id===l['w'+i]):null;
   const ok=i&&ax===c.x&&(c.x==='use'?!!at:hNz(at)===hNz(c.t))&&(!c.w||(wl&&+wl.no===c.w));
   return ok?null:{app:hcXT(ax,at)+(wl?' (مقابل '+(wl.no||'')+')':''),ref:hcXT(c.x,c.t)+(c.w?' (مقابل القطعة '+c.w+')':'')}}
-function hcCurDo(l,c,C){const i=hcSlot(l,c.n);if(!i)return 0;l['x'+i]=c.x;if(!(c.x==='use'&&l['t'+i]))l['t'+i]=c.t||'';
+function hcCurDo(l,c,C){const i=hcSlot(l,c.n);if(!i)return 0;l['x'+i]=c.x;if(!l['d'+i])l['d'+i]=today();if(!(c.x==='use'&&l['t'+i]))l['t'+i]=c.t||'';
   if(c.x==='swap'&&c.w){const y=C.rows.find(y=>y.r.no===c.w&&y.l);l['w'+i]=y?y.l.id:''}else if(c.x!=='swap')l['w'+i]='';return 1}
 function herCmpApply(C){let n=0;C.rows.forEach(x=>{
   if(x.miss){if(!x.on)return;const o={id:uid(),no:x.r.no,loc:x.r.loc,area:x.r.area,olive:x.r.olive,rows:x.r.rows,note:x.r.note||''};x.r.s.forEach((v,i)=>o['s'+(i+1)]=v);HER().lands.push(o);x.l=o;x.made=1;n++;return}
@@ -6361,9 +6361,10 @@ const hlNum=x=>{const s=String(x??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632
 function herLandSave(){const U=UI.hl;if(!U)return;const v=U.v;if(!String(v.loc||'').trim())return toast('اكتب اسم القطعة');
   ['no','area','olive','rows'].forEach(k=>v[k]=hlNum(v[k]));
   [1,2,3,4].forEach(i=>{v['s'+i]=String(v['s'+i]||'').trim();if(!v['s'+i]){v['x'+i]='';v['t'+i]='';v['w'+i]='';return}v['t'+i]=String(v['t'+i]||'').trim();if(v['x'+i]!=='swap')v['w'+i]=''});
-  const L=HER().lands,snap=JSON.stringify(L);let l=U.id&&L.find(x=>x.id===U.id);if(l)Object.assign(l,v);else{l={id:uid(),...v};L.push(l)}
+  const L=HER().lands,snap=JSON.stringify(L);let l=U.id&&L.find(x=>x.id===U.id);const l0=l?{...l}:{};
+  [1,2,3,4].forEach(i=>{const x=v['x'+i]||'';if(!x||x==='ok'){v['d'+i]='';return}const ch=['x','t','w'].some(k=>String(l0[k+i]||'')!==String(v[k+i]||''));if(!v['d'+i]||(ch&&v['d'+i]===l0['d'+i]&&!$('#hl_d'+i)))v['d'+i]=today()});if(l)Object.assign(l,v);else{l={id:uid(),...v};L.push(l)}
   let mir=0;[1,2,3,4].forEach(i=>{if(l['x'+i]!=='swap'||!l['w'+i]||!l['t'+i])return;const o=L.find(x=>x.id===l['w'+i]);if(!o)return;
-    const j=[1,2,3,4].find(j=>hNz(o['s'+j])===hNz(l['t'+i])&&(!o['x'+j]||o['x'+j]==='ok'||(o['x'+j]==='swap'&&o['w'+j]===l.id)));if(!j)return;o['x'+j]='swap';o['t'+j]=l['s'+i];o['w'+j]=l.id;mir++});
+    const j=[1,2,3,4].find(j=>hNz(o['s'+j])===hNz(l['t'+i])&&(!o['x'+j]||o['x'+j]==='ok'||(o['x'+j]==='swap'&&o['w'+j]===l.id)));if(!j)return;o['x'+j]='swap';o['t'+j]=l['s'+i];o['w'+j]=l.id;o['d'+j]=l['d'+i]||today();mir++});
   UI.hl=null;dlgClose();save();render();toast('✓ انحفظت القطعة'+(mir?' وانسجّل التبديل بالقطعة المقابلة كمان':''),()=>{HER().lands=JSON.parse(snap);save();render()})}
 document.head.insertAdjacentHTML('beforeend',`<style>
 .hlf{max-width:760px}.hlsec{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px;background:var(--card)}.hlsec h4{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:8px}.hlsec h4 i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--pri);color:#fff;font-size:12px}.hlsec h4 small{color:var(--mut);font-weight:400;font-size:12px}
@@ -6374,6 +6375,34 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .hlprev{margin-top:4px;font-size:13px;padding:8px 10px;border-radius:10px;background:var(--sunk);line-height:2}
 .hlvw{font-size:11.5px;font-weight:500;color:var(--mut);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 8px;margin-inline-start:6px}.hllock .hlg4 input{background:var(--bg);color:var(--mut);cursor:not-allowed}.hlunl{margin-inline-start:auto}.hllk{margin:0 0 8px}
 @media(max-width:640px){.hlg5{grid-template-columns:1fr 1fr}.hlg5 .wide{grid-column:1/-1}.hlg4{grid-template-columns:1fr 1fr}}</style>`);
+
+/* ========= 🗓 L130: بالوضع الحالي: مين بيملك هلأ + بوكس واضح بكل تحديث صار على القطعة (مع القطعة المقابلة والتاريخ) ========= */
+function herSwapPeer(l,x){let w=l['w'+x.i]?HER().lands.find(y=>y.id===l['w'+x.i]):null;
+  if(!w&&x.to)w=HER().lands.find(y=>y.id!==l.id&&herSlots(y).some(z=>z.st==='swap'&&hNz(z.n)===hNz(x.to)&&hNz(z.to)===hNz(x.n)))||null;return w}
+const hcLand=w=>`بقطعة رقم <b>${w.no||'؟'}</b> (${esc(w.loc||'')})`;
+function herChgLine(l,x){const n=esc(x.n),to=esc(x.to||'؟'),d=l['d'+x.i];let t;
+  if(x.st==='swap'){const w=herSwapPeer(l,x);t=`🔄 <b>تم التبديل:</b> حصة ${n} صارت لـ${to}${w?` · مقابل حصة ${to} ${hcLand(w)}`:' · <span class="mut">(القطعة المقابلة مش محددة)</span>'}`}
+  else if(x.st==='bought')t=`🛒 <b>شراء:</b> حصة ${n} انشرت من قبل ${to}`;
+  else if(x.st==='ceded')t=`🤝 <b>تنازل:</b> ${n} تنازل عن حصته لـ${to}`;
+  else if(x.st==='sold')t=`⛔ <b>بيع:</b> حصة ${n} انباعت لبرّا العيلة`;
+  else if(x.st==='mort')t=`🔒 <b>رهن:</b> حصة ${n} مرهونة`;
+  else if(x.st==='use')t=`🌿 <b>حصة ${n}:</b> انتفاع لـ ${to} (الملكية بتضل لـ${n})`;
+  else if(x.st==='waqf')t=`🕌 <b>صدقة جارية:</b> حصة ${n}`;
+  else return '';
+  return `<div class="hchl">${t}${d?` <span class="hchd">📅 ${esc(d)}</span>`:''}${x.auto?' <span class="mut">(من الملاحظات)</span>':''}</div>`}
+herOwnH=function(l){const S_=herSlots(l),tot=S_.length,O={};S_.forEach(x=>{if(x.now)(O[x.now]=O[x.now]||[]).push(x)});
+  const own=Object.keys(O),ch=S_.map(x=>herChgLine(l,x)).filter(Boolean);
+  return `<div class="hown"><span class="hownl">📍 هلأ:</span>${own.map(o=>{const m=O[o].filter(x=>x.st==='mort').length;return `<div class="howr">${herPill(o)}<b class="howf">${O[o].length===tot?'كاملة':O[o].length+' من '+tot}</b>${m?`<span class="howm">🔒</span>`:''}</div>`}).join('')||'<span class="mut">ما ضل إشي للعيلة</span>'}</div>
+   ${ch.length?`<div class="hchg"><div class="hchh">🗓 التحديثات على القطعة</div>${ch.join('')}</div>`:`<div class="hchg ok">✅ على حالها زي القسمة الأصلية (${S_.map(x=>esc(x.n)).join(' + ')})</div>`}`};
+/* تاريخ لكل تحديث بشاشة القطعة */
+{const o=herLandSt;herLandSt=function(){o();const U=UI.hl,box=$('#hl_st');if(!U||!box)return;const v=U.v,sl=[1,2,3,4].filter(i=>(v['s'+i]||'').trim());
+  box.querySelectorAll('.hlrow').forEach((r,k)=>{const i=sl[k],st=v['x'+i]||'';if(!i||!st||st==='ok')return;
+    r.insertAdjacentHTML('beforeend',`<label class="hldt">📅 تاريخ التحديث<input type="date" id="hl_d${i}" value="${esc(v['d'+i]||'')}" oninput="UI.hl.v.d${i}=this.value"><small class="hlsm">إذا تركته فاضي بيتسجّل تاريخ اليوم</small></label>`)})}}
+document.head.insertAdjacentHTML('beforeend',`<style>.hownl{font-size:12px;color:var(--mut);align-self:center}.hchg{border:1px solid color-mix(in srgb,var(--pri) 30%,var(--line));background:color-mix(in srgb,var(--pri) 6%,var(--card));border-radius:12px;padding:7px 10px;margin:4px 0 6px;font-size:12.5px;line-height:1.8}.hchg.ok{border-color:color-mix(in srgb,#2b8a3e 35%,var(--line));background:color-mix(in srgb,#2b8a3e 6%,var(--card));color:#2b8a3e}.hchh{font-weight:700;font-size:12px;color:var(--pri);margin-bottom:2px}.hchl+.hchl{border-top:1px dashed var(--line);padding-top:3px;margin-top:3px}.hchd{display:inline-block;font-size:11px;color:var(--mut);background:var(--bg);border-radius:999px;padding:0 7px;margin-inline-start:4px}.hldt{display:flex;flex-direction:column;gap:3px;font-size:12px;margin-top:6px;max-width:240px}</style>`);
+/* شارة القطعة بالحالي من وضع الحصص نفسه (مش بس من نص الحالة) */
+{const o=herStatus,M={swap:['تبديل','#1971c2','🔄'],bought:['انشرت حصة','#0ca678','🛒'],ceded:['تنازل','#9c36b5','🤝'],mort:['حصة مرهونة','#f08c00','🔒'],sold:['حصة انباعت','#e03131','⛔'],use:['انتفاع','#2b8a3e','🌿'],waqf:['صدقة جارية','#5f3dc4','🕌']};
+ herStatus=function(l){const r=o(l);if(herV()!=='cur'||r[0].k!=='ok')return r;const ks=[...new Set([1,2,3,4].map(i=>(l['s'+i]||'').trim()&&l['x'+i]).filter(k=>M[k]))];
+  return ks.length?ks.map(k=>({k:k==='sold'?'soldp':k,l:M[k][0],c:M[k][1],i:M[k][2]})):r}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -6692,7 +6721,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L129';
+const APP_VER='L130';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
