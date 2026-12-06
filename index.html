@@ -2179,7 +2179,7 @@ A.vLinkPin=()=>{if(!UI.vraw)return;S.settings.vk=b64(UI.vraw);save();render();to
 A.vUnlinkPin=()=>{delete S.settings.vk;save();render();toast('الخزنة رجعت تنفتح بكلمة مرورها بس')};
 {const o=R.vault;R.vault=()=>{if(FILE&&FILE.vault&&!V&&S.settings.vk&&!ST.vrec&&!ST.vpw){
     if(hPinLive()){setTimeout(vPinOpen,0);return '<div class="box" style="margin:30px auto"><h1>🔐 الخزنة الشخصية</h1><p>🔓 جاري الفتح…</p><div class="err" id="verr"></div></div>'}
-    return `<div class="box" style="margin:30px auto"><h1>🔐 الخزنة الشخصية</h1><p>اكتب الرمز السري المختصر (نفس رمز الموقع الرسمي).</p><label>الرمز السري</label><input type="password" id="vpin" autofocus onkeydown="if(event.key=='Enter')A.vPin()">
+    return `<div class="box" style="margin:30px auto"><h1>🔐 الخزنة الشخصية</h1><p>اكتب الرمز السري المختصر (نفس رمز الموقع الرسمي). إذا فتحت الحبايل من زر 🏗 بالموقع الرسمي، الخزنة بتنفتح لحالها.</p><label>الرمز السري</label><input type="password" id="vpin" autofocus onkeydown="if(event.key=='Enter')A.vPin()">
      <button class="btn full" onclick="A.vPin()">فتح</button><div class="err" id="verr"></div>${S.settings.pin?'':'<div class="note">الرمز لسا ما وصل للحبايل. افتح الحبايل مرة من الموقع الرسمي (زر 🏗 الحبايل) وبيوصل لحاله.</div>'}<button class="lnk" onclick="ST.vpw=1;render()">فتح بكلمة مرور الخزنة</button></div>`}
   const h=o();if(!V)return ST.vpw&&S.settings.vk?h.replace('نسيت كلمة مرور الخزنة؟</button>','نسيت كلمة مرور الخزنة؟</button><button class="lnk" onclick="ST.vpw=0;render()">↩ بالرمز السري</button>'):h;
   return (S.settings.vk?'<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">🔗 الخزنة بتنفتح بالرمز السري المختصر.<span style="flex:1"></span><button class="btn sec sm" onclick="A.vUnlinkPin()">إلغاء الربط</button></div>':UI.vraw?'<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">🔐 بدك الخزنة تنفتح بالرمز السري المختصر (نفس رمز الموقع الرسمي) بدل كلمة مرورها؟<span style="flex:1"></span><button class="btn sm" onclick="A.vLinkPin()">🔗 ربط بالرمز</button></div>':'')+h}}
@@ -2254,6 +2254,10 @@ const BL=()=>!!(S&&S.settings&&S.settings.bankLife),LB=()=>(S&&S.lifeBank&&S.lif
 {const f=()=>{let n='';try{n=localStorage.getItem('jl_name')||''}catch(e){}n=n||'الموقع الرسمي';const a=document.getElementById('t_life');if(a&&a.textContent.includes('↩'))a.textContent='↩ '+n;const b=document.querySelector('#n_life span:last-child');if(b)b.textContent=n};
   const o=render;render=function(){const r=o.apply(this,arguments);try{f()}catch(e){}return r};try{f()}catch(e){}}
 document.head.insertAdjacentHTML('beforeend','<style>.bkro button,.bkro .tab[onclick]{display:none!important}</style>');
+/* ========= 🔐 الخزنة: ربط تلقائي بالرمز (v50) ========= */
+{const o=A.vOpen;A.vOpen=async()=>{const i=$('#vpw'),pw=i?i.value:'';
+  if(pw&&!S.settings.vk&&S.settings.pin&&await hPinCheck(pw))return vErr('هذا الرمز السري. الخزنة لسا ما انربطت فيه: افتحها هالمرة بكلمة مرور الخزنة، وبعدها بتنفتح بالرمز لحالها.');
+  await o();if(V&&UI.vraw&&!S.settings.vk){S.settings.vk=b64(UI.vraw);save();render();toast('✓ الخزنة صارت تنفتح بالرمز السري كمان')}}}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -2543,7 +2547,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v49';
+const APP_VER='v50';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
