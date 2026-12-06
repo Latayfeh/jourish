@@ -6216,6 +6216,95 @@ document.head.insertAdjacentHTML('beforeend',`<style>.lgo{display:inline-grid;pl
 .lgb{cursor:pointer;display:inline-flex}.lgh3{display:flex;align-items:center;gap:8px}.lgr{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)}.lgr:last-child{border-bottom:0}
 .lghd{display:flex;gap:12px;align-items:center;margin-bottom:10px}.lghd b{display:block;font-size:17px}.lghd small{color:var(--mut);font-size:12.5px}.dph .lgo{margin-inline-start:auto}</style>`);
 
+/* ========= 📋 L125: القسمة الأصلية (الورقة) + مطابقة + عرض حسب القطعة/الأشخاص + تقارير =========
+   الورقة بتنحمّل من ملف JSON على جهازك وبتنحفظ ببياناتك المشفّرة (HER().ref)، مش بالكود. */
+const HREF_F=[['loc','الموقع'],['area','المساحة'],['olive','الزيتون'],['rows','الأسراب']];
+const herBy=()=>ST.herBy==='person'?'person':'land';
+const hSh=o=>[1,2,3,4].map(i=>(o['s'+i]||'').trim()).filter(Boolean);
+function herRefNorm(d){const L=(d&&Array.isArray(d.lands)?d.lands:Array.isArray(d)?d:[]).map(r=>{const s=Array.isArray(r.s)?r.s:[r.s1,r.s2,r.s3,r.s4];
+  return{no:+r.no||0,loc:String(r.loc||'').trim(),area:num(r.area),olive:num(r.olive),rows:num(r.rows),s:s.map(x=>String(x||'').trim()).filter(Boolean).slice(0,4),note:String(r.note||'')}}).filter(r=>r.no||r.loc);
+  if(!L.length)throw new Error('empty');return{at:today(),title:(d&&d.title)||'القسمة الأصلية',lands:L}}
+function herCmp(ref){const A_=HER().lands,used=new Set(),rows=[];
+  ref.lands.forEach(r=>{const l=(r.no&&A_.find(x=>!used.has(x.id)&&+x.no===r.no&&hNz(x.loc).slice(0,4)===hNz(r.loc).slice(0,4)))||A_.find(x=>!used.has(x.id)&&hNz(x.loc)===hNz(r.loc))||(r.no&&A_.find(x=>!used.has(x.id)&&+x.no===r.no));
+    if(!l){rows.push({r,l:null,miss:1,on:true,d:[]});return}used.add(l.id);const d=[];
+    if(r.no&&+l.no!==r.no)d.push({k:'no',lb:'الرقم',app:l.no||'—',ref:r.no,on:true});
+    HREF_F.forEach(([k,lb])=>{const a=k==='loc'?hNz(l.loc):(+l[k]||0),b=k==='loc'?hNz(r.loc):(+r[k]||0);if(a!==b)d.push({k,lb,app:k==='loc'?(l.loc||'—'):fmt(+l[k]||0,0),ref:k==='loc'?r.loc:fmt(r[k],0),on:k!=='loc'})});
+    const sa=hSh(l),sr=r.s,same=sa.length===sr.length&&sa.every((v,i)=>hNz(v)===hNz(sr[i]));
+    if(!same){const k1=sa.map(hNz).sort().join('|'),k2=sr.map(hNz).sort().join('|');d.push({k:k1===k2?'order':'s',lb:k1===k2?'ترتيب الحصص':'الحصص',app:sa.join('، ')||'—',ref:sr.join('، ')||'—',on:true})}
+    rows.push({r,l,d})});
+  return{rows,extra:A_.filter(l=>!used.has(l.id)),bad:rows.filter(x=>x.miss||x.d.length)}}
+function herCmpApply(C){let n=0;C.rows.forEach(x=>{
+  if(x.miss){if(!x.on)return;const o={id:uid(),no:x.r.no,loc:x.r.loc,area:x.r.area,olive:x.r.olive,rows:x.r.rows,note:x.r.note||''};x.r.s.forEach((v,i)=>o['s'+(i+1)]=v);HER().lands.push(o);n++;return}
+  x.d.filter(d=>d.on).forEach(d=>{const l=x.l;
+    if(d.k==='order'){const old=[1,2,3,4].map(i=>({s:l['s'+i]||'',x:l['x'+i]||'',t:l['t'+i]||''})),take=new Set();[1,2,3,4].forEach(i=>{l['s'+i]='';l['x'+i]='';l['t'+i]=''});
+      x.r.s.forEach((v,j)=>{const k=old.findIndex((o,i)=>!take.has(i)&&o.s&&hNz(o.s)===hNz(v));if(k<0)return;take.add(k);l['s'+(j+1)]=old[k].s;l['x'+(j+1)]=old[k].x;l['t'+(j+1)]=old[k].t})}
+    else if(d.k==='s')[1,2,3,4].forEach(i=>l['s'+i]=x.r.s[i-1]||'');
+    else l[d.k]=x.r[d.k];n++})});return n}
+A.herCmpGo=()=>HER().ref?herCmpUI(HER().ref):A.herRefLoad();
+A.herRefLoad=()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{const f=i.files[0];if(!f)return;
+  let ref;try{ref=herRefNorm(JSON.parse(await f.text()))}catch(e){return info('الملف مش ملف قسمة صالح. اختار ملف «قسمة_الأرض_الأصلية.json».')}
+  HER().ref=ref;save();toast('✓ انحفظت الورقة الأصلية ('+ref.lands.length+' قطعة)');herCmpUI(ref)};i.click()};
+function herCmpUI(ref){const C=herCmp(ref);UI.hcmp={ref,C};const miss=C.bad.filter(x=>x.miss).length,dif=C.bad.length-miss,okN=C.rows.length-C.bad.length,on=()=>C.rows.reduce((s,x)=>s+(x.miss?(x.on?1:0):x.d.filter(d=>d.on).length),0);
+  const rowH=(x,i)=>x.miss?`<tr class="hcmiss"><td><input type="checkbox" checked onchange="UI.hcmp.C.rows[${i}].on=this.checked;hcmpN()"></td><td><span class="hcno">${x.r.no}</span></td><td><b>${esc(x.r.loc)}</b></td><td colspan="3">➕ مش موجودة بالبرنامج · ${fmt(x.r.area,0)} م² · ${x.r.olive} 🌳 · ${x.r.s.map(n=>herPill(n,1)).join(' ')}</td></tr>`
+   :x.d.map((d,j)=>`<tr><td><input type="checkbox" ${d.on?'checked':''} onchange="UI.hcmp.C.rows[${i}].d[${j}].on=this.checked;hcmpN()"></td><td>${j?'':`<span class="hcno">${x.r.no||''}</span>`}</td><td>${j?'':'<b>'+esc(x.r.loc)+'</b>'+(x.r.note?`<small class="hcnote">${esc(x.r.note)}</small>`:'')}</td><td>${esc(d.lb)}</td><td class="hcA">${esc(String(d.app))}</td><td class="hcR">${esc(String(d.ref))}</td></tr>`).join('');
+  dlg(`<div class="dhd"><h3>📋 مطابقة القسمة مع الورقة الأصلية</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <div class="hcsum"><div class="ok"><b>${okN}</b><small>✓ مطابقة</small></div><div class="df"><b>${dif}</b><small>⚠️ فيها فرق</small></div><div class="ms"><b>${miss}</b><small>➕ ناقصة بالبرنامج</small></div><div class="ex"><b>${C.extra.length}</b><small>❔ مش بالورقة</small></div></div>
+   ${C.bad.length?`<div class="mut" style="font-size:12.5px;margin:8px 0">علّم اللي بدك تصلّحه حسب الورقة. اسم الموقع مش معلّم لحاله لأنه ممكن تكون كاتبه بطريقتك. «ترتيب الحصص» بينقل كل حصة مع وضعها الحالي (بيع، تبديل…) لمكانها الصحيح.</div>
+   <div class="xt" style="overflow:auto;max-height:46vh;border:1px solid var(--line);border-radius:12px"><table class="hcmpT" style="min-width:100%"><thead><tr><th></th><th>م</th><th>القطعة</th><th>البند</th><th>بالبرنامج</th><th>بالورقة</th></tr></thead><tbody>${C.rows.map((x,i)=>x.miss||x.d.length?rowH(x,i):'').join('')}</tbody></table></div>`
+   :'<div class="alert ok" style="margin:10px 0">✓ القسمة بالبرنامج مطابقة للورقة الأصلية تماماً.</div>'}
+   ${C.extra.length?`<div class="mut" style="font-size:12.5px;margin-top:8px">❔ موجودة بالبرنامج ومش بالورقة: ${C.extra.map(l=>esc((l.no?l.no+' · ':'')+(l.loc||''))).join('، ')}</div>`:''}
+   <div class="dft">${C.bad.length?`<button class="btn" onclick="A.herCmpDo()">✓ صلّح المعلّم (<span id="hcmpn">${on()}</span>)</button>`:''}<button class="btn sec" onclick="dlgClose();A.repHer('cmp')">🖨 تقرير المطابقة</button><button class="btn sec" onclick="A.herRefLoad()">📂 ورقة ثانية</button><button class="btn sec" onclick="dlgCancel()">إغلاق</button></div>`)}
+const hcmpN=()=>{const e=$('#hcmpn');if(e)e.textContent=UI.hcmp.C.rows.reduce((s,x)=>s+(x.miss?(x.on?1:0):x.d.filter(d=>d.on).length),0)};
+A.herCmpDo=()=>{const U=UI.hcmp;if(!U)return;const snap=JSON.stringify(HER().lands),n=herCmpApply(U.C);UI.hcmp=null;dlgClose();ST.herV='base';save();render();
+  toast(`✓ انصلّح ${n} بند حسب الورقة الأصلية`,()=>{HER().lands=JSON.parse(snap);save();render()})};
+/* 👥 العرض حسب الأشخاص */
+function herPRows(n,L,cur){const own=[],lost=[];L.forEach(l=>{const S_=herSlots(l),N=S_.length;if(!N)return;const m=S_.filter(y=>cur?y.now===n:y.n===n);
+  if(m.length)own.push({l,k:m.length,N,from:cur?m.filter(y=>y.n!==n):[],mort:cur&&m.some(y=>y.st==='mort')});
+  if(cur){const g=S_.filter(y=>y.n===n&&y.now!==n);if(g.length)lost.push({l,k:g.length,N,g})}});return{own,lost}}
+const herFr=(k,N)=>k===N?'كاملة':k===1&&N===2?'نص القطعة':k+' من '+N+' حصص';
+const herXL=y=>{const X=HER_X[y.st]||['',''];return X[1]+' '+X[0]};
+function herPeopleGrid(P){const cur=herV()==='cur',L=HER().lands.slice().sort((a,b)=>(a.no||0)-(b.no||0)),PT=herPT().filter(x=>!P||x.n===P);
+  const card=x=>{const {own,lost}=herPRows(x.n,L,cur);
+    const row=o=>`<div class="hpr2" onclick="A.herLand('${o.l.id}')"><span class="hpn">${o.l.no||''}</span><span class="hpl"><b>${esc(o.l.loc||'')}</b><small>${herFr(o.k,o.N)}${o.from.length?' · '+o.from.map(y=>herXL(y)+' '+esc(y.n)).join('، '):''}${o.mort?' · 🔒 مرهونة':''}</small></span><span class="hpv"><b>${fmt((+o.l.area||0)*o.k/o.N,0)}</b><small>م²</small></span><span class="hpv"><b>${fmt((+o.l.olive||0)*o.k/o.N,1)}</b><small>🌳</small></span></div>`;
+    const lrow=o=>`<div class="hpr2 hpx" onclick="A.herLand('${o.l.id}')"><span class="hpn">${o.l.no||''}</span><span class="hpl"><b><s>${esc(o.l.loc||'')}</s></b><small>${o.g.map(y=>herXL(y)+(y.to?' '+esc(y.to):'')).join('، ')}</small></span><span class="hpv"><b><s>${fmt((+o.l.area||0)*o.k/o.N,0)}</s></b><small>م²</small></span><span class="hpv"></span></div>`;
+    const pic=miniPic(x.n,46);
+    return `<article class="hpc" style="--hc:${herColor(x.n)}"><header><span class="hpa">${pic||esc((x.n||'?').slice(0,1))}</span><div><h4>${esc(x.n)}</h4><small>${cur?'📍 بيملك هلأ':'📜 حسب القسمة الأصلية'}</small></div><button type="button" class="btn sec sm" onclick="ST.herP='${esc(x.n)}';ST.herBy='land';render()" title="اعرض قطعه ككروت">🗺</button><button type="button" class="btn sec sm" onclick="ST.herP='${esc(x.n)}';A.repHer('people')" title="تقرير">🖨</button></header>
+     <div class="hpk"><div><b>${own.length}</b><small>قطعة</small></div><div><b>${fmt(x.area,0)}</b><small>م² · ${dunum(x.area)}</small></div><div><b>${fmt(x.olive,1)}</b><small>🌳 زيتون</small></div>${cur?`<div><b><span class="pos">+${x.got||0}</span> / <span class="neg">−${x.sold||0}</span></b><small>دخل / طلع</small></div>`:''}</div>
+     <div class="hpl2">${own.map(row).join('')||'<div class="mut" style="padding:6px">ما بيملك شي هلأ</div>'}</div>${lost.length?`<details class="hplost"><summary>طلع من إيده (${lost.length})</summary>${lost.map(lrow).join('')}</details>`:''}</article>`};
+  return `<div class="hpcg">${PT.map(card).join('')||'<section class="panel mut">ما فيه حصص.</section>'}</div>`}
+{const o=herVBar;herVBar=P=>o(P).replace('<span class="mut hvtx">',`<div class="hvseg hby"><button type="button" class="${herBy()==='land'?'on':''}" onclick="ST.herBy='land';render()">🗺 حسب القطعة</button><button type="button" class="${herBy()==='person'?'on':''}" onclick="ST.herBy='person';render()">👥 حسب الأشخاص</button></div><span class="mut hvtx">`)}
+{const o=herLands;herLands=()=>{let h=o();const P=ST.herP||'',ref=HER().ref;let chip;
+  if(ref){const n=herCmp(ref).bad.length;chip=`<button class="btn sec sm hrefc ${n?'bad':'ok'}" onclick="A.herCmpGo()">📋 الورقة الأصلية: ${n?'⚠️ '+n+' قطعة فيها فرق':'✓ مطابقة'}</button>`}else chip=`<button class="btn sec sm" onclick="A.herCmpGo()">📋 مطابقة مع الورقة الأصلية</button>`;
+  h=h.replace(`<span style="flex:1"></span><button class="btn sec sm" onclick="A.repHer('lands')">🖨 تقرير `,`<span style="flex:1"></span>${chip}<button class="btn sec sm" onclick="A.repHer('people')">🖨 حسب الأشخاص</button><button class="btn sec sm" onclick="A.repHer('lands')">🖨 حسب القطعة · `);
+  if(herBy()==='person'){const i=h.indexOf('<div class="hgrid">');if(i>0)h=h.slice(0,i)+herPeopleGrid(P)}
+  return h}}
+/* 🖨 التقارير */
+function herCmpRep(){const ref=HER().ref;if(!ref)return toast('حمّل الورقة الأصلية أول');const C=herCmp(ref);
+  return repWin('مطابقة القسمة مع الورقة الأصلية',today(),kp([['قطع الورقة',ref.lands.length],['مطابقة',C.rows.length-C.bad.length],['فيها فرق',C.bad.filter(x=>!x.miss).length],['ناقصة بالبرنامج',C.bad.filter(x=>x.miss).length],['مش بالورقة',C.extra.length]])+
+   (C.bad.length?rt([{l:'م',f:x=>x.r.no||''},{l:'القطعة',f:x=>esc(x.r.loc)},{l:'الفروقات',f:x=>x.miss?'مش موجودة بالبرنامج':x.d.map(d=>`<b>${esc(d.lb)}</b>: بالبرنامج ${esc(String(d.app))} ← بالورقة <b>${esc(String(d.ref))}</b>`).join('<br>')}],C.bad):'<p>✓ كل القطع مطابقة للورقة.</p>')+
+   '<h3>📜 الورقة الأصلية</h3>'+rt([{l:'م',k:'no'},{l:'الموقع',k:'loc'},{l:'المساحة م²',n:1,f:r=>fmt(r.area,0)},{l:'زيتون',n:1,f:r=>r.olive||0},{l:'أسراب',n:1,f:r=>r.rows||0},{l:'1',f:r=>esc(r.s[0]||'')},{l:'2',f:r=>esc(r.s[1]||'')},{l:'3',f:r=>esc(r.s[2]||'')},{l:'4',f:r=>esc(r.s[3]||'')},{l:'ملاحظة',k:'note'}],ref.lands,`<td></td><td><b>المجموع</b></td><td class="n"><b>${fmt(sum(ref.lands,r=>r.area),0)}</b></td><td class="n"><b>${sum(ref.lands,r=>r.olive)}</b></td><td class="n"><b>${sum(ref.lands,r=>r.rows)}</b></td><td colspan="5"></td>`))}
+{const o=A.repHer;A.repHer=k=>{if(k==='cmp')return herCmpRep();if(k!=='people')return o(k);const P=ST.herP||'',cur=herV()==='cur',L=HER().lands.slice().sort((a,b)=>(a.no||0)-(b.no||0)),PT=herPT().filter(x=>!P||x.n===P);
+  const sec=x=>{const {own,lost}=herPRows(x.n,L,cur),rows=own.map(o=>({...o,how:o.from.map(y=>herXL(y)+' '+y.n).join('، ')+(o.mort?' (مرهونة)':'')})).concat(lost.map(o=>({...o,lost:1,how:o.g.map(y=>HER_X[y.st][0]+(y.to?' '+y.to:'')).join('، ')})));
+    return `<h3 style="margin-top:16px;border-bottom:2px solid ${herColor(x.n)};padding-bottom:4px">👤 ${esc(x.n)}</h3>`+kp([['القطع',own.length],['المساحة',fmt(x.area,0)+' م²'],['بالدونم',dunum(x.area)],['الزيتون',fmt(x.olive,1)]].concat(cur?[['صار إله',x.got||0],['طلع من إيده',x.sold||0]]:[]))+
+     rt([{l:'م',f:r=>r.l.no||''},{l:'الموقع',f:r=>r.lost?`<s>${esc(r.l.loc||'')}</s>`:esc(r.l.loc||'')},{l:'الحصة',f:r=>herFr(r.k,r.N)},{l:'المساحة م²',n:1,f:r=>r.lost?`<s>${fmt((+r.l.area||0)*r.k/r.N,0)}</s>`:fmt((+r.l.area||0)*r.k/r.N,0)},{l:'الزيتون',n:1,f:r=>fmt((+r.l.olive||0)*r.k/r.N,1)}].concat(cur?[{l:'ملاحظة',f:r=>r.lost?'<b style="color:#c92a2a">'+esc(r.how)+'</b>':esc(r.how||'')}]:[]),rows)};
+  return repWin('قسمة الأرض حسب الأشخاص – '+(cur?'الوضع الحالي':'القسمة الأساسية')+(P?' – '+P:''),today(),`<p style="margin:0 0 8px;color:#555">${cur?'صافي اللي بيملكه كل واحد هلأ بعد البيع والتبديل والتنازل.':'الحصص زي ما انقسمت أول مرة.'} المساحة والزيتون محسوبة حسب عدد الحصص بكل قطعة.</p>`+
+   (P?'':rt([{l:'الاسم',k:'n'},{l:'الحصص',n:1,k:'cnt'},{l:'المساحة م²',n:1,f:x=>fmt(x.area,0)},{l:'بالدونم',n:1,f:x=>dunum(x.area)},{l:'الزيتون',n:1,f:x=>fmt(x.olive,1)}],PT))+PT.map(sec).join(''))}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.hby{margin-inline-start:2px}.hpcg{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;margin-top:6px}
+.hpc{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--hc);border-radius:18px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.04);transition:box-shadow .15s}.hpc:hover{box-shadow:0 6px 22px rgba(0,0,0,.08)}
+.hpc header{display:flex;gap:10px;align-items:center;padding:14px 16px 10px;background:linear-gradient(180deg,color-mix(in srgb,var(--hc) 10%,transparent),transparent)}.hpc header>div{flex:1;min-width:0}.hpc h4{margin:0;font-size:17px}.hpc header small{color:var(--mut);font-size:12px}
+.hpa{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--hc);color:#fff;font-weight:800;font-size:19px;overflow:hidden;flex:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--hc) 22%,transparent)}.hpa img{width:100%!important;height:100%!important;object-fit:cover;border-radius:0}
+.hpk{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:6px;padding:0 14px 10px}.hpk>div{background:var(--sunk);border-radius:12px;padding:7px 6px;text-align:center}.hpk b{display:block;font-size:15.5px}.hpk small{color:var(--mut);font-size:10.5px}
+.hpl2{padding:2px 8px 10px}.hpr2{display:grid;grid-template-columns:28px minmax(0,1fr) 54px 46px;gap:8px;align-items:center;padding:7px 6px;border-radius:10px;cursor:pointer}.hpr2+.hpr2{border-top:1px dashed var(--line)}.hpr2:hover{background:var(--sunk)}
+.hpn{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--hc) 15%,transparent);color:var(--hc);font-weight:800;font-size:12.5px}
+.hpl b{display:block;font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hpl small{color:var(--mut);font-size:11.5px}.hpv{text-align:center}.hpv b{display:block;font-size:13.5px}.hpv small{color:var(--mut);font-size:10.5px}
+.hpx{opacity:.62}.hplost{padding:0 8px 10px}.hplost summary{cursor:pointer;color:#c92a2a;font-size:12.5px;font-weight:700;padding:4px 6px}
+.hrefc.ok{color:#2b8a3e;border-color:#8ce99a}.hrefc.bad{color:#d9480f;border-color:#ffc078}
+.hcsum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}.hcsum>div{border-radius:12px;padding:9px;text-align:center;border:1px solid var(--line)}.hcsum b{display:block;font-size:20px}.hcsum small{font-size:11.5px;color:var(--mut)}
+.hcsum .ok b{color:#2b8a3e}.hcsum .df b{color:#d9480f}.hcsum .ms b{color:#1971c2}.hcsum .ex b{color:#868e96}
+.hcmpT td{vertical-align:top}.hcmpT .hcA{color:#c92a2a;text-decoration:line-through;text-decoration-color:rgba(201,42,42,.4)}.hcmpT .hcR{color:#2b8a3e;font-weight:700}.hcno{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:7px;background:var(--sunk);font-weight:800;font-size:12px}.hcnote{display:block;color:#a65e00;font-size:11px}.hcmiss td{background:rgba(25,113,194,.05)}
+@media(max-width:600px){.hcsum{grid-template-columns:repeat(2,1fr)}.hpcg{grid-template-columns:1fr}}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -6533,7 +6622,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L124';
+const APP_VER='L125';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
