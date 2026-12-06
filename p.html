@@ -6326,10 +6326,10 @@ document.head.insertAdjacentHTML('beforeend',`<style>.huse{display:inline-flex;a
 const HL_OPT=[['','📖','تلقائي من الملاحظات'],['ok','✅','على حاله'],['swap','🔄','تبديل'],['bought','🛒','انشرت لحد من العيلة'],['ceded','🤝','تنازل'],['sold','⛔','انباعت لبرّا'],['mort','🔒','مرهونة'],['use','🌿','انتفاع'],['waqf','🕌','صدقة جارية']];
 const HL_TO={swap:'تبديل مع مين؟',bought:'مين اشتراها؟',ceded:'تنازل لمين؟',use:'المنتفع: مين بينتفع فيها؟'};
 A.herLand=id=>{const L=HER().lands,l=id?L.find(x=>x.id===id):null;if(id&&!l)return;UI.hl={id:l?l.id:null,v:l?{...l}:{no:Math.max(0,...L.map(x=>+x.no||0))+1}};herLandDlg()};
-function herLandDlg(){const {id,v}=UI.hl,fi=(k,lb,t,cls)=>`<label class="${cls||''}">${lb}<input type="${t}" data-k="${k}" value="${esc(v[k]??'')}" ${t==='number'?'step="any" inputmode="decimal"':''}></label>`;
+function herLandDlg(){const {id,v}=UI.hl,fi=(k,lb,t,cls)=>`<label class="${cls||''}">${lb}<input type="${t}" data-k="${k}" value="${esc(v[k]??'')}" ${t==='number'?'':' placeholder="مثلاً: مارس الميدان" autocomplete="off"'}></label>`.replace('type="number"','type="text" inputmode="decimal" dir="ltr"');
   dlg(`<form id="hlf" class="hlf" novalidate><div class="dhd"><h3>${id?'✏️ '+esc(v.loc||'قطعة'):'🗺 قطعة أرض جديدة'}</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
    <datalist id="hl_fam">${famList().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-   <section class="hlsec"><h4><i>1</i> بيانات القطعة</h4><div class="hlg5">${fi('no','الرقم','number','sm')}${fi('loc','الموقع','text','wide')}${fi('area','المساحة م²','number')}${fi('olive','الزيتون','number')}${fi('rows','الأسراب','number')}</div></section>
+   <section class="hlsec"><h4><i>1</i> بيانات القطعة</h4><div class="hlg5">${fi('loc','اسم القطعة / الموقع','text','wide')}${fi('no','الرقم','number','sm')}${fi('area','المساحة م²','number')}${fi('olive','الزيتون','number')}${fi('rows','الأسراب','number')}</div></section>
    <section class="hlsec"><h4><i>2</i> القسمة الأصلية <small>زي ما انقسمت أول مرة</small></h4><div class="hlg4">${[1,2,3,4].map(i=>`<label>الحصة ${i}<input list="hl_fam" data-k="s${i}" value="${esc(v['s'+i]||'')}" placeholder="—"></label>`).join('')}</div><div class="hlhint" id="hl_each"></div></section>
    <section class="hlsec"><h4><i>3</i> وضع كل حصة هلأ <small>اضغط على الحالة المناسبة</small></h4><div id="hl_st"></div><div class="hlprev" id="hl_prev"></div></section>
    <section class="hlsec"><h4><i>4</i> الحالة والتفاصيل</h4><textarea data-k="status" rows="3" placeholder="مثلاً: تم التبديل مع… / للانتفاع وبعدها صدقة جارية…">${esc(v.status||'')}</textarea><details ${v.note?'open':''}><summary>ملاحظات إضافية</summary><textarea data-k="note" rows="2">${esc(v.note||'')}</textarea></details></section>
@@ -6343,11 +6343,12 @@ function herLandSt(){const U=UI.hl,box=$('#hl_st');if(!U||!box)return;const v=U.
      ${need?`<div class="hlto"><label>${need}<input list="hl_fam" id="hl_t${i}" value="${esc(to)}" oninput="UI.hl.v.t${i}=this.value;herLandPrev()" onchange="herLandSt()"></label>
       ${st==='swap'?`<label>مقابل حصة ${esc(to||'…')} بأي قطعة؟<select id="hl_w${i}" onchange="UI.hl.v.w${i}=this.value"><option value="">— مش محدد</option>${others.map(x=>`<option value="${x.id}" ${v['w'+i]===x.id?'selected':''}>${x.no?x.no+' · ':''}${esc(x.loc||'')}</option>`).join('')}</select></label><small class="hlsm">💡 إذا اخترت القطعة، التبديل بيتسجّل فيها كمان لحاله: حصة ${esc(to||'…')} هناك بتصير لـ${esc(me)}.</small>`:''}</div>`:''}</div>`}).join('')
    :'<div class="mut" style="font-size:13px">اكتب أصحاب الحصص بالخطوة 2 أول.</div>';herLandPrev()}
-function herLandPrev(){const e=$('#hl_prev'),U=UI.hl;if(!e||!U)return;const v=U.v,S_=herSlots(v),N=S_.length,ea=$('#hl_each');if(ea)ea.textContent=N?`كل حصة = ${fmt((+v.area||0)/N,0)} م²${+v.olive?' · '+fmt((+v.olive||0)/N,1)+' زيتونة':''}`:'';
+function herLandPrev(){const e=$('#hl_prev'),U=UI.hl;if(!e||!U)return;const v=U.v,S_=herSlots(v),N=S_.length,ea=$('#hl_each');if(ea)ea.textContent=N?`كل حصة = ${fmt((hlNum(v.area))/N,0)} م²${hlNum(v.olive)?' · '+fmt(hlNum(v.olive)/N,1)+' زيتونة':''}`:'';
   if(!N){e.innerHTML='';return}const O={};S_.forEach(x=>{if(x.now)O[x.now]=(O[x.now]||0)+1});const us=S_.filter(x=>x.st==='use'),wq=S_.filter(x=>x.st==='waqf'),so=S_.filter(x=>x.st==='sold');
   e.innerHTML=`<b>👁 بالوضع الحالي:</b> ${Object.keys(O).map(n=>herPill(n,1)+' <b>'+(O[n]===N?'كاملة':O[n]+' من '+N)+'</b>').join(' · ')||'<span class="mut">ما ضل إشي للعيلة</span>'}${us.length?' · <span class="huse">🌿 انتفاع'+(us[0].to?' لـ '+esc(us[0].to):'')+'</span>':''}${wq.length?' · <span class="hwqf">🕌 صدقة جارية</span>':''}${so.length?' · ⛔ '+so.length+' انباعت لبرّا':''}`}
-function herLandSave(){const U=UI.hl;if(!U)return;const v=U.v;if(!String(v.loc||'').trim())return toast('اكتب الموقع');
-  ['no','area','olive','rows'].forEach(k=>v[k]=num(v[k]));
+const hlNum=x=>{const s=String(x??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/٫/g,'.').replace(/[,،٬\s]/g,'');const n=parseFloat(s);return isNaN(n)?0:n};
+function herLandSave(){const U=UI.hl;if(!U)return;const v=U.v;if(!String(v.loc||'').trim())return toast('اكتب اسم القطعة');
+  ['no','area','olive','rows'].forEach(k=>v[k]=hlNum(v[k]));
   [1,2,3,4].forEach(i=>{v['s'+i]=String(v['s'+i]||'').trim();if(!v['s'+i]){v['x'+i]='';v['t'+i]='';v['w'+i]='';return}v['t'+i]=String(v['t'+i]||'').trim();if(v['x'+i]!=='swap')v['w'+i]=''});
   const L=HER().lands,snap=JSON.stringify(L);let l=U.id&&L.find(x=>x.id===U.id);if(l)Object.assign(l,v);else{l={id:uid(),...v};L.push(l)}
   let mir=0;[1,2,3,4].forEach(i=>{if(l['x'+i]!=='swap'||!l['w'+i]||!l['t'+i])return;const o=L.find(x=>x.id===l['w'+i]);if(!o)return;
@@ -6355,7 +6356,7 @@ function herLandSave(){const U=UI.hl;if(!U)return;const v=U.v;if(!String(v.loc||
   UI.hl=null;dlgClose();save();render();toast('✓ انحفظت القطعة'+(mir?' وانسجّل التبديل بالقطعة المقابلة كمان':''),()=>{HER().lands=JSON.parse(snap);save();render()})}
 document.head.insertAdjacentHTML('beforeend',`<style>
 .hlf{max-width:760px}.hlsec{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px;background:var(--card)}.hlsec h4{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:8px}.hlsec h4 i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--pri);color:#fff;font-size:12px}.hlsec h4 small{color:var(--mut);font-weight:400;font-size:12px}
-.hlg5{display:grid;grid-template-columns:70px minmax(0,2fr) repeat(3,minmax(0,1fr));gap:8px}.hlg4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.hlf label{font-size:12.5px;display:flex;flex-direction:column;gap:3px}.hlhint{font-size:12px;color:var(--mut);margin-top:6px}
+.hlg5{display:grid;grid-template-columns:minmax(0,2.4fr) 64px repeat(3,minmax(0,1fr));gap:8px}.hlg5 .wide input{font-weight:600}.hlg4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.hlf label{font-size:12.5px;display:flex;flex-direction:column;gap:3px}.hlhint{font-size:12px;color:var(--mut);margin-top:6px}
 .hlrow{border:1px dashed var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}.hlrow.set{border-style:solid;background:color-mix(in srgb,var(--pri) 3%,transparent)}.hlwho{display:flex;align-items:center;gap:8px;margin-bottom:6px}.hlwho i{font-style:normal;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;background:var(--sunk);font-size:11.5px;font-weight:800}
 .hlch{display:flex;flex-wrap:wrap;gap:5px}.hlch button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink)}.hlch button:hover{border-color:var(--pri)}.hlch button.on{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:700}
 .hlto{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}.hlsm{grid-column:1/-1;font-size:11.5px;color:#1971c2}
@@ -6679,7 +6680,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L127';
+const APP_VER='L128';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
