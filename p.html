@@ -3049,7 +3049,7 @@ function herFam(){const h=HER(),F=h.fam.slice().sort((a,b)=>(a.order||0)-(b.orde
 const famList=()=>famShorts();
 A.herLand=id=>{const l=id?HER().lands.find(x=>x.id===id):null;
   openForm(l?'✏️ '+(l.loc||'قطعة'):'🗺 قطعة أرض جديدة',[{k:'no',l:'الرقم',t:'number'},{k:'loc',l:'الموقع',t:'text',req:1},{k:'area',l:'المساحة (م²)',t:'number'},{k:'olive',l:'عدد الزيتون',t:'number'},{k:'rows',l:'عدد الأسراب',t:'number'},
-   {k:'s1',l:'الحصة 1',t:'list',o:famList},{k:'s2',l:'الحصة 2',t:'list',o:famList},{k:'s3',l:'الحصة 3',t:'list',o:famList},{k:'s4',l:'الحصة 4',t:'list',o:famList},...[1,2,3,4].flatMap(i=>[{k:'x'+i,l:'الحصة '+i+' – وضعها هلأ',t:'select',o:()=>HER_XO},{k:'t'+i,l:'الحصة '+i+' – صارت لـ / تبديل مع',t:'list',o:famList}]),{k:'status',l:'الحالة والتفاصيل',t:'textarea',wide:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}],
+   {k:'s1',l:'الحصة 1',t:'list',o:famList},{k:'s2',l:'الحصة 2',t:'list',o:famList},{k:'s3',l:'الحصة 3',t:'list',o:famList},{k:'s4',l:'الحصة 4',t:'list',o:famList},...[1,2,3,4].flatMap(i=>[{k:'x'+i,l:'الحصة '+i+' – وضعها هلأ',t:'select',o:()=>HER_XO},{k:'t'+i,l:'الحصة '+i+' – صارت لـ / تبديل مع / المنتفع',t:'list',o:famList}]),{k:'status',l:'الحالة والتفاصيل',t:'textarea',wide:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}],
    l||{no:(Math.max(0,...HER().lands.map(x=>+x.no||0))+1)},o=>{['no','area','olive','rows'].forEach(k=>o[k]=num(o[k]));if(l)Object.assign(l,o);else HER().lands.push({id:uid(),...o})});
   if(l)setTimeout(()=>{const f=$('#fft');if(f)f.insertAdjacentHTML('beforeend',`<button class="btn sec sm" type="button" onclick="A.herAtt('herLand','${l.id}','${esc((l.loc||'').replace(/'/g,''))}')">📎 مرفقات</button><button class="btn red sm" type="button" onclick="A.herDel('lands','${l.id}')">حذف</button>`)},30)};
 A.herDeed=id=>{const d=id?HER().deeds.find(x=>x.id===id):null,holders=[...new Set([...famShorts().filter(n=>n!=='الوالدة'),...HER().deeds.map(x=>x.holder).filter(Boolean)])];
@@ -3171,9 +3171,9 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 {const o=A.repHer;A.repHer=k=>{if(k!=='lands')return o(k);const P=ST.herP||'',cur=herV()==='cur',PT=herPT().filter(x=>!P||x.n===P);
   const L=HER().lands.slice().sort((a,b)=>(a.no||0)-(b.no||0)).filter(l=>!P||herInv(l,P));
   const shC=i=>({l:String(i),f:l=>{const x=herSlots(l).find(y=>y.i===i);if(!x)return '';if(!cur||x.st==='ok')return esc(x.n);
-    if(x.st==='sold')return `<s>${esc(x.n)}</s> <b style="color:#c92a2a">مباعة</b>`;if(x.st==='mort')return `${esc(x.n)} <b style="color:#d9480f">مرهونة</b>`;
+    if(x.st==='sold')return `<s>${esc(x.n)}</s> <b style="color:#c92a2a">مباعة</b>`;if(x.st==='mort')return `${esc(x.n)} <b style="color:#d9480f">مرهونة</b>`;if(x.st==='use')return `${esc(x.n)} <b style="color:#2b8a3e">🌿 انتفاع لـ ${esc(x.to||'؟')}</b>`;if(x.st==='waqf')return `<s>${esc(x.n)}</s> <b style="color:#5f3dc4">🕌 صدقة جارية</b>`;
     return `<s>${esc(x.n)}</s> ← <b>${esc(x.to||'؟')}</b> <small>(${HER_X[x.st][0].replace(/ (مع|لـ)$/,'')})</small>`}});
-  const stC={l:P&&cur?'وضعها عند '+esc(P):'الحالة',f:l=>{if(P&&cur){const w=herWM(l,P);if(!w)return '<b style="color:#2b8a3e">✓ بيملكها</b>';return `<b style="color:${{wsold:'#c92a2a',wswap:'#1864ab',wced:'#862e9c',wmort:'#d9480f'}[w.k]}">${esc(w.t)}</b>`}return esc(l.status||'')}};
+  const stC={l:P&&cur?'وضعها عند '+esc(P):'الحالة',f:l=>{if(P&&cur){const w=herWM(l,P);if(!w)return '<b style="color:#2b8a3e">✓ بيملكها</b>';return `<b style="color:${{wsold:'#c92a2a',wswap:'#1864ab',wced:'#862e9c',wmort:'#d9480f',wuse:'#2b8a3e',wwaqf:'#5f3dc4'}[w.k]}">${esc(w.t)}</b>`}return esc(l.status||'')}};
   const ttl=(cur?'قسمة الأرض – الوضع الحالي':'قسمة الأرض – القسمة الأساسية')+(P?' – '+P:'');
   const own=P&&cur?L.filter(l=>herSlots(l).some(x=>x.now===P)):L;
   return repWin(ttl,today(),`<p style="margin:0 0 8px;color:#555">${cur?'صافي الملكية هلأ بعد البيع والتبديل والتنازل. الحصص اللي تغيّرت: الاسم الأصلي مشطوب وجنبه لمين صارت.':'القسمة زي ما انقسمت أول مرة، قبل أي بيع أو تبديل.'}</p>`+
@@ -3200,12 +3200,12 @@ function herInfer(l){const R_={},sl=[1,2,3,4].map(i=>({i,n:(l['s'+i]||'').trim()
       const sel=share().filter(n=>n!==y);(sel.length?sel:hold.filter(n=>n!==y)).forEach(n=>set(n,'bought',y))}});return R_}
 const herCntW=n=>n===1?'حصة':n===2?'حصتين':n+' حصص';
 /* بالحالي: مين بيملك القطعة هلأ وكيف */
-function herOwnH(l){const S_=herSlots(l),tot=S_.length,O={};S_.forEach(x=>{if(!x.now)return;(O[x.now]=O[x.now]||[]).push(x)});const own=Object.keys(O),sold=S_.filter(x=>!x.now);
+function herOwnH(l){const S_=herSlots(l),tot=S_.length,O={};S_.forEach(x=>{if(!x.now)return;(O[x.now]=O[x.now]||[]).push(x)});const own=Object.keys(O),sold=S_.filter(x=>!x.now&&x.st!=='waqf'),wq=S_.filter(x=>x.st==='waqf'),us=S_.filter(x=>x.st==='use');
   const how=o=>{const L=O[o],mine=L.filter(x=>x.n===o).length,g={};L.filter(x=>x.n!==o).forEach(x=>{const k=x.st+'|'+x.n;g[k]=(g[k]||0)+1});
     return [mine?(mine>1?'حصصه الأصلية ('+mine+')':'حصته الأصلية'):'',...Object.keys(g).map(k=>{const [st,n]=k.split('|'),c=g[k];return (c>1?herCntW(c)+' ':'حصة ')+n+' ('+({bought:'شراء',swap:'تبديل',ceded:'تنازل'}[st]||'')+')'})].filter(Boolean).join(' + ')};
   const auto=S_.some(x=>x.auto);
   return `<div class="hown">${own.map(o=>{const m=O[o].filter(x=>x.st==='mort').length;return `<div class="howr">${herPill(o)}<b class="howf">${O[o].length===tot?'كاملة':O[o].length+' من '+tot}</b>${m?`<span class="howm">🔒 ${m===O[o].length?'مرهونة':herCntW(m)+' مرهونة'}</span>`:''}</div>`}).join('')||'<span class="mut">ما ضل إشي للعيلة</span>'}</div>
-   <div class="howt">${own.map(o=>`<div><b>${esc(o)}:</b> ${esc(how(o))}</div>`).join('')}${sold.length?`<div class="neg">⛔ ${herCntW(sold.length)} انباعت لبرّا العيلة (${[...new Set(sold.map(x=>x.n))].map(esc).join('، ')})</div>`:''}${auto?'<div class="mut howa">📖 من الملاحظات · للتصحيح: «وضعها هلأ» بالقطعة</div>':''}</div>`}
+   <div class="howt">${own.map(o=>`<div><b>${esc(o)}:</b> ${esc(how(o))}</div>`).join('')}${sold.length?`<div class="neg">⛔ ${herCntW(sold.length)} انباعت لبرّا العيلة (${[...new Set(sold.map(x=>x.n))].map(esc).join('، ')})</div>`:''}${us.length?`<div style="color:#2b8a3e">🌿 ${us.map(x=>'حصة '+esc(x.n)+': انتفاع لـ '+esc(x.to||'؟')+' (الملكية بتضل لـ'+esc(x.n)+')').join('، ')}</div>`:''}${wq.length?`<div style="color:#5f3dc4">🕌 ${herCntW(wq.length)} صدقة جارية (${[...new Set(wq.map(x=>x.n))].map(esc).join('، ')})</div>`:''}${auto?'<div class="mut howa">📖 من الملاحظات · للتصحيح: «وضعها هلأ» بالقطعة</div>':''}</div>`}
 document.head.insertAdjacentHTML('beforeend',`<style>.hown{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}.howr{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px;background:var(--card)}.howf{font-size:12.5px}.howm{font-size:11.5px;color:#d9480f}.howt{font-size:12.5px;line-height:1.75;border-inline-start:3px solid color-mix(in srgb,var(--pri) 35%,var(--line));padding-inline-start:8px;margin:2px 0 6px}.howa{font-size:11px}</style>`);
 
 /* ========= ⚖️ التركة والوصية (تبويب بإرث العائلة) =========
@@ -6259,13 +6259,13 @@ A.herCmpDo=()=>{const U=UI.hcmp;if(!U)return;const snap=JSON.stringify(HER().lan
   toast(`✓ انصلّح ${n} بند حسب الورقة الأصلية`,()=>{HER().lands=JSON.parse(snap);save();render()})};
 /* 👥 العرض حسب الأشخاص */
 function herPRows(n,L,cur){const own=[],lost=[];L.forEach(l=>{const S_=herSlots(l),N=S_.length;if(!N)return;const m=S_.filter(y=>cur?y.now===n:y.n===n);
-  if(m.length)own.push({l,k:m.length,N,from:cur?m.filter(y=>y.n!==n):[],mort:cur&&m.some(y=>y.st==='mort')});
+  if(m.length)own.push({l,k:m.length,N,from:cur?m.filter(y=>y.n!==n):[],mort:cur&&m.some(y=>y.st==='mort'),use:cur?m.filter(y=>y.st==='use'):[]});
   if(cur){const g=S_.filter(y=>y.n===n&&y.now!==n);if(g.length)lost.push({l,k:g.length,N,g})}});return{own,lost}}
 const herFr=(k,N)=>k===N?'كاملة':k===1&&N===2?'نص القطعة':k+' من '+N+' حصص';
 const herXL=y=>{const X=HER_X[y.st]||['',''];return X[1]+' '+X[0]};
 function herPeopleGrid(P){const cur=herV()==='cur',L=HER().lands.slice().sort((a,b)=>(a.no||0)-(b.no||0)),PT=herPT().filter(x=>!P||x.n===P);
   const card=x=>{const {own,lost}=herPRows(x.n,L,cur);
-    const row=o=>`<div class="hpr2" onclick="A.herLand('${o.l.id}')"><span class="hpn">${o.l.no||''}</span><span class="hpl"><b>${esc(o.l.loc||'')}</b><small>${herFr(o.k,o.N)}${o.from.length?' · '+o.from.map(y=>herXL(y)+' '+esc(y.n)).join('، '):''}${o.mort?' · 🔒 مرهونة':''}</small></span><span class="hpv"><b>${fmt((+o.l.area||0)*o.k/o.N,0)}</b><small>م²</small></span><span class="hpv"><b>${fmt((+o.l.olive||0)*o.k/o.N,1)}</b><small>🌳</small></span></div>`;
+    const row=o=>`<div class="hpr2" onclick="A.herLand('${o.l.id}')"><span class="hpn">${o.l.no||''}</span><span class="hpl"><b>${esc(o.l.loc||'')}</b><small>${herFr(o.k,o.N)}${o.from.length?' · '+o.from.map(y=>herXL(y)+' '+esc(y.n)).join('، '):''}${o.mort?' · 🔒 مرهونة':''}${o.use&&o.use.length?' · <span class="huse">🌿 انتفاع لـ '+esc(o.use[0].to||'؟')+'</span>':''}</small></span><span class="hpv"><b>${fmt((+o.l.area||0)*o.k/o.N,0)}</b><small>م²</small></span><span class="hpv"><b>${fmt((+o.l.olive||0)*o.k/o.N,1)}</b><small>🌳</small></span></div>`;
     const lrow=o=>`<div class="hpr2 hpx" onclick="A.herLand('${o.l.id}')"><span class="hpn">${o.l.no||''}</span><span class="hpl"><b><s>${esc(o.l.loc||'')}</s></b><small>${o.g.map(y=>herXL(y)+(y.to?' '+esc(y.to):'')).join('، ')}</small></span><span class="hpv"><b><s>${fmt((+o.l.area||0)*o.k/o.N,0)}</s></b><small>م²</small></span><span class="hpv"></span></div>`;
     const pic=miniPic(x.n,46);
     return `<article class="hpc" style="--hc:${herColor(x.n)}"><header><span class="hpa">${pic||esc((x.n||'?').slice(0,1))}</span><div><h4>${esc(x.n)}</h4><small>${cur?'📍 بيملك هلأ':'📜 حسب القسمة الأصلية'}</small></div><button type="button" class="btn sec sm" onclick="ST.herP='${esc(x.n)}';ST.herBy='land';render()" title="اعرض قطعه ككروت">🗺</button><button type="button" class="btn sec sm" onclick="ST.herP='${esc(x.n)}';A.repHer('people')" title="تقرير">🖨</button></header>
@@ -6284,7 +6284,7 @@ function herCmpRep(){const ref=HER().ref;if(!ref)return toast('حمّل الور
    (C.bad.length?rt([{l:'م',f:x=>x.r.no||''},{l:'القطعة',f:x=>esc(x.r.loc)},{l:'الفروقات',f:x=>x.miss?'مش موجودة بالبرنامج':x.d.map(d=>`<b>${esc(d.lb)}</b>: بالبرنامج ${esc(String(d.app))} ← بالورقة <b>${esc(String(d.ref))}</b>`).join('<br>')}],C.bad):'<p>✓ كل القطع مطابقة للورقة.</p>')+
    '<h3>📜 الورقة الأصلية</h3>'+rt([{l:'م',k:'no'},{l:'الموقع',k:'loc'},{l:'المساحة م²',n:1,f:r=>fmt(r.area,0)},{l:'زيتون',n:1,f:r=>r.olive||0},{l:'أسراب',n:1,f:r=>r.rows||0},{l:'1',f:r=>esc(r.s[0]||'')},{l:'2',f:r=>esc(r.s[1]||'')},{l:'3',f:r=>esc(r.s[2]||'')},{l:'4',f:r=>esc(r.s[3]||'')},{l:'ملاحظة',k:'note'}],ref.lands,`<td></td><td><b>المجموع</b></td><td class="n"><b>${fmt(sum(ref.lands,r=>r.area),0)}</b></td><td class="n"><b>${sum(ref.lands,r=>r.olive)}</b></td><td class="n"><b>${sum(ref.lands,r=>r.rows)}</b></td><td colspan="5"></td>`))}
 {const o=A.repHer;A.repHer=k=>{if(k==='cmp')return herCmpRep();if(k!=='people')return o(k);const P=ST.herP||'',cur=herV()==='cur',L=HER().lands.slice().sort((a,b)=>(a.no||0)-(b.no||0)),PT=herPT().filter(x=>!P||x.n===P);
-  const sec=x=>{const {own,lost}=herPRows(x.n,L,cur),rows=own.map(o=>({...o,how:o.from.map(y=>herXL(y)+' '+y.n).join('، ')+(o.mort?' (مرهونة)':'')})).concat(lost.map(o=>({...o,lost:1,how:o.g.map(y=>HER_X[y.st][0]+(y.to?' '+y.to:'')).join('، ')})));
+  const sec=x=>{const {own,lost}=herPRows(x.n,L,cur),rows=own.map(o=>({...o,how:o.from.map(y=>herXL(y)+' '+y.n).join('، ')+(o.mort?' (مرهونة)':'')+(o.use&&o.use.length?' 🌿 انتفاع لـ '+(o.use[0].to||'؟'):'')})).concat(lost.map(o=>({...o,lost:1,how:o.g.map(y=>HER_X[y.st][0]+(y.to?' '+y.to:'')).join('، ')})));
     return `<h3 style="margin-top:16px;border-bottom:2px solid ${herColor(x.n)};padding-bottom:4px">👤 ${esc(x.n)}</h3>`+kp([['القطع',own.length],['المساحة',fmt(x.area,0)+' م²'],['بالدونم',dunum(x.area)],['الزيتون',fmt(x.olive,1)]].concat(cur?[['صار إله',x.got||0],['طلع من إيده',x.sold||0]]:[]))+
      rt([{l:'م',f:r=>r.l.no||''},{l:'الموقع',f:r=>r.lost?`<s>${esc(r.l.loc||'')}</s>`:esc(r.l.loc||'')},{l:'الحصة',f:r=>herFr(r.k,r.N)},{l:'المساحة م²',n:1,f:r=>r.lost?`<s>${fmt((+r.l.area||0)*r.k/r.N,0)}</s>`:fmt((+r.l.area||0)*r.k/r.N,0)},{l:'الزيتون',n:1,f:r=>fmt((+r.l.olive||0)*r.k/r.N,1)}].concat(cur?[{l:'ملاحظة',f:r=>r.lost?'<b style="color:#c92a2a">'+esc(r.how)+'</b>':esc(r.how||'')}]:[]),rows)};
   return repWin('قسمة الأرض حسب الأشخاص – '+(cur?'الوضع الحالي':'القسمة الأساسية')+(P?' – '+P:''),today(),`<p style="margin:0 0 8px;color:#555">${cur?'صافي اللي بيملكه كل واحد هلأ بعد البيع والتبديل والتنازل.':'الحصص زي ما انقسمت أول مرة.'} المساحة والزيتون محسوبة حسب عدد الحصص بكل قطعة.</p>`+
@@ -6304,6 +6304,21 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .hcsum .ok b{color:#2b8a3e}.hcsum .df b{color:#d9480f}.hcsum .ms b{color:#1971c2}.hcsum .ex b{color:#868e96}
 .hcmpT td{vertical-align:top}.hcmpT .hcA{color:#c92a2a;text-decoration:line-through;text-decoration-color:rgba(201,42,42,.4)}.hcmpT .hcR{color:#2b8a3e;font-weight:700}.hcno{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:7px;background:var(--sunk);font-weight:800;font-size:12px}.hcnote{display:block;color:#a65e00;font-size:11px}.hcmiss td{background:rgba(25,113,194,.05)}
 @media(max-width:600px){.hcsum{grid-template-columns:repeat(2,1fr)}.hpcg{grid-template-columns:1fr}}</style>`);
+
+/* ========= 🌿 L126: «انتفاع» (الملكية بتضل لصاحبها والانتفاع لشخص) و«🕌 صدقة جارية» ========= */
+HER_X.use=['انتفاع لـ','🌿'];HER_X.waqf=['صدقة جارية','🕌'];
+HER_XO.push({v:'use',l:'🌿 انتفاع لـ (الملكية بتضل لصاحبها)'},{v:'waqf',l:'🕌 صدقة جارية / وقف'});
+HER_ST.push(['use',/انتفاع/,'انتفاع','#2b8a3e','🌿']);
+{const o=herSlots;herSlots=l=>o(l).map(x=>x.st==='waqf'?{...x,to:'',now:''}:x.st==='use'?{...x,now:x.n}:x)}
+{const o=herSlotH;herSlotH=x=>{const b=`<i>${x.i}</i>`;if(herV()==='cur'&&x.st==='use')return `<span class="hsi" title="انتفاع">${b}${herPill(x.n)} <span class="huse">🌿 انتفاع${x.to?' لـ '+esc(x.to):''}</span></span>`;
+  if(herV()==='cur'&&x.st==='waqf')return `<span class="hsi hsx" title="صدقة جارية">${b}<s>${herPill(x.n)}</s> <span class="hwqf">🕌 صدقة جارية</span></span>`;return o(x)}}
+{const o=herWM;herWM=(l,P)=>{const r=o(l,P);if(r||herV()!=='cur')return r;const S_=herSlots(l);if(!S_.length)return null;
+  if(P){const x=S_.find(y=>y.n===P);if(x&&x.st==='waqf')return{k:'wwaqf',t:'صدقة جارية'};if(x&&x.st==='use')return{k:'wuse',t:'انتفاع'+(x.to?' لـ '+x.to:'')};return null}
+  if(S_.every(y=>y.st==='waqf'))return{k:'wwaqf',t:'صدقة جارية'};
+  if(S_.every(y=>y.st==='use')){const t=[...new Set(S_.map(y=>y.to).filter(Boolean))];return{k:'wuse',t:'انتفاع'+(t.length===1?' لـ '+t[0]:'')}}return null}}
+document.head.insertAdjacentHTML('beforeend',`<style>.huse{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:700;color:#2b8a3e;background:rgba(43,138,62,.09);border:1px solid rgba(43,138,62,.25);border-radius:999px;padding:1px 8px}
+.hwqf{font-size:11.5px;font-weight:700;color:#5f3dc4;background:rgba(95,61,196,.08);border:1px solid rgba(95,61,196,.25);border-radius:999px;padding:1px 8px}
+.hland.wuse{--wc:#2b8a3e}.hland.wwaqf{--wc:#5f3dc4;background:repeating-linear-gradient(135deg,transparent 0 14px,rgba(95,61,196,.035) 14px 28px),var(--card)}.hland.wwaqf .hmet{opacity:.55}</style>`);
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -6622,7 +6637,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L125';
+const APP_VER='L126';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
