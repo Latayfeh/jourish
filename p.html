@@ -6427,6 +6427,9 @@ A.herTblPrint=()=>{const cur=herV()==='cur',P=ST.herP||'';repWin('تفصيل ا�
    <div class="mut" style="font-size:12px;margin:-4px 0 8px">الأسطر بتطلع لحالها من القطع ${cur?'حسب الوضع الحالي (بعد التبديل والبيع…)':'حسب القسمة الأصلية'}. الأسطر المعلّمة ✍️ مضافة يدوي، اضغط عليها لتعدّلها أو تحذفها.</div><div class="xt" style="overflow:auto">${herShareTbl(P)}</div></section>`}}
 document.head.insertAdjacentHTML('beforeend',`<style>.hxsec h3{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.hxt{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}.hxt th{background:color-mix(in srgb,var(--pri) 8%,var(--card));color:var(--pri);text-align:start;padding:9px 10px;font-weight:600}.hxt th:first-child{border-start-start-radius:12px}.hxt th:last-child{border-start-end-radius:12px}.hxt td{padding:8px 10px;border-top:1px solid var(--line);vertical-align:middle}.hxt td.n,.hxt th.n{text-align:end;white-space:nowrap}.hxt tbody tr:not(.hxg){cursor:pointer}.hxt tbody tr:not(.hxg):hover td{background:color-mix(in srgb,var(--pri) 4%,var(--card))}
 .hxg td{background:color-mix(in srgb,var(--hc) 9%,var(--card));border-top:2px solid color-mix(in srgb,var(--hc) 45%,var(--line))}.hxgh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}.hxgh b{color:var(--fg,inherit)}.hxno{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:6px;background:var(--bg);font-size:11px;margin-inline-end:6px;color:var(--mut)}.hxn{display:inline-block;font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin:2px 4px 2px 0;background:var(--bg)}.hxe td{background:color-mix(in srgb,#f08c00 4%,var(--card))}.hxm{font-size:11px}.hxt tfoot td{font-weight:700;border-top:2px solid var(--line)}</style>`);
+/* 🗑 زر حذف بشاشة السطر اليدوي */
+{const o=A.herExtra;A.herExtra=id=>{o(id);if(!id)return;const b=$('#fsave');if(!b||$('#hx_del'))return;
+  b.insertAdjacentHTML('afterend',`<button class="btn red" type="button" id="hx_del" onclick="A.herDel('extra','${id}')">🗑 حذف السطر</button>`)}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -6745,7 +6748,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L131';
+const APP_VER='L132';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
