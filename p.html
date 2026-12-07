@@ -6545,6 +6545,41 @@ A.herRename=async(from)=>{const names=herOrder();if(!names.length)return info('�
   toast(`✓ «${a}» صار «${b}» (${n} مكان)`,()=>{S.her=JSON.parse(snap);save();render()})};
 {const o=herLands;herLands=()=>o().replace('<button class="btn sec sm" onclick="A.herOrder()">↕️ ترتيب الأشخاص</button>','<button class="btn sec sm" onclick="A.herOrder()">↕️ ترتيب الأشخاص</button><button class="btn sec sm" onclick="A.herRename()">✏️ تغيير اسم</button>')}
 
+/* ========= 🔐 L137: الخزنة الشخصية بالموقع الرسمي =========
+   بديل خزنة الحبايل: صفحات (كل صفحة بعملة ورصيد افتتاحي) وحركات إيداع/صرف. بياناتها جوّا ملف الموقع الرسمي المشفّر،
+   وبتنفتح بنفس الرمز السري أو باسورد البرنامج (ما إلها كلمة مرور خاصة). دايماً محمية بالرمز. */
+const SAFE=()=>{const s=S.safe=S.safe||{};s.pages=s.pages||[];s.moves=s.moves||[];if(!s.pages.length)s.pages.push({id:'sp'+uid(),name:'الخزنة',cur:(cfgS().currencies||['AED'])[0],open:0,openDate:''});return s};
+const sfPage=id=>SAFE().pages.find(p=>p.id===id)||SAFE().pages[0];
+const sfBal=id=>{const p=sfPage(id);return (+p.open||0)+sum(SAFE().moves.filter(m=>m.page===p.id),m=>m.type==='in'?+m.amt||0:-(+m.amt||0))};
+const sfList=k=>[...new Set(SAFE().moves.map(m=>m[k]).filter(Boolean))].sort();
+crud('safemv',()=>SAFE().moves,'حركة خزنة',[
+ {k:'page',l:'الصفحة',t:'select',o:()=>SAFE().pages.map(p=>({v:p.id,l:p.name+' ('+p.cur+')'}))},
+ {k:'type',l:'نوع الحركة',t:'select',o:()=>[{v:'in',l:'إيداع (داخل)'},{v:'out',l:'صرف (خارج)'}]},
+ {k:'date',l:'التاريخ',t:'date'},{k:'amt',l:'المبلغ (بعملة الصفحة)',t:'number',req:1},
+ {k:'party',l:'المصدر / الجهة',t:'list',o:()=>sfList('party')},{k:'cat',l:'التصنيف (اختياري)',t:'list',o:()=>sfList('cat')},
+ {k:'desc',l:'البيان',t:'text'},{k:'note',l:'ملاحظات',t:'textarea'}]);
+A.sfAdd=type=>{C.safemv.pre=()=>({page:sfPage(ST.sfp).id,type,date:today()});C.safemv.add()};
+A.sfEd=id=>{C.safemv.edit(id);const b=$('#fsave');if(b&&!$('#sf_del'))b.insertAdjacentHTML('afterend',`<button class="btn red" type="button" id="sf_del" onclick="A.sfDel('${id}')">🗑 حذف</button>`)};
+A.sfDel=async id=>{const L=SAFE().moves,i=L.findIndex(m=>m.id===id);if(i<0)return;if(!(await ask('حذف هالحركة؟',{title:'حذف',ok:'حذف',danger:true})))return;closeM(true);const [m]=L.splice(i,1);save();render();toast('انحذفت',()=>{L.splice(i,0,m);save();render()})};
+A.sfPage=async id=>{const p=id?sfPage(id):null;const r=await askForm(p?'✏️ الصفحة':'＋ صفحة جديدة بالخزنة',[{k:'name',l:'اسم الصفحة',v:p?p.name:'',req:1},{k:'cur',l:'العملة',t:'select',o:cfgS().currencies||['AED'],v:p?p.cur:(cfgS().currencies||['AED'])[0]},{k:'open',l:'الرصيد الافتتاحي',t:'number',v:p?p.open||0:0},{k:'openDate',l:'تاريخ الرصيد الافتتاحي',t:'date',v:p?p.openDate||'':today()}]);
+  if(!r||!String(r.name||'').trim())return;const o={name:r.name.trim(),cur:r.cur,open:num(r.open),openDate:r.openDate||''};if(p)Object.assign(p,o);else{const n={id:'sp'+uid(),...o};SAFE().pages.push(n);ST.sfp=n.id}save();render()};
+A.sfPageDel=async()=>{const s=SAFE(),p=sfPage(ST.sfp);if(s.pages.length<2)return info('هاي آخر صفحة بالخزنة.');const n=s.moves.filter(m=>m.page===p.id).length;
+  if(!(await ask(`حذف صفحة «${p.name}»${n?' مع '+n+' حركة':''}؟`,{title:'حذف صفحة',ok:'حذف',danger:true})))return;const snap=JSON.stringify(s);s.pages=s.pages.filter(x=>x.id!==p.id);s.moves=s.moves.filter(m=>m.page!==p.id);ST.sfp=null;save();render();toast('انحذفت الصفحة',()=>{S.safe=JSON.parse(snap);save();render()})};
+R.safe=()=>{if(!pinOpen())return pinGate('الخزنة');const s=SAFE(),p=sfPage(ST.sfp),cur=p.cur;ST.sfp=p.id;
+  let bal=+p.open||0;const all=s.moves.filter(m=>m.page===p.id).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(m=>{bal+=m.type==='in'?+m.amt||0:-(+m.amt||0);return{...m,bal}});
+  const inn=sum(all.filter(m=>m.type==='in'),m=>+m.amt||0),out=sum(all.filter(m=>m.type==='out'),m=>+m.amt||0);
+  const kp_=(l,v,c)=>`<div class="sfk ${c||''}"><small>${l}</small><b>${v}</b></div>`;
+  return `<section class="panel sfhd"><div><h3>🔐 الخزنة الشخصية</h3><div class="mut" style="font-size:12.5px">بتنفتح بالرمز السري أو باسورد البرنامج، وبتنقفل مع باقي الأقسام المحمية.</div></div><button class="btn sec sm" onclick="A.pinLock()">🔒 قفل</button></section>
+   <div class="sftabs">${s.pages.map(x=>`<button type="button" class="${x.id===p.id?'on':''}" onclick="ST.sfp='${x.id}';render()"><b>${esc(x.name)}</b><small>${fmt(sfBal(x.id))} ${esc(x.cur)}</small></button>`).join('')}<button type="button" class="sfadd" onclick="A.sfPage()">＋ صفحة</button></div>
+   <div class="sfks">${kp_('الرصيد',fmt(bal)+' '+cur,bal<0?'neg':'pos')}${kp_('الرصيد الافتتاحي'+(p.openDate?' ('+p.openDate+')':''),fmt(+p.open||0)+' '+cur)}${kp_('مجموع الإيداع',fmt(inn)+' '+cur,'pos')}${kp_('مجموع الصرف',fmt(out)+' '+cur,'neg')}</div>
+   <div class="tool"><button class="btn" onclick="A.sfAdd('in')">＋ إيداع</button><button class="btn red" onclick="A.sfAdd('out')">− صرف</button><span style="flex:1"></span><button class="btn sec sm" onclick="A.sfPage('${p.id}')">✏️ الصفحة</button><button class="btn sec sm" onclick="A.sfPageDel()">حذف الصفحة</button><button class="btn sec sm" onclick="A.sfPrint()">🖨 كشف</button></div>
+   <section class="panel"><div class="tw"><table><thead><tr><th>التاريخ</th><th>الحركة</th><th>المصدر / الجهة</th><th>البيان</th><th class="n">إيداع</th><th class="n">صرف</th><th class="n">الرصيد</th></tr></thead><tbody>${all.length?[...all].reverse().map(m=>`<tr style="cursor:pointer" onclick="A.sfEd('${m.id}')"><td>${esc(m.date||'')}</td><td>${m.type==='in'?'<span class="pos">إيداع</span>':'<span class="neg">صرف</span>'}</td><td>${esc(m.party||'')}${m.cat?` <span class="pill">${esc(m.cat)}</span>`:''}</td><td>${esc(m.desc||'')}</td><td class="n">${m.type==='in'?fmt(m.amt):''}</td><td class="n">${m.type==='out'?fmt(m.amt):''}</td><td class="n"><b>${fmt(m.bal)}</b></td></tr>`).join(''):'<tr><td colspan="7" class="mut">ما في حركات لسا. ابدأ بـ«＋ إيداع».</td></tr>'}</tbody></table></div></section>`};
+A.sfPrint=()=>{const p=sfPage(ST.sfp);let bal=+p.open||0;const all=SAFE().moves.filter(m=>m.page===p.id).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(m=>{bal+=m.type==='in'?+m.amt||0:-(+m.amt||0);return{...m,bal}});
+  repWin('كشف الخزنة – '+p.name,p.cur+' · '+today(),kp([['الرصيد الافتتاحي',fmt(+p.open||0)],['الرصيد',fmt(bal)]])+rt([{l:'التاريخ',k:'date'},{l:'المصدر / الجهة',k:'party'},{l:'البيان',k:'desc'},{l:'إيداع',n:1,f:m=>m.type==='in'?fmt(m.amt):''},{l:'صرف',n:1,f:m=>m.type==='out'?fmt(m.amt):''},{l:'الرصيد',n:1,f:m=>fmt(m.bal)}],all))};
+{const i=PAGES.findIndex(p=>p[0]==='assets');PAGES.splice(i+1,0,['safe','🔐 الخزنة']);const g=NAVG.find(x=>x[1].includes('assets'));if(g)g[1].splice(g[1].indexOf('assets')+1,0,'safe')}
+{const o=tileInfo;tileInfo=function(k){return k==='safe'?'🔒 محمي':o(k)}}
+document.head.insertAdjacentHTML('beforeend',`<style>.sfhd{display:flex;justify-content:space-between;align-items:center;gap:10px}.sfhd h3{margin:0 0 4px}.sftabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.sftabs button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;display:flex;flex-direction:column;align-items:flex-start;cursor:pointer;color:inherit}.sftabs button.on{border-color:var(--pri);box-shadow:0 0 0 2px color-mix(in srgb,var(--pri) 25%,transparent)}.sftabs small{color:var(--mut);font-size:11.5px}.sftabs .sfadd{justify-content:center;color:var(--pri)}.sfks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px}.sfk{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px}.sfk small{display:block;color:var(--mut);font-size:12px}.sfk b{font-size:18px}.sfk.pos b{color:var(--pos,#2b8a3e)}.sfk.neg b{color:var(--neg,#e03131)}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -6862,7 +6897,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L136';
+const APP_VER='L137';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;

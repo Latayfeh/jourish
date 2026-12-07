@@ -2258,6 +2258,8 @@ document.head.insertAdjacentHTML('beforeend','<style>.bkro button,.bkro .tab[onc
 {const o=A.vOpen;A.vOpen=async()=>{const i=$('#vpw'),pw=i?i.value:'';
   if(pw&&!S.settings.vk&&S.settings.pin&&await hPinCheck(pw))return vErr('هذا الرمز السري. الخزنة لسا ما انربطت فيه: افتحها هالمرة بكلمة مرور الخزنة، وبعدها بتنفتح بالرمز لحالها.');
   await o();if(V&&UI.vraw&&!S.settings.vk){S.settings.vk=b64(UI.vraw);save();render();toast('✓ الخزنة صارت تنفتح بالرمز السري كمان')}}}
+/* ========= 🔐 v51: الخزنة الجديدة صارت بالموقع الرسمي ========= */
+{const o=R.vault;R.vault=()=>{const x=o();if(V)return x;return `<div class="note" style="max-width:520px;margin:20px auto 0;line-height:1.8">📌 <b>الخزنة الجديدة صارت بالموقع الرسمي</b> («🔐 الخزنة» بقسم الفلوس والحسابات)، وبتنفتح بالرمز السري. هاي الخزنة القديمة بتضل هون زي ما هي، لو لقيت مفتاح استرجاعها بعدين. <a class="lnk" href="./p.html">↩ للموقع الرسمي</a></div>`+x}}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -2547,7 +2549,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v50';
+const APP_VER='v51';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
