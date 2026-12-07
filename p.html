@@ -6464,15 +6464,15 @@ async function shPdfItems(buf){await loadJs(SHPDF_B+'pdf.min.js');const L=window
   const task=L.getDocument({data:new Uint8Array(buf),isEvalSupported:false,disableFontFace:true});
   task.onPassword=async(upd,why)=>{const r=await askForm('🔒 '+SL('الملف مقفول بكلمة سر','The file is password-protected'),[{k:'pw',l:why===2?SL('كلمة السر غلط، جرّب مرة ثانية','Wrong password, try again'):SL('اكتب كلمة سر ملف الكشف (ما بتنحفظ)','Enter the statement password (not saved)'),t:'password'}],{ok:SL('فتح','Open')});if(!r||!r.pw){task.destroy();return}upd(r.pw)};
   const doc=await task.promise,items=[];
-  for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();tc.items.forEach(it=>{if(!it.str||!it.str.trim())return;items.push({s:it.str,x:it.transform[4],y:vp.height-it.transform[5],w:it.width,p})})}
+  for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();tc.items.forEach(it=>{if(!it.str)return;items.push({s:it.str,x:it.transform[4],y:vp.height-it.transform[5],w:it.width,p})})}
   doc.destroy();return items}
-async function shPdfRead(f){let items;try{items=await shPdfItems(await f.arrayBuffer())}catch(e){if(e&&/password/i.test(e.name||e.message||''))return null;throw e}return shPdfRows(items)}
+let shPdfRead=async function(f){let items;try{items=await shPdfItems(await f.arrayBuffer())}catch(e){if(e&&/password/i.test(e.name||e.message||''))return null;throw e}return shPdfRows(items)};
 {const o=A.shStUp;A.shStUp=()=>{const i=document.createElement('input');i.type='file';i.accept='.pdf,application/pdf,.xlsx,.xls,.csv';i.onchange=async()=>{const f=i.files[0];if(!f)return;
   if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf')return shStFile(f);
   toast('📄 '+SL('عم نقرا الكشف…','Reading the statement…'));let rows;
   try{rows=await shPdfRead(f)}catch(e){return info(SL('ما قدرنا نقرا ملف الـ PDF. تأكد من الإنترنت (أول مرة بيحمّل أداة القراءة)، أو نزّل الكشف Excel.','Could not read the PDF.'),'🏦 '+SL('كشف البنك','Bank statement'))}
   if(rows===null)return;
-  if(!rows.length)return info(SL('ما لقينا حركات بالملف. إذا الكشف صورة (سكانر) ما بينقرا، نزّله من البنك PDF أصلي أو Excel.','No transactions found in the file.'),'🏦 '+SL('كشف البنك','Bank statement'));
+  if(!rows.length)return UI.shPdfDiag?shPdfNoRows():info(SL('ما لقينا حركات بالملف.','No transactions found in the file.'),'🏦 '+SL('كشف البنك','Bank statement'));
   shPdfPreview(rows)};i.click()}}
 /* نفس مسار الإكسل بس من ملف جاهز */
 async function shStFile(f){try{await loadJs('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')}catch(e){return info(SL('ما قدرنا نحمّل أداة الإكسل. تأكد من الإنترنت.','Could not load the Excel tool.'))}
@@ -6487,6 +6487,39 @@ function shPdfPreview(rows){UI.shPdf=rows;let ok=true;for(let i=1;i<rows.length;
    <div class="alert ${ok?'ok':'warn'}" style="margin:8px 0">${ok?'✓ '+SL('تسلسل الرصيد مظبوط بكل الحركات.','Running balance checks out.'):'⚠️ '+SL('في حركة الرصيد ما بيمشي معها. راجع الأسطر قبل ما تضيف.','A line does not match the running balance. Check before adding.')}</div>
    <div class="xt" style="overflow:auto;max-height:46vh"><table><thead><tr><th>${SL('التاريخ','Date')}</th><th>${SL('الحركة','Type')}</th><th class="n">${SL('المبلغ','Amount')}</th><th class="n">${SL('الرصيد','Balance')}</th></tr></thead><tbody>${rows.map(r=>`<tr><td style="white-space:nowrap">${r.d}</td><td><b>${esc(r.t)}</b><div class="mut shdet">${esc(r.ds)}</div></td><td class="n ${r.v<0?'neg':'pos'}">${SN(r.v)}</td><td class="n">${SN(r.b)}</td></tr>`).join('')}</tbody></table></div>
    <div class="dft"><button class="btn" id="shpdf_ok" onclick="dlgClose();shStDone(UI.shPdf)">✓ ${SL('ضيفهم للكشف','Add to statement')}</button><button class="btn sec" onclick="dlgCancel()">${SL('إلغاء','Cancel')}</button></div>`)}
+/* ===== L134: قارئ أقوى: بيدمج الحروف المتقطعة، وبيعتمد على التاريخ بأول السطر والرصيد بآخره، والمبلغ = فرق الرصيد ===== */
+const SHPDF_AMT=/^-?\(?[\d٠-٩][\d٠-٩,]*\.[\d٠-٩]{2}\)?\s*(CR|DR|Cr|Dr)?$/,SHPDF_DT=/^\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}$/;
+function shPdfLines(items){const P={};items.forEach(it=>{if(it.s==null)return;(P[it.p]=P[it.p]||[]).push(it)});const out=[];
+  Object.keys(P).sort((a,b)=>a-b).forEach(pg=>{const its=P[pg].slice().sort((a,b)=>a.y-b.y||a.x-b.x),L=[];
+    its.forEach(it=>{const l=L.find(l=>Math.abs(l.y-it.y)<3.5);if(l)l.it.push(it);else L.push({y:it.y,it:[it]})});L.sort((a,b)=>a.y-b.y);
+    L.forEach(l=>{l.it.sort((a,b)=>a.x-b.x);const tk=[];let c=null;
+      l.it.forEach(it=>{const s=String(it.s);if(!s.trim()){if(c&&!/ $/.test(c.s))c.s+=' ';return}const gap=c?it.x-(c.x+c.w):1e9,ch=Math.max(2,(it.w||0)/Math.max(1,s.length));
+        if(c&&gap<ch*0.75&&gap>-ch){c.s+=(gap>ch*0.3&&!/ $/.test(c.s)?' ':'')+s;c.w=it.x+(it.w||0)-c.x}else{c={s:s.trim(),x:it.x,w:it.w||0};tk.push(c)}});
+      // كلمات مفصولة بمسافة داخل نفس العنصر
+      const tk2=[];tk.forEach(t=>{const parts=t.s.split(/\s{2,}/);if(parts.length===1)return tk2.push(t);let off=0;parts.forEach(p=>{const i=t.s.indexOf(p,off);tk2.push({s:p,x:t.x+t.w*(i/t.s.length),w:t.w*(p.length/t.s.length)});off=i+p.length})});
+      out.push({p:+pg,y:l.y,tk:tk2.map(t=>({s:t.s.trim(),x:t.x,w:t.w})).filter(t=>t.s)})})});return out}
+function shPdfRows2(items){const L=shPdfLines(items),out=[];let prevB=null,cur=null;
+  let hdr=null;L.some(l=>{const f=re=>{const t=l.tk.find(t=>re.test(t.s));return t?t.x+t.w/2:null},dr=f(/debit|withdraw|مدين|سحب/i),cr=f(/credit|deposit|دائن|إيداع|ايداع/i);if(dr!=null&&cr!=null){hdr={dr,cr};return true}});
+  const fin=()=>{if(!cur)return;if(cur.b!=null){let v=null;if(prevB!=null)v=Math.round((cur.b-prevB)*100)/100;
+      else if(cur.a!=null&&hdr)v=(Math.abs(cur.ax-hdr.dr)<Math.abs(cur.ax-hdr.cr)?-1:1)*cur.a;
+      if(v!=null&&!cur.skip&&(v||cur.b))out.push({d:cur.d,t:cur.t[0]||'',ds:cur.t.slice(1).join(' · '),v,b:cur.b});prevB=cur.b}cur=null};
+  L.forEach(l=>{const tk=l.tk;if(!tk.length)return;const txt=tk.map(t=>t.s).join(' ');
+    if(/carried forward|closing balance|رصيد منقول|الرصيد الختامي/i.test(txt)){fin();return}
+    const first=tk[0],isD=SHPDF_DT.test(first.s);
+    const nums=tk.filter(t=>SHPDF_AMT.test(t.s));
+    if(isD&&nums.length){fin();cur={d:shPdfDate(first.s),t:[],b:shPdfNum(nums[nums.length-1].s),a:nums.length>1?Math.abs(shPdfNum(nums[nums.length-2].s)):null,ax:nums.length>1?nums[nums.length-2].x+nums[nums.length-2].w/2:0,y:l.y,p:l.p,n:0};
+      if(/brought forward|opening balance|رصيد سابق|الرصيد الافتتاحي/i.test(txt)){cur.skip=1;cur.a=null}
+      {const w=tk.slice(1).filter(t=>!SHPDF_AMT.test(t.s)&&!SHPDF_DT.test(t.s)).map(t=>t.s).join(' ').replace(/\s+/g,' ').trim();if(w)cur.t.push(w)}return}
+    if(cur&&!nums.length&&l.p===cur.p&&l.y-cur.y<40&&cur.n<5){cur.n++;cur.y=l.y;{const w=tk.filter(t=>!SHPDF_DT.test(t.s)).map(t=>t.s).join(' ').replace(/\s+/g,' ').trim();if(w)cur.t.push(w)}return}
+    if(cur&&(l.p!==cur.p||l.y-cur.y>=40))fin()});
+  fin();return out}
+function shPdfDiag(items){const L=shPdfLines(items);return{pg:new Set(items.map(i=>i.p)).size,it:items.length,ln:L.length,dl:L.filter(l=>l.tk[0]&&SHPDF_DT.test(l.tk[0].s)).length,dt:L.filter(l=>l.tk.some(t=>SHPDF_DT.test(t.s))).length,nl:L.filter(l=>l.tk.some(t=>SHPDF_AMT.test(t.s))).length,
+  sh:L.slice(0,40).map(l=>l.tk.map(t=>SHPDF_DT.test(t.s)?'D':SHPDF_AMT.test(t.s)?'N':/\d/.test(t.s)?'9':'w'+Math.min(9,t.s.length)).join(' ')).filter(Boolean).slice(0,25)}}
+shPdfRead=async function(f){let items;try{items=await shPdfItems(await f.arrayBuffer())}catch(e){if(e&&/password/i.test(e.name||e.message||''))return null;throw e}
+  UI.shPdfDiag=null;let r=shPdfRows2(items);if(!r.length)r=shPdfRows(items);if(!r.length)UI.shPdfDiag=shPdfDiag(items);return r};
+{window.shPdfNoRows=()=>{const d=UI.shPdfDiag;if(!d)return;info(`${SL('ما لقينا حركات بالملف.','No transactions found.')}<br>${d.it?SL('الملف فيه نص بس ما فهمنا ترتيب الأعمدة. صوّر هالمربع وابعته عشان نظبط القراءة على شكل كشف بنكك (ما فيه أرقام ولا أسماء):','The file has text but the layout was not understood. Send a screenshot of this box:'):SL('الملف ما فيه نص (صورة أو سكانر)، نزّله من البنك PDF أصلي أو Excel.','No text in the file (scanned image).')}
+  ${d.it?`<pre class="shdiag" dir="ltr">pages ${d.pg} · items ${d.it} · lines ${d.ln} · dateFirst ${d.dl} · dateAny ${d.dt} · amountLines ${d.nl}\n${d.sh.join('\n')}</pre>`:''}`,'🏦 '+SL('كشف البنك','Bank statement'))}}
+document.head.insertAdjacentHTML('beforeend','<style>.shdiag{font-size:11px;line-height:1.5;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;max-height:40vh;overflow:auto;white-space:pre;margin-top:8px}</style>');
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -6805,7 +6838,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L133';
+const APP_VER='L134';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
