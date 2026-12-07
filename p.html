@@ -6643,6 +6643,32 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @media(hover:none){#dczoom{display:none}}
 </style>`);
 
+/* ========= 💠 L139: المقتنيات (بصفحة الودائع والأسهم) — قائمة بيعبّيها المستخدم: الصنف، العدد، الوزن، العيار، الشراء، مكان الحفظ.
+   القيمة التقديرية = الوزن × سعر الغرام (عيار 24) × العيار/24، والسعر بيدخله المستخدم بنفسه. */
+const VALS=()=>S.vals=S.vals||[];
+const vlList=k=>[...new Set(VALS().map(v=>v[k]).filter(Boolean))].sort();
+crud('vals',VALS,'قطعة',[
+ {k:'desc',l:'الصنف / الوصف',t:'list',o:()=>vlList('desc'),req:1},{k:'qty',l:'العدد',t:'number'},
+ {k:'wt',l:'الوزن (غرام)',t:'number'},{k:'kar',l:'العيار',t:'list',o:()=>['24','22','21','18']},
+ {k:'date',l:'تاريخ الشراء',t:'date'},{k:'cost',l:'سعر الشراء (الإجمالي)',t:'number'},{k:'cur',l:'العملة',t:'select',o:curOpts},
+ {k:'place',l:'مكان الحفظ',t:'list',o:()=>vlList('place')},{k:'owner',l:'لمين',t:'list',o:()=>vlList('owner')},{k:'note',l:'ملاحظات',t:'textarea'}]);
+C.vals.pre=()=>({qty:1,kar:'21',cur:'AED',date:today()});
+ATT_OK_L.push('vals');
+const vlKar=v=>{const k=parseFloat(v.kar);return k>0&&k<=24?k/24:1};
+const vlPure=v=>(+v.wt||0)*vlKar(v);
+const vlVal=v=>{const p=+((S.valsP||{}).p)||0;return p?vlPure(v)*p:0};
+A.vlPrice=async()=>{const o=S.valsP||{};const r=await askForm('💠 سعر الغرام اليوم',[{k:'p',l:'سعر الغرام عيار 24 (بالدرهم)',t:'number',v:o.p||''},{k:'d',l:'بتاريخ',t:'date',v:o.d||today()}],{note:'بيُستعمل بس لحساب القيمة التقديرية بهالقائمة.'});
+  if(!r)return;S.valsP={p:num(r.p),d:r.d||today()};save();render()};
+function vlPanel(){const L=VALS(),P=S.valsP||{},wt=sum(L,v=>+v.wt||0),pure=sum(L,vlPure),val=sum(L,vlVal),cost=sum(L,v=>toAED(+v.cost||0,v.cur||'AED'));
+  const kb=(l,v,s)=>`<div class="vlk"><small>${l}</small><b>${v}</b>${s?`<span class="mut">${s}</span>`:''}</div>`;
+  return `<section class="panel" style="margin-top:12px"><h3>💠 المقتنيات <button class="btn sec sm" data-a="add" data-t="vals">+ قطعة</button> <button class="btn sec sm" onclick="A.vlPrice()">✏️ سعر الغرام</button></h3>
+   ${L.length?`<div class="vlks">${kb('عدد القطع',fmt(sum(L,v=>+v.qty||1),0),L.length+' سطر')}${kb('الوزن الكلي',fmt(wt,2)+' غ','صافي عيار 24: '+fmt(pure,2)+' غ')}${kb('سعر الشراء',fmt(cost,0)+' د')}${kb('القيمة التقديرية',P.p?fmt(val,0)+' د':'—',P.p?'بسعر '+fmt(P.p,2)+(P.d?' · '+esc(P.d):''):'دخّل سعر الغرام')}</div>`:''}
+   ${table([{l:'التاريخ',f:dateF},{l:'الصنف',k:'desc'},{l:'العدد',n:1,f:v=>fmt(+v.qty||1,0)},{l:'الوزن (غ)',n:1,f:v=>v.wt?fmt(v.wt,2):''},{l:'العيار',k:'kar'},{l:'سعر الشراء',n:1,f:v=>v.cost?fmt(v.cost)+' '+esc(v.cur||''):''},{l:'القيمة التقديرية',n:1,f:v=>P.p&&v.wt?fmt(vlVal(v),0):''},{l:'مكان الحفظ',k:'place'},{l:'لمين',k:'owner'},{l:'ملاحظات',k:'note'},{l:'📎',f:vlInv}],byDate(L),{tab:'vals'})}</section>`}
+/* 📎 فاتورة لكل شراء: إذا في مرفق بيطلع، وإذا لا زر «ارفع الفاتورة» */
+const vlInv=v=>attsOf('vals',v.id).length?attChip('vals',v.id):MODE==='dbx'?`<button type="button" class="btn sec sm" onclick="event.stopPropagation();A.attAdd('vals','${v.id}')" title="ارفع صورة أو PDF الفاتورة">📎 الفاتورة</button>`:'';
+{const o=R.assets;R.assets=(...a)=>lkOn('assets')&&!pinOpen()?o(...a):o(...a)+vlPanel()}
+document.head.insertAdjacentHTML('beforeend',`<style>.vlks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:6px 0 10px}.vlk{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column}.vlk small{color:var(--mut);font-size:12px}.vlk b{font-size:18px}.vlk span{font-size:11.5px}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -6960,7 +6986,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L138';
+const APP_VER='L139';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
