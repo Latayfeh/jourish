@@ -5349,7 +5349,7 @@ SH_R.bank=(s,C)=>{const bank=shAcc('bank'),cash=shAcc('cash'),txm=new Map(s.tx.m
   const months={};s.bank.forEach(b=>{const m=b.d.slice(0,7),o=months[m]||(months[m]={n:0,lk:0,g:0,end:null});o.n++;if(b.x&&txm.has(b.x))o.lk++;if(b.g)o.g++;o.end=b.b});
   const L2=s.bank.filter(b=>b.d.slice(0,4)===y);
   return sumBox({l:'🏦 '+esc(shAN(bank.id)),v:SN(C.bal[bank.id]||0)+' '+s.cur,s:C.lastB?SL('رصيد آخر كشف ','Last statement balance ')+SN(C.lastB.b)+' · '+C.lastB.d:''},[{l:SL('أسطر الكشف','Statement lines'),v:s.bank.filter(b=>!b.g).length},{l:SL('مربوطة بقيود','Linked to entries'),v:s.bank.filter(b=>b.x&&txm.has(b.x)).length},{l:SL('معلّقة (مش بالكشف)','Pending (not in statement)'),v:C.pend.length,c:C.pend.length?'neg':''}])+
-  `<div class="tool"><button class="btn" onclick="A.shStUp()">⬆ ${SL('حمّل كشف بنك (Excel)','Upload bank statement (Excel)')}</button><button class="btn sec sm" onclick="A.shAutoLink()">🔗 ${SL('اربط تلقائياً','Auto-link')}</button><span style="flex:1"></span>
+  `<div class="tool"><button class="btn" onclick="A.shStUp()">⬆ ${SL('حمّل كشف بنك (PDF أو Excel)','Upload bank statement (PDF or Excel)')}</button><button class="btn sec sm" onclick="A.shAutoLink()">🔗 ${SL('اربط تلقائياً','Auto-link')}</button><span style="flex:1"></span>
    <span class="tab ${view==='lines'?'on':''}" data-a="tab" data-t="shBv" data-v="lines">${SL('الحركات','Lines')}</span><span class="tab ${view==='rec'?'on':''}" data-a="tab" data-t="shBv" data-v="rec">${SL('المطابقة الشهرية','Monthly reconciliation')}</span></div>`+
   (C.pend.length?`<section class="panel"><h3>⏳ ${SL('حركات بنك مش ظاهرة بالكشف بعد','Bank entries not yet in a statement')}</h3>${shTxTable(C.pend)}</section>`:'')+
   (view==='rec'?shRec(s,C):
@@ -6431,6 +6431,63 @@ document.head.insertAdjacentHTML('beforeend',`<style>.hxsec h3{display:flex;gap:
 {const o=A.herExtra;A.herExtra=id=>{o(id);if(!id)return;const b=$('#fsave');if(!b||$('#hx_del'))return;
   b.insertAdjacentHTML('afterend',`<button class="btn red" type="button" id="hx_del" onclick="A.herDel('extra','${id}')">🗑 حذف السطر</button>`)}}
 
+/* ========= 📄 L133: رفع كشف البنك PDF مباشرة (المحل) =========
+   بيقرا نص الـ PDF بـ pdf.js، بيلاقي أعمدة (التاريخ، التفاصيل، مدين، دائن، الرصيد) من سطر العناوين، وبيطلع نفس أسطر الإكسل.
+   إذا الملف مقفول بكلمة سر، صاحب البرنامج بيكتبها هون وما بتنحفظ بأي مكان. */
+const SHPDF_V='3.11.174',SHPDF_B='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/'+SHPDF_V+'/';
+const shPdfNum=s=>{s=String(s||'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).trim();if(!/\d/.test(s))return null;const neg=/DR\b|-$|^-|\(.*\)/i.test(s);const v=parseFloat(s.replace(/CR|DR|AED|[^\d.]/gi,''));return isNaN(v)?null:(neg?-v:v)};
+const shPdfDate=s=>{const m=String(s||'').trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);if(!m)return'';let y=+m[3];if(y<100)y+=2000;const mo=+m[2],d=+m[1];if(mo<1||mo>12||d<1||d>31)return'';return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')};
+/* items: [{s,x,y,w,p}] (y من فوق لتحت) → أسطر كشف {d,t,ds,v,b} */
+function shPdfRows(items){const P={};items.forEach(it=>{const s=String(it.s||'').trim();if(s)(P[it.p]=P[it.p]||[]).push({...it,s})});const out=[];let cols=null;
+  const HD=[['d',/^(date|التاريخ)$/i],['ds',/^(description|details|narration|particulars|تفاصيل المعاملات|التفاصيل|البيان)$/i],['td',/^(txn\.? ?date|value date|تاريخ المعاملة|تاريخ القيمة)$/i],['dr',/^(debit|withdrawals?|مدين|سحب)$/i],['cr',/^(credit|deposits?|دائن|إيداع|ايداع)$/i],['b',/^(balance|الرصيد)$/i]];
+  Object.keys(P).sort((a,b)=>a-b).forEach(pg=>{const its=P[pg].sort((a,b)=>a.y-b.y||a.x-b.x),L=[];
+    its.forEach(it=>{const l=L.find(l=>Math.abs(l.y-it.y)<3);if(l)l.it.push(it);else L.push({y:it.y,it:[it]})});L.sort((a,b)=>a.y-b.y);L.forEach(l=>l.it.sort((a,b)=>a.x-b.x));
+    let start=0;for(let i=0;i<L.length;i++){const C={};L[i].it.forEach(it=>{const h=HD.find(h=>h[1].test(it.s));if(h&&C[h[0]]==null)C[h[0]]=it.x+(it.w||0)/2});
+      if(C.d!=null&&C.b!=null&&(C.dr!=null||C.cr!=null)){cols=Object.entries(C).sort((a,b)=>a[1]-b[1]);start=i+1;break}}
+    if(!cols)return;const colOf=it=>{const c=it.x+(it.w||0)/2;let k=0;for(let j=1;j<cols.length;j++)if(c>(cols[j-1][1]+cols[j][1])/2)k=j;return cols[k][0]};
+    const amt=it=>/[\d][\d,]*\.\d{2}/.test(it.s);
+    // أعمدة الأرقام مصفوفة لليمين: الرقم بيروح للعمود اللي آخره أقرب لآخر الرقم
+    const numCol=it=>{const ks=['dr','cr','b'].filter(k=>cols.some(c=>c[0]===k));let best=null,bd=1e9;ks.forEach(k=>{const cx=cols.find(c=>c[0]===k)[1],r=it.x+(it.w||0),dd=Math.min(Math.abs(cx-(it.x+(it.w||0)/2)),Math.abs(r-cx-20));if(dd<bd){bd=dd;best=k}});return best};
+    let cur=null;const push=()=>{if(cur&&!cur.skip&&cur.b!=null&&(cur.v||cur.b))out.push({d:cur.d,t:cur.t[0]||'',ds:cur.t.slice(1).join(' · '),v:Math.round(cur.v*100)/100,b:Math.round(cur.b*100)/100});cur=null};
+    for(let i=start;i<L.length;i++){const its2=L[i].it,txt=its2.map(x=>x.s).join(' ');
+      if(/carried forward|رصيد منقول|closing balance/i.test(txt)){push();continue}
+      const dIt=its2.find(it=>colOf(it)==='d'&&shPdfDate(it.s));
+      if(dIt){push();cur={d:shPdfDate(dIt.s),t:[],v:0,b:null,y:L[i].y,n:0};}
+      else if(!cur)continue;else if(L[i].y-cur.y>60||cur.n>=5){push();continue}
+      cur.n++;cur.y=L[i].y;
+      its2.forEach(it=>{if(it===dIt)return;const c=colOf(it);
+        if(amt(it)&&(c==='dr'||c==='cr'||c==='b'||numCol(it))){const k=['dr','cr','b'].includes(c)?c:numCol(it),v=shPdfNum(it.s);if(v==null)return;if(k==='dr')cur.v-=Math.abs(v);else if(k==='cr')cur.v+=Math.abs(v);else cur.b=v;return}
+        if(c==='ds'||c==='td'&&!shPdfDate(it.s))cur.t.push(it.s)});
+      if(/brought forward|رصيد سابق|opening balance/i.test(cur.t.join(' ')))cur.skip=1}
+    push()});return out}
+async function shPdfItems(buf){await loadJs(SHPDF_B+'pdf.min.js');const L=window.pdfjsLib;L.GlobalWorkerOptions.workerSrc=SHPDF_B+'pdf.worker.min.js';
+  const task=L.getDocument({data:new Uint8Array(buf),isEvalSupported:false,disableFontFace:true});
+  task.onPassword=async(upd,why)=>{const r=await askForm('🔒 '+SL('الملف مقفول بكلمة سر','The file is password-protected'),[{k:'pw',l:why===2?SL('كلمة السر غلط، جرّب مرة ثانية','Wrong password, try again'):SL('اكتب كلمة سر ملف الكشف (ما بتنحفظ)','Enter the statement password (not saved)'),t:'password'}],{ok:SL('فتح','Open')});if(!r||!r.pw){task.destroy();return}upd(r.pw)};
+  const doc=await task.promise,items=[];
+  for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();tc.items.forEach(it=>{if(!it.str||!it.str.trim())return;items.push({s:it.str,x:it.transform[4],y:vp.height-it.transform[5],w:it.width,p})})}
+  doc.destroy();return items}
+async function shPdfRead(f){let items;try{items=await shPdfItems(await f.arrayBuffer())}catch(e){if(e&&/password/i.test(e.name||e.message||''))return null;throw e}return shPdfRows(items)}
+{const o=A.shStUp;A.shStUp=()=>{const i=document.createElement('input');i.type='file';i.accept='.pdf,application/pdf,.xlsx,.xls,.csv';i.onchange=async()=>{const f=i.files[0];if(!f)return;
+  if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf')return shStFile(f);
+  toast('📄 '+SL('عم نقرا الكشف…','Reading the statement…'));let rows;
+  try{rows=await shPdfRead(f)}catch(e){return info(SL('ما قدرنا نقرا ملف الـ PDF. تأكد من الإنترنت (أول مرة بيحمّل أداة القراءة)، أو نزّل الكشف Excel.','Could not read the PDF.'),'🏦 '+SL('كشف البنك','Bank statement'))}
+  if(rows===null)return;
+  if(!rows.length)return info(SL('ما لقينا حركات بالملف. إذا الكشف صورة (سكانر) ما بينقرا، نزّله من البنك PDF أصلي أو Excel.','No transactions found in the file.'),'🏦 '+SL('كشف البنك','Bank statement'));
+  shPdfPreview(rows)};i.click()}}
+/* نفس مسار الإكسل بس من ملف جاهز */
+async function shStFile(f){try{await loadJs('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')}catch(e){return info(SL('ما قدرنا نحمّل أداة الإكسل. تأكد من الإنترنت.','Could not load the Excel tool.'))}
+  const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});let rows=null;for(const n of wb.SheetNames){rows=shStParse(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true}));if(rows&&rows.length)break}
+  if(!rows||!rows.length)return info(SL('ما لقينا أعمدة الكشف (التاريخ، مدين، دائن، الرصيد).','Statement columns not found (date, debit, credit, balance).'));shStDone(rows)}
+function shStDone(rows){const n=shStMerge(rows),k=shAutoLinkRun();shSave();render();info(`${n} ${SL('سطر جديد انضاف','new lines added')} (${rows.length-n} ${SL('موجودين من قبل','already there')}). ${k?k+SL(' حركة انربطت تلقائياً.',' auto-linked.'):''}<br><small class="mut">${SL('الحركات اللي مش مربوطة: اضغط 🔗 ربط عليها وسجّل لها قيد (مثلاً رسوم بنك).','Unlinked lines: press 🔗 to record an entry for them.')}</small>`,'🏦 '+SL('كشف البنك','Bank statement'))}
+/* معاينة قبل الإضافة: الحركات + فحص تسلسل الرصيد */
+function shPdfPreview(rows){UI.shPdf=rows;let ok=true;for(let i=1;i<rows.length;i++)if(Math.abs(rows[i-1].b+rows[i].v-rows[i].b)>0.01){ok=false;break}
+  const dr=sum(rows.filter(r=>r.v<0),r=>-r.v),cr=sum(rows.filter(r=>r.v>0),r=>r.v);
+  dlg(`<div class="dhd"><h3>📄 ${SL('حركات كشف البنك من الـ PDF','Statement lines from PDF')}</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <div class="hcsum"><div><b>${rows.length}</b><small>${SL('حركة','lines')}</small></div><div class="ms"><b>${SN(dr)}</b><small>${SL('مدين','Debit')}</small></div><div class="ok"><b>${SN(cr)}</b><small>${SL('دائن','Credit')}</small></div><div><b>${SN(rows[rows.length-1].b)}</b><small>${SL('آخر رصيد','Last balance')}</small></div></div>
+   <div class="alert ${ok?'ok':'warn'}" style="margin:8px 0">${ok?'✓ '+SL('تسلسل الرصيد مظبوط بكل الحركات.','Running balance checks out.'):'⚠️ '+SL('في حركة الرصيد ما بيمشي معها. راجع الأسطر قبل ما تضيف.','A line does not match the running balance. Check before adding.')}</div>
+   <div class="xt" style="overflow:auto;max-height:46vh"><table><thead><tr><th>${SL('التاريخ','Date')}</th><th>${SL('الحركة','Type')}</th><th class="n">${SL('المبلغ','Amount')}</th><th class="n">${SL('الرصيد','Balance')}</th></tr></thead><tbody>${rows.map(r=>`<tr><td style="white-space:nowrap">${r.d}</td><td><b>${esc(r.t)}</b><div class="mut shdet">${esc(r.ds)}</div></td><td class="n ${r.v<0?'neg':'pos'}">${SN(r.v)}</td><td class="n">${SN(r.b)}</td></tr>`).join('')}</tbody></table></div>
+   <div class="dft"><button class="btn" id="shpdf_ok" onclick="dlgClose();shStDone(UI.shPdf)">✓ ${SL('ضيفهم للكشف','Add to statement')}</button><button class="btn sec" onclick="dlgCancel()">${SL('إلغاء','Cancel')}</button></div>`)}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -6748,7 +6805,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L132';
+const APP_VER='L133';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
