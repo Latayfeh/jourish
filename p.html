@@ -6580,6 +6580,69 @@ A.sfPrint=()=>{const p=sfPage(ST.sfp);let bal=+p.open||0;const all=SAFE().moves.
 {const o=tileInfo;tileInfo=function(k){return k==='safe'?'🔒 محمي':o(k)}}
 document.head.insertAdjacentHTML('beforeend',`<style>.sfhd{display:flex;justify-content:space-between;align-items:center;gap:10px}.sfhd h3{margin:0 0 4px}.sftabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.sftabs button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;display:flex;flex-direction:column;align-items:flex-start;cursor:pointer;color:inherit}.sftabs button.on{border-color:var(--pri);box-shadow:0 0 0 2px color-mix(in srgb,var(--pri) 25%,transparent)}.sftabs small{color:var(--mut);font-size:11.5px}.sftabs .sfadd{justify-content:center;color:var(--pri)}.sfks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px}.sfk{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px}.sfk small{display:block;color:var(--mut);font-size:12px}.sfk b{font-size:18px}.sfk.pos b{color:var(--pos,#2b8a3e)}.sfk.neg b{color:var(--neg,#e03131)}</style>`);
 
+/* ========= 📑 L138: عدة وثائق لنفس الشخص بشاشة وحدة + صورة الوثيقة بتكبر لما تمرّق الماوس عليها =========
+   بتختار الشخص مرة وحدة، وتحت كل سطر وثيقة: النوع - الرقم - الإصدار - الانتهاء - ملاحظات - رفع الملف، و«＋ وثيقة ثانية». */
+const dmRowH=()=>`<div class="dmr"><input class="dm_t" list="dm_types" placeholder="نوع الوثيقة" aria-label="نوع الوثيقة"><input class="dm_n" placeholder="الرقم" aria-label="الرقم" dir="ltr">
+  <label class="dml"><small>الإصدار</small><input type="date" class="dm_i"></label><label class="dml"><small>الانتهاء</small><input type="date" class="dm_e"></label>
+  <input class="dm_o" placeholder="ملاحظات" aria-label="ملاحظات"><label class="dmf" title="ارفع صورة أو PDF للوثيقة"><input type="file" accept="image/*,application/pdf" class="dm_f" hidden onchange="A.dmFile(this)"><span>📎 ارفع</span></label>
+  <button type="button" class="dmx" onclick="A.dmDel(this)" aria-label="شيل السطر">✕</button></div>`;
+A.dmOpen=pid=>{const P=[...S.people].filter(p=>p.kind!=='item').sort(byName),pid0=pid||ST.dp||'',c0=ST.dc||ST.ctry||'UAE';UI.res=null;
+  dlg(`<div class="dhd"><h3>📑 وثائق شخص</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <div class="dmtop"><label class="fld"><span>صاحب الوثائق</span><select id="dm_p" onchange="A.dmHave()"><option value="">— اختار —</option>${P.map(p=>`<option value="${p.id}"${p.id===pid0?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
+   <label class="fld"><span>الدولة</span><select id="dm_c">${countryOpts().map(o=>`<option value="${o.v}"${o.v===c0?' selected':''}>${esc(o.l)}</option>`).join('')}</select></label></div>
+   <div id="dm_have" class="mut" style="font-size:12.5px;margin:2px 0 8px"></div>
+   <datalist id="dm_types">${(cfgS().docTypes||[]).map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
+   <div class="dmhd"><span>نوع الوثيقة</span><span>الرقم</span><span>الإصدار</span><span>الانتهاء</span><span>ملاحظات</span><span>الملف</span><span></span></div>
+   <div id="dm_rows">${dmRowH()}${dmRowH()}</div>
+   <button type="button" class="btn sec sm" onclick="A.dmAddRow()" style="margin-top:8px">＋ وثيقة ثانية</button>
+   ${MODE==='dbx'?'':'<div class="note" style="margin-top:8px">📎 رفع الملفات بيشتغل لما تكون داخل على Dropbox. الوثائق رح تنحفظ بدون ملفات.</div>'}
+   <div class="dft"><button class="btn" type="button" id="dm_save" onclick="A.dmSave()">💾 احفظ الكل</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div>`);
+  $('#dlg .mod>div').style.maxWidth='980px';A.dmHave()};
+A.dmHave=()=>{const p=$('#dm_p'),b=$('#dm_have');if(!p||!b)return;const L=S.docs.filter(d=>d.person===p.value);b.textContent=L.length?'موجود عنده: '+L.map(d=>d.type||'—').join('، '):''};
+A.dmAddRow=()=>{const r=$('#dm_rows');r.insertAdjacentHTML('beforeend',dmRowH());r.lastElementChild.querySelector('.dm_t').focus()};
+A.dmDel=b=>{const r=b.closest('.dmr');if(document.querySelectorAll('#dm_rows .dmr').length>1)r.remove();else r.querySelectorAll('input').forEach(i=>{i.value='';if(i.type==='file')A.dmFile(i)})};
+A.dmFile=i=>{const s=i.parentElement.querySelector('span'),f=i.files&&i.files[0];s.textContent=f?'✓ '+(f.name.length>14?f.name.slice(0,12)+'…':f.name):'📎 ارفع';i.parentElement.classList.toggle('on',!!f)};
+function dmRead(){return[...document.querySelectorAll('#dm_rows .dmr')].map(r=>{const v=c=>(r.querySelector(c).value||'').trim(),fi=r.querySelector('.dm_f');
+  return{type:v('.dm_t'),num:v('.dm_n'),issue:v('.dm_i'),exp:v('.dm_e'),note:v('.dm_o'),f:fi.files&&fi.files[0]||null}}).filter(x=>x.type||x.num||x.exp||x.f)}
+A.dmSave=async()=>{const pid=$('#dm_p').value,country=$('#dm_c').value,R_=dmRead();
+  if(!pid)return toast('اختار صاحب الوثائق');if(!R_.length)return toast('عبّي وثيقة وحدة على الأقل');
+  const up=[];R_.forEach(x=>{const ty=norm(x.type)||'وثيقة',d={id:uid(),person:pid,type:ty,country,num:x.num,issue:x.issue,exp:x.exp,issuer:'',note:x.note};S.docs.push(d);learn('docTypes',ty);if(x.f)up.push([x.f,d.id])});
+  dlgClose();save();render();const nf=up.length;
+  toast('✓ انحفظت '+R_.length+' وثيقة لـ'+pName(pid)+(nf?(MODE==='dbx'?'، وجاري رفع '+nf+' ملف…':' (الملفات ما انرفعت: لازم Dropbox)'):''));
+  if(MODE==='dbx')for(const [f,id] of up)await attUpload([f],'docs',id)};
+/* زر الشخص «+ وثيقة» صار يفتح شاشة الوثائق المتعددة، وزر جديد بالأدوات */
+A.dcAddFor=pid=>A.dmOpen(pid);
+{const o=R.docs,ADD='<button class="btn" data-a="add" data-t="docs">+ وثيقة</button>';R.docs=(...a)=>{const h=o(...a);return h.includes(ADD)?h.replace(ADD,ADD+'<button class="btn" onclick="A.dmOpen()">📑 عدة وثائق لشخص</button>'):h}}
+
+/* --- 🔍 صورة الوثيقة بالقائمة، وبتكبر لما تمرّق الماوس عليها (بتجيب النسخة الكاملة وبتحفظها بالذاكرة لهالجلسة) --- */
+dcPrevBtn=function(d){const L=dcAtts(d.id),th=attsOf('docs',d.id).find(a=>a.thumb&&/^image\//.test(a.type||'image/'));
+  if(L.length)return `<button type="button" class="dcpv${th?' big':''}" onclick="event.stopPropagation();dcZoomOff();A.dcView('${d.id}',0)" title="اضغط للعرض الكامل"${th?` onmouseenter="dcZoom(this,'${th.id}')" onmouseleave="dcZoomOff()" onfocus="dcZoom(this,'${th.id}')" onblur="dcZoomOff()"`:''}>${th?`<img src="${th.thumb}" alt="صورة ${esc(d.type||'الوثيقة')}">`:'<span aria-hidden="true">📄</span>'}<span>👁${L.length>1?' ('+L.length+')':' معاينة'}</span></button>`;
+  return MODE==='dbx'?`<button type="button" class="dcpv add" onclick="event.stopPropagation();A.attAdd('docs','${d.id}')" title="أرفق صورة الوثيقة">📎 أرفق</button>`:'<span></span>'};
+const DZC={};
+async function dcZoom(el,id){const a=(S.atts||[]).find(x=>x.id===id);if(!a)return;let z=$('#dczoom');if(!z){document.body.insertAdjacentHTML('beforeend','<div id="dczoom" aria-hidden="true"><img alt=""></div>');z=$('#dczoom')}
+  const im=z.querySelector('img');im.src=DZC[id]||a.thumb;z.dataset.id=id;z.classList.toggle('lo',!DZC[id]);
+  const r=el.getBoundingClientRect(),W=Math.min(420,innerWidth-24),H=Math.min(320,innerHeight-24);z.style.width=W+'px';z.style.height=H+'px';
+  let x=r.left-W-12;if(x<12)x=r.right+12;if(x+W>innerWidth-12)x=Math.max(12,innerWidth-W-12);let y=r.top+r.height/2-H/2;y=Math.max(12,Math.min(y,innerHeight-H-12));
+  z.style.left=x+'px';z.style.top=y+'px';z.classList.add('on');
+  if(DZC[id]||MODE!=='dbx'||!a.path)return;
+  try{const b=await dbxGetBin(a.path),pl=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},DEK,b.slice(12));DZC[id]=URL.createObjectURL(new Blob([pl],{type:a.type}));
+    if(z.dataset.id===id){im.src=DZC[id];z.classList.remove('lo')}}catch(e){}}
+function dcZoomOff(){const z=$('#dczoom');if(z){z.classList.remove('on');z.dataset.id=''}}
+addEventListener('scroll',dcZoomOff,true);
+document.head.insertAdjacentHTML('beforeend',`<style>
+.dmtop{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.dmhd,.dmr{display:grid;grid-template-columns:1.3fr 1.2fr 1fr 1fr 1.3fr auto 28px;gap:6px;align-items:end}
+.dmhd{font-size:12px;color:var(--mut);padding:0 2px 4px;border-bottom:1px solid var(--line)}.dmr{padding:6px 0;border-bottom:1px dashed var(--line)}
+.dmr input{width:100%;min-width:0}.dml small{display:none}.dmf{display:inline-flex;align-items:center;justify-content:center;border:1px dashed var(--line);border-radius:10px;padding:7px 10px;cursor:pointer;font-size:12.5px;white-space:nowrap;min-height:36px}
+.dmf:hover{border-color:var(--pri)}.dmf.on{border-style:solid;border-color:var(--pos,#2b8a3e);color:var(--pos,#2b8a3e)}
+.dmx{border:0;background:none;color:var(--mut);cursor:pointer;font-size:15px;min-height:36px}.dmx:hover{color:var(--neg,#e03131)}
+@media(max-width:700px){.dmhd{display:none}.dmtop{grid-template-columns:1fr}.dmr{grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px}.dml small{display:block;font-size:11px;color:var(--mut)}.dmx{grid-column:2;justify-self:end}}
+.dcpv.big{padding:3px 10px 3px 3px}.dcpv.big img{width:58px;height:42px;transition:transform .15s}.dcpv.big:hover img{transform:scale(1.06)}
+#dczoom{position:fixed;z-index:9999;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.28);padding:6px;opacity:0;transform:scale(.92);transition:opacity .15s,transform .15s}
+#dczoom.on{opacity:1;transform:none}#dczoom img{width:100%;height:100%;object-fit:contain;border-radius:10px;display:block}#dczoom.lo img{filter:blur(1.5px)}
+@media(hover:none){#dczoom{display:none}}
+</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -6897,7 +6960,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L137';
+const APP_VER='L138';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
