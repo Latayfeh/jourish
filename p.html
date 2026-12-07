@@ -6521,6 +6521,30 @@ shPdfRead=async function(f){let items;try{items=await shPdfItems(await f.arrayBu
   ${d.it?`<pre class="shdiag" dir="ltr">pages ${d.pg} · items ${d.it} · lines ${d.ln} · dateFirst ${d.dl} · dateAny ${d.dt} · amountLines ${d.nl}\n${d.sh.join('\n')}</pre>`:''}`,'🏦 '+SL('كشف البنك','Bank statement'))}}
 document.head.insertAdjacentHTML('beforeend','<style>.shdiag{font-size:11px;line-height:1.5;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;max-height:40vh;overflow:auto;white-space:pre;margin-top:8px}</style>');
 
+/* ========= ✏️ L135: تغيير اسم شخص بكل قسم الإرث (القطع، الحصص الإضافية، الترتيب، الورقة الأصلية، الملاحظات) مع تراجع ========= */
+const herRenRe=n=>new RegExp('(^|[\\s،,.؛:()\\-+/«»"])'+String(n).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[\\s،,.؛:()\\-+/«»"])','g');
+function herRenPlan(a,b,txt){const h=HER(),eq=x=>hNz(x||'')===hNz(a),C={s:0,t:0,ex:0,ord:0,ref:0,txt:0};
+  h.lands.forEach(l=>{[1,2,3,4].forEach(i=>{if(eq(l['s'+i]))C.s++;if(eq(l['t'+i]))C.t++});if(txt)['status','note'].forEach(k=>{if(l[k]&&herRenRe(a).test(l[k]))C.txt++})});
+  (h.extra||[]).forEach(x=>{if(eq(x.owner))C.ex++;(x.partners||[]).forEach(p=>{if(eq(p))C.ex++})});
+  (h.pOrder||[]).forEach(p=>{if(eq(p))C.ord++});
+  if(h.ref)h.ref.lands.forEach(r=>{(r.s||[]).forEach(p=>{if(eq(p))C.ref++});(r.cur||[]).forEach(c=>{if(eq(c.n))C.ref++;if(eq(c.t))C.ref++})});
+  return C}
+function herRenDo(a,b,txt){const h=HER(),eq=x=>hNz(x||'')===hNz(a),rx=herRenRe(a);let n=0;const S_=v=>{n++;return b};
+  h.lands.forEach(l=>{[1,2,3,4].forEach(i=>{if(eq(l['s'+i]))l['s'+i]=S_();if(eq(l['t'+i]))l['t'+i]=S_()});if(txt)['status','note'].forEach(k=>{if(l[k]&&herRenRe(a).test(l[k])){l[k]=l[k].replace(rx,(m,p)=>p+b);n++}})});
+  (h.extra||[]).forEach(x=>{if(eq(x.owner))x.owner=S_();if(x.partners)x.partners=x.partners.map(p=>eq(p)?S_():p)});
+  if(h.pOrder)h.pOrder=h.pOrder.map(p=>eq(p)?S_():p);
+  if(h.ref)h.ref.lands.forEach(r=>{r.s=(r.s||[]).map(p=>eq(p)?S_():p);(r.cur||[]).forEach(c=>{if(eq(c.n))c.n=S_();if(eq(c.t))c.t=S_()})});
+  if(ST.herP&&eq(ST.herP))ST.herP=b;return n}
+A.herRename=async(from)=>{const names=herOrder();if(!names.length)return info('ما في أسماء بالإرث لسا.');
+  const r=await askForm('✏️ تغيير اسم شخص بالإرث',[{k:'a',l:'الاسم الحالي',t:'select',o:names,v:from||names[0]},{k:'b',l:'الاسم الجديد (زي ما هو بملفه بالعائلة عشان تطلع صورته)',dl:famShorts().concat((HER().fam||[]).map(f=>(f.name||'').split(' ')[0]).filter(Boolean)),ph:'مثلاً: الاسم من ملفه'},{k:'txt',l:'غيّره كمان جوّا نصوص الحالة والملاحظات',t:'select',o:[{v:'1',l:'أيوه'},{v:'',l:'لا، بس بالحصص'}],v:'1'}],{ok:'التالي'});
+  if(!r)return;const a=r.a,b=String(r.b||'').trim();if(!b||hNz(a)===hNz(b))return toast('اكتب اسم جديد مختلف');
+  const C=herRenPlan(a,b,!!r.txt),tot=C.s+C.t+C.ex+C.ord+C.ref+C.txt;if(!tot)return info('ما لقينا «'+a+'» بأي مكان.');
+  const ex=herOrder().some(n=>hNz(n)===hNz(b));
+  if(!(await ask(`رح نغيّر «${a}» لـ«${b}» بـ: ${C.s} حصة بالقسمة الأصلية${C.t?'، '+C.t+' حصة بالوضع الحالي (لمين صارت)':''}${C.ex?'، '+C.ex+' بالأسطر اليدوية':''}${C.ord?'، ترتيب الأشخاص':''}${C.ref?'، '+C.ref+' بالورقة الأصلية المحفوظة':''}${C.txt?'، '+C.txt+' نص حالة/ملاحظة':''}${ex?` — ⚠️ «${b}» موجود أصلاً، فحصصهم رح تنجمع تحت اسم واحد.`:''}`,{title:'✏️ تأكيد تغيير الاسم',ok:'غيّر'})))return;
+  const snap=JSON.stringify(S.her),n=herRenDo(a,b,!!r.txt);save();render();
+  toast(`✓ «${a}» صار «${b}» (${n} مكان)`,()=>{S.her=JSON.parse(snap);save();render()})};
+{const o=herLands;herLands=()=>o().replace('<button class="btn sec sm" onclick="A.herOrder()">↕️ ترتيب الأشخاص</button>','<button class="btn sec sm" onclick="A.herOrder()">↕️ ترتيب الأشخاص</button><button class="btn sec sm" onclick="A.herRename()">✏️ تغيير اسم</button>')}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -6838,7 +6862,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L134';
+const APP_VER='L135';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
