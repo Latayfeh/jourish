@@ -6404,6 +6404,30 @@ document.head.insertAdjacentHTML('beforeend',`<style>.hownl{font-size:12px;color
  herStatus=function(l){const r=o(l);if(herV()!=='cur'||r[0].k!=='ok')return r;const ks=[...new Set([1,2,3,4].map(i=>(l['s'+i]||'').trim()&&l['x'+i]).filter(k=>M[k]))];
   return ks.length?ks.map(k=>({k:k==='sold'?'soldp':k,l:M[k][0],c:M[k][1],i:M[k][2]})):r}}
 
+/* ========= 📋 L131: تفصيل الحصص حسب الأشخاص (من الوضع الحالي أو الأساسي) بترتيب بتحدده انت + أسطر يدوية تحت كل شخص ========= */
+const herFrW=(k,N)=>{if(k===N)return'كامل';const r=k/N;return Math.abs(r-.5)<1e-9?'نص':Math.abs(r-1/3)<1e-9?'ثلث':Math.abs(r-2/3)<1e-9?'ثلثين':Math.abs(r-.25)<1e-9?'ربع':Math.abs(r-.75)<1e-9?'ثلاث أرباع':k+' من '+N+' حصص'};
+function herOrder(){const h=HER(),o=(h.pOrder||[]).filter(Boolean),seen=new Set(o.map(hNz)),all=[...herPT().map(x=>x.n),...(h.extra||[]).map(x=>x.owner)].filter(Boolean);
+  all.forEach(n=>{if(!seen.has(hNz(n))){seen.add(hNz(n));o.push(n)}});return o}
+function herTblRows(n,cur){const L=HER().lands.slice().sort((a,b)=>(a.no||0)-(b.no||0)),R_=[];
+  herPRows(n,L,cur).own.forEach(o=>{const S_=herSlots(o.l),oth=[...new Set(S_.map(y=>cur?y.now:y.n).filter(m=>m&&hNz(m)!==hNz(n)))],nt=[];
+    if(cur){o.from.forEach(y=>{if(y.st==='swap'){const w=herSwapPeer(o.l,y);nt.push(`🔄 تبديل مع ${esc(y.n)}${w?' مقابل '+esc(w.loc||'')+(w.no?' ('+w.no+')':''):''}`)}else if(y.st==='bought')nt.push('🛒 شراء من '+esc(y.n));else if(y.st==='ceded')nt.push('🤝 تنازل من '+esc(y.n))});
+      if(o.mort)nt.push('🔒 مرهونة');(o.use||[]).forEach(y=>nt.push('🌿 انتفاع لـ '+esc(y.to||'؟')))}
+    R_.push({land:o.l,loc:herFrW(o.k,o.N)+' '+(o.l.loc||''),no:o.l.no,area:(+o.l.area||0)*o.k/o.N,olive:(+o.l.olive||0)*o.k/o.N,oth,nt})});
+  (HER().extra||[]).filter(x=>hNz(x.owner)===hNz(n)).forEach(x=>R_.push({ex:x,loc:x.loc||'',area:+x.area||0,olive:+x.olive||0,oth:x.partners||[],nt:[]}));return R_}
+function herShareTbl(P,pr){const cur=herV()==='cur',ord=herOrder().filter(n=>!P||hNz(n)===hNz(P)),pin=new Set((HER().pOrder||[]).map(hNz));let GA=0,GO=0;
+  const body=ord.map(n=>{const R_=herTblRows(n,cur);if(!R_.length&&!pin.has(hNz(n)))return'';const A_=sum(R_,r=>r.area),O_=sum(R_,r=>r.olive);GA+=A_;GO+=O_;
+    const tr=r=>`<tr class="${r.ex?'hxe':''}" ${pr?'':r.ex?`onclick="A.herExtra('${r.ex.id}')"`:`onclick="A.herLand('${r.land.id}')"`}><td>${herPill(n)}</td><td>${r.no?`<span class="hxno">${r.no}</span>`:''}${esc(r.loc)}${r.ex?' <span class="hxm" title="سطر مضاف يدوي">✍️</span>':''}</td><td class="n">${r.area?fmt(r.area,0)+' م²':''}</td><td class="n">${r.olive?fmt(r.olive,r.olive%1?1:0):''}</td><td>${r.oth.map(m=>herPill(m,1)).join(' ')}${r.nt.map(t=>`<span class="hxn">${t}</span>`).join('')}</td></tr>`;
+    return `<tbody class="hxgrp" style="--hc:${herColor(n)}"><tr class="hxg"><td colspan="5"><div class="hxgh">${herPill(n)}<span><b>${R_.length}</b> ${R_.length===1?'سطر':'أسطر'}</span><span><b>${fmt(A_,0)}</b> م² · ${dunum(A_)}</span><span><b>${fmt(O_,O_%1?1:0)}</b> 🌳</span>${pr?'':`<span style="flex:1"></span><button type="button" class="btn sec sm" onclick="event.stopPropagation();A.herExtraFor('${esc(n).replace(/'/g,'')}')">＋ إضافة لـ${esc(n)}</button>`}</div></td></tr>${R_.map(tr).join('')||'<tr><td colspan="5" class="mut">ما فيه حصص</td></tr>'}</tbody>`}).join('');
+  return `<table class="hxt"><thead><tr><th>صاحب الحصة</th><th>الموقع</th><th class="n">المساحة</th><th class="n">الزيتون</th><th>الشركاء / ملاحظات</th></tr></thead>${body}<tfoot><tr><td colspan="2">المجموع</td><td class="n">${fmt(GA,0)} م²</td><td class="n">${fmt(GO,0)}</td><td></td></tr></tfoot></table>`}
+A.herExtraFor=n=>{const p=ST.herP;ST.herP=n;A.herExtra();ST.herP=p};
+A.herOrder=()=>openForm('↕️ ترتيب الأشخاص بالجدول',[{k:'ord',l:'اكتب الأسماء بالترتيب، وافصل بينهم بـ /',t:'textarea'}],{ord:herOrder().join(' / ')},o=>{HER().pOrder=String(o.ord||'').split(/[\/,،\n]/).map(s=>s.trim()).filter(Boolean)});
+A.herTblPrint=()=>{const cur=herV()==='cur',P=ST.herP||'';repWin('تفصيل الحصص حسب الأشخاص'+(P?' – '+P:''),(cur?'📍 الوضع الحالي':'📜 القسمة الأساسية')+' · '+today(),herShareTbl(P,1))};
+{const o=herLands;herLands=()=>{let h=o();const P=ST.herP||'',cur=herV()==='cur',k=h.indexOf('<section class="panel" style="margin-top:14px"><h3 style="display:flex;gap:8px;align-items:center">📋 تفصيل حصص إضافية');if(k>0)h=h.slice(0,k);
+  return h+`<section class="panel hxsec"><h3>📋 تفصيل الحصص حسب الأشخاص <small class="hlvw">${cur?'📍 الوضع الحالي':'📜 القسمة الأساسية'}</small>${P?herPill(P):''}<span style="flex:1"></span><button class="btn sec sm" onclick="A.herOrder()">↕️ ترتيب الأشخاص</button><button class="btn sec sm" onclick="A.herExtra()">＋ سطر</button><button class="btn sec sm" onclick="A.herTblPrint()">🖨 طباعة</button></h3>
+   <div class="mut" style="font-size:12px;margin:-4px 0 8px">الأسطر بتطلع لحالها من القطع ${cur?'حسب الوضع الحالي (بعد التبديل والبيع…)':'حسب القسمة الأصلية'}. الأسطر المعلّمة ✍️ مضافة يدوي، اضغط عليها لتعدّلها أو تحذفها.</div><div class="xt" style="overflow:auto">${herShareTbl(P)}</div></section>`}}
+document.head.insertAdjacentHTML('beforeend',`<style>.hxsec h3{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.hxt{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}.hxt th{background:color-mix(in srgb,var(--pri) 8%,var(--card));color:var(--pri);text-align:start;padding:9px 10px;font-weight:600}.hxt th:first-child{border-start-start-radius:12px}.hxt th:last-child{border-start-end-radius:12px}.hxt td{padding:8px 10px;border-top:1px solid var(--line);vertical-align:middle}.hxt td.n,.hxt th.n{text-align:end;white-space:nowrap}.hxt tbody tr:not(.hxg){cursor:pointer}.hxt tbody tr:not(.hxg):hover td{background:color-mix(in srgb,var(--pri) 4%,var(--card))}
+.hxg td{background:color-mix(in srgb,var(--hc) 9%,var(--card));border-top:2px solid color-mix(in srgb,var(--hc) 45%,var(--line))}.hxgh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}.hxgh b{color:var(--fg,inherit)}.hxno{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:6px;background:var(--bg);font-size:11px;margin-inline-end:6px;color:var(--mut)}.hxn{display:inline-block;font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin:2px 4px 2px 0;background:var(--bg)}.hxe td{background:color-mix(in srgb,#f08c00 4%,var(--card))}.hxm{font-size:11px}.hxt tfoot td{font-weight:700;border-top:2px solid var(--line)}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -6721,7 +6745,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L130';
+const APP_VER='L131';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
