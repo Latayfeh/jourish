@@ -6680,7 +6680,8 @@ function rpPer(k){const n=new Date(),Y=n.getFullYear(),M=n.getMonth();
   if(k==='m')return[rpISO(new Date(Y,M,1)),today()];if(k==='pm')return[rpISO(new Date(Y,M-1,1)),rpISO(new Date(Y,M,0))];
   if(k==='3m')return[rpISO(new Date(Y,M-2,1)),today()];if(k==='y')return[Y+'-01-01',today()];if(k==='py')return[(Y-1)+'-01-01',(Y-1)+'-12-31'];return['','']}
 A.rpPer=k=>{const[f,t]=rpPer(k);Object.assign(ST.rp,{from:f,to:t});render()};
-A.rpSet=(k,v)=>{ST.rp[k]=v;render()};
+/* التاريخ: ما منعيد الرسم وانت بتكتب السنة (أول رقم بيطلع 0002) — بس لما تكمل سنة حقيقية */
+A.rpSet=(k,v)=>{ST.rp[k]=v;if((k==='from'||k==='to')&&v&&+v.slice(0,4)<1900)return;render()};
 const RP_T=[['summary','📊','الملخص العام','الثروة والسيولة والديون والتنبيهات'],['party','👤','كشف حساب شخص','حركات ورصيد لكل عملة، مع التوقيع'],['acct','🏦','كشف حساب بنكي','رصيد أول الفترة، وارد وصادر ورصيد جاري'],['journal','📒','السجل العام','كل الحركات بالفترة'],['docs','🪪','قائمة الوثائق','فيها الأرقام كاملة'],['amana','💼','كشف أمانة','استلمت وسلّمت والحصص والباقي']];
 /* بنشغّل التقرير بس بنلقط اللي كان رايح لنافذة الطباعة عشان نعرضه بالصفحة */
 function rpCapture(){const r=ST.rp;if(r.type==='docs'||(r.type==='amana'&&!amList().length))return null;let out=null;const o=repWin;
@@ -6782,6 +6783,59 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @media(max-width:600px){.paper .hd .mlgp{height:84px}.paper .hd>div:has(>.mlgp)>div:first-of-type b{font-size:21px}}
 .mlset{display:flex;gap:10px;flex-wrap:wrap}.mlpv{width:120px;height:120px;border:1px solid var(--line);border-radius:14px;display:grid;place-items:center;background:#fff;padding:8px}.mlpv.dk{background:#1c1b22}.mlpv img{max-width:100%;max-height:100%;object-fit:contain}
 </style>`);
+
+/* ========= 🩺 L144: فحص صحة البيانات =========
+   بيفحص كل البيانات وبيطلع المشاكل اللي بتلخبط الأرصدة والكشوف، وجنب كل وحدة زر يصلّحها أو «تمام هيك» (بتنحفظ بـ S.hcIgn). */
+const HC_LV={bad:['🔴','لازم تتصلح'],warn:['🟠','تنبيه'],info:['🔵','ملاحظة']};
+const hcIgn=()=>S.hcIgn=Array.isArray(S.hcIgn)?S.hcIgn:[];
+const hcAmt=t=>{const l=t.frm||t.to;return l?fmt(+l.amt||0)+' '+esc(l.cur||''):''};
+const hcTx=t=>`<b>${esc(t.date||'بدون تاريخ')}</b> · ${esc(t.desc||tyL(t.type))} · ${hcAmt(t)}${t.frm?' · من '+esc(legName(t.frm)):''}${t.to?' · إلى '+esc(legName(t.to)):''}`;
+const hcOpen=id=>`<button class="btn sm" type="button" onclick="C.tx.edit('${id}')">✏️ افتح وصلّح</button>`;
+const hcCard=a=>/بطاقة|card|credit/i.test((a.kind||'')+' '+(a.name||''));
+function hcRun(){const L=[],add=(lv,g,k,msg,act)=>L.push({lv,g,k,msg,act:act||''}),T=today(),tx=S.tx||[];
+  /* 1) الحركات */
+  tx.forEach(t=>{
+    if(!t.date)add('bad','الحركات','nd:'+t.id,'حركة <b>بدون تاريخ</b> — ما بتطلع بأي كشف فترة: '+hcTx(t),hcOpen(t.id));
+    else if(t.date>T)add('warn','الحركات','fu:'+t.id,'حركة <b>بتاريخ بالمستقبل</b>: '+hcTx(t),hcOpen(t.id));
+    [['frm','من'],['to','إلى']].forEach(([s,l])=>{const g=t[s];if(!g)return;
+      if(!(+g.amt))add('bad','الحركات','za:'+t.id+s,`حركة مبلغها <b>صفر أو فاضي</b> (طرف «${l}»): `+hcTx(t),hcOpen(t.id));
+      if(g.kind==='acct'&&!acct(g.id))add('bad','الحركات','ma:'+t.id+s,`حركة مربوطة <b>بحساب انحذف</b> (طرف «${l}») فما بتطلع بأي حساب: `+hcTx(t),hcOpen(t.id));
+      if(g.kind==='party'&&!person(g.id))add('bad','الحركات','mp:'+t.id+s,`حركة مربوطة <b>بشخص/جهة انحذف</b> (طرف «${l}»): `+hcTx(t),hcOpen(t.id))})});
+  /* 2) المكرر: نفس التاريخ والنوع والمبالغ والأطراف والبيان */
+  const sig=t=>[t.date,t.type,t.frm&&(t.frm.kind+t.frm.id+'|'+t.frm.amt+t.frm.cur),t.to&&(t.to.kind+t.to.id+'|'+t.to.amt+t.to.cur),nz(t.desc||'')].join('~'),by={};
+  tx.forEach(t=>{if(t.date)(by[sig(t)]=by[sig(t)]||[]).push(t)});
+  Object.values(by).filter(g=>g.length>1).forEach(g=>add('warn','الحركات','du:'+g.map(t=>t.id).sort().join(','),`<b>${g.length} حركات متطابقة</b> (ممكن تكون مكررة): `+hcTx(g[0]),g.map((t,i)=>`<button class="btn sec sm" type="button" onclick="C.tx.edit('${t.id}')">افتح ${i+1}</button>`).join('')));
+  /* 3) تحويل بين حساباتك مسجّل كحركتين منفصلتين */
+  const outs=tx.filter(t=>t.date&&t.frm&&t.frm.kind==='acct'&&!(t.to&&t.to.kind==='acct')),ins=tx.filter(t=>t.date&&t.to&&t.to.kind==='acct'&&!(t.frm&&t.frm.kind==='acct')),used=new Set();
+  const dd=(a,b)=>Math.abs((new Date(a)-new Date(b))/864e5);
+  const ik=(c,v)=>c+'|'+(+v||0).toFixed(2),IX={};ins.forEach(i=>(IX[ik(i.to.cur,i.to.amt)]=IX[ik(i.to.cur,i.to.amt)]||[]).push(i));
+  outs.forEach(o=>{const m=(IX[ik(o.frm.cur,o.frm.amt)]||[]).find(i=>!used.has(i.id)&&i.to.id!==o.frm.id&&dd(i.date,o.date)<=3);if(!m)return;used.add(m.id);
+    add('info','الحركات','sp:'+o.id+','+m.id,`ممكن يكون <b>تحويل بين حساباتك</b> مسجّل كحركتين منفصلتين (طلع من «${esc(accFull(acct(o.frm.id)))}» ودخل «${esc(accFull(acct(m.to.id)))}» بنفس المبلغ ${hcAmt(o)}). إذا هيك، الأفضل تسجله «🔁 تحويل» وحدة.`,hcOpen(o.id)+`<button class="btn sec sm" type="button" onclick="C.tx.edit('${m.id}')">افتح الثانية</button>`)});
+  /* 4) الحسابات */
+  S.accounts.forEach(a=>{const b=accBal(a);if(b<-0.5&&!hcCard(a))add('warn','الحسابات','nb:'+a.id,`حساب <b>رصيده سالب</b>: ${esc(accFull(a))} = ${fmt(b)} ${esc(a.cur)} — غالباً في حركة داخلة ناقصة أو مسجلة على حساب ثاني.`,`<button class="btn sm" type="button" onclick="ST.acct='${a.id}';go('accounts')">🏦 افتح الحساب</button>`)});
+  /* 5) عملات بدون سعر صرف (بتنحسب 1 = 1 درهم) */
+  const curs=new Set();S.accounts.forEach(a=>curs.add(a.cur));tx.forEach(t=>{t.frm&&curs.add(t.frm.cur);t.to&&curs.add(t.to.cur)});(S.deposits||[]).forEach(d=>curs.add(d.cur));
+  [...curs].filter(c=>c&&c!=='AED'&&!S.rates.some(r=>r.cur===c&&+r.aed)).forEach(c=>add('bad','أسعار الصرف','rt:'+c,`العملة <b>${esc(c)}</b> ما إلها سعر صرف، فبتنحسب <b>1 ${esc(c)} = 1 درهم</b> بالمجاميع والثروة.`,`<button class="btn sm" type="button" onclick="go('rates')">💱 ضيف سعر</button>`));
+  /* 6) الودائع والوثائق */
+  (S.deposits||[]).forEach(d=>{if(d.end&&d.end<T&&!d.closed)add('warn','الودائع والوثائق','de:'+d.id,`وديعة <b>خلص تاريخها</b> (${esc(d.end)}) وما انقفلت: ${esc(d.desc||'')} — ${fmt(+d.amt||0)} ${esc(d.cur||'')}`,`<button class="btn sm" type="button" onclick="go('assets')">🏧 الودائع</button>`)});
+  const ex=(S.docs||[]).filter(d=>d.exp&&d.exp<T);if(ex.length)add('info','الودائع والوثائق','dx:'+ex.length,`<b>${ex.length} وثيقة منتهية</b>: `+ex.slice(0,6).map(d=>esc(d.type||'')+' – '+esc(pName(d.person))).join('، ')+(ex.length>6?'…':''),`<button class="btn sm" type="button" onclick="go('docs')">🪪 الوثائق</button>`);
+  const ig=new Set(hcIgn());return{all:L,list:L.filter(x=>!ig.has(x.k)),nIg:L.filter(x=>ig.has(x.k)).length}}
+A.hcIgn=k=>{hcIgn().push(k);save();render();toast('✓ انشالت من القائمة',()=>{S.hcIgn=hcIgn().filter(x=>x!==k);save();render()})};
+A.hcUnIgn=()=>{const o=hcIgn().slice();S.hcIgn=[];save();render();toast('رجعت كل الملاحظات',()=>{S.hcIgn=o;save();render()})};
+R.health=()=>{if(typeof lkOn==='function'&&lkOn('accounts')&&!pinOpen())return pinGate('فحص البيانات');const R_=hcRun(),L=R_.list,n=lv=>L.filter(x=>x.lv===lv).length;
+  const gs=[...new Set(L.map(x=>x.g))],kb=(lv,c)=>`<div class="hck ${c}"><small>${HC_LV[lv][0]} ${HC_LV[lv][1]}</small><b>${n(lv)}</b></div>`;
+  return `<section class="panel hchd"><div><h3>🩺 فحص صحة البيانات</h3><div class="mut" style="font-size:12.5px">بيفحص الحركات والحسابات والعملات والودائع والوثائق، وبيطلعلك اللي ممكن يلخبط الأرصدة أو الكشوف. الفحص بيصير كل ما تفتح الصفحة.</div></div></section>
+   <div class="hcks">${kb('bad','bad')}${kb('warn','warn')}${kb('info','info')}</div>
+   ${L.length?gs.map(g=>`<section class="panel" style="margin-top:12px"><h3>${esc(g)} <span class="mut" style="font-weight:400">(${L.filter(x=>x.g===g).length})</span></h3>${L.filter(x=>x.g===g).sort((a,b)=>'bad warn info'.indexOf(a.lv)-'bad warn info'.indexOf(b.lv)).map(x=>`<div class="hcr ${x.lv}"><span class="hci" title="${HC_LV[x.lv][1]}">${HC_LV[x.lv][0]}</span><div class="hcm">${x.msg}</div><div class="hca">${x.act}<button class="btn sec sm" type="button" onclick="A.hcIgn('${x.k}')" title="مش مشكلة، شيلها من القائمة">✓ تمام هيك</button></div></div>`).join('')}</section>`).join('')
+   :'<section class="panel" style="margin-top:12px;text-align:center;padding:30px"><div style="font-size:40px">✅</div><b>كل إشي سليم</b><div class="mut">ما لقينا مشاكل بالبيانات.</div></section>'}
+   ${R_.nIg?`<div class="mut" style="margin-top:10px;font-size:12.5px">${R_.nIg} ملاحظة علّمتها «تمام هيك» ومخفية. <a class="lnk" onclick="A.hcUnIgn()">رجّعهم</a></div>`:''}`};
+{const i=PAGES.findIndex(p=>p[0]==='archive');PAGES.splice(i<0?PAGES.length:i+1,0,['health','🩺 فحص البيانات']);const g=NAVG.find(x=>x[1].includes('settings'));if(g)g[1].splice(g[1].indexOf('settings'),0,'health')}
+/* تنبيه صغير بالرئيسية إذا في مشاكل لازم تتصلح */
+{const o=R.dash;R.dash=(...a)=>{const h=o(...a);let n=0;try{n=hcRun().list.filter(x=>x.lv==='bad').length}catch(e){}
+  return n?`<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">🩺 في <b>${n}</b> مشكلة بالبيانات ممكن تلخبط الأرصدة.<span style="flex:1"></span><button class="btn sm" type="button" onclick="go('health')">افتح الفحص</button></div>`+h:h}}
+document.head.insertAdjacentHTML('beforeend',`<style>.hchd h3{margin:0 0 4px}.hcks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}.hck{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 14px}.hck small{display:block;color:var(--mut);font-size:12.5px}.hck b{font-size:24px}.hck.bad b{color:var(--neg,#e03131)}.hck.warn b{color:#e67700}.hck.info b{color:var(--pri)}
+.hcr{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}.hcr:last-child{border-bottom:0}.hci{font-size:15px}.hcm{font-size:13.5px;line-height:1.7}.hca{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:700px){.hcr{grid-template-columns:22px 1fr}.hca{grid-column:2;justify-content:flex-start}}</style>`);
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7100,7 +7154,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L143';
+const APP_VER='L144';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;

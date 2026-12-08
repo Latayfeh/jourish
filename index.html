@@ -2296,7 +2296,7 @@ function hrPer(k){const n=new Date(),Y=n.getFullYear(),M=n.getMonth();
   if(k==='m')return[hrISO(new Date(Y,M,1)),today()];if(k==='pm')return[hrISO(new Date(Y,M-1,1)),hrISO(new Date(Y,M,0))];
   if(k==='3m')return[hrISO(new Date(Y,M-2,1)),today()];if(k==='y')return[Y+'-01-01',today()];if(k==='py')return[(Y-1)+'-01-01',(Y-1)+'-12-31'];return['','']}
 A.hrPer=k=>{const[f,t]=hrPer(k);Object.assign(ST.rp,{from:f,to:t});render()};
-A.hrSet=(k,v)=>{ST.rp[k]=v;render()};
+A.hrSet=(k,v)=>{ST.rp[k]=v;if((k==='from'||k==='to')&&v&&+v.slice(0,4)<1900)return;render()};
 function hrCapture(){const r=ST.rp;if(r.type==='bank'&&!ACC().length)return{title:'',sub:'',body:'<div class="mut">ما فيه حساب بنك.</div>'};if(r.type==='vendor'&&!S.vendors.length)return{title:'',sub:'',body:'<div class="mut">ما فيه حساب معلم.</div>'};if(r.type==='custody'&&!(cfgS().custodians||[]).length)return{title:'',sub:'',body:'<div class="mut">ما فيه أمناء عهدة بالإعدادات.</div>'};
   let out=null;const o=repWin;repWin=(title,sub,body)=>{out={title,sub,body}};try{A.runReport()}catch(e){out={title:'تقرير',sub:'',body:'<div class="mut">ما قدرنا نجهّز التقرير.</div>'}}finally{repWin=o}return out}
 A.hrShow=()=>{ST.rpShow=1;render();setTimeout(()=>{const e=$('#rpprev');e&&e.scrollIntoView({behavior:'smooth',block:'start'})},60)};
@@ -2620,7 +2620,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v53';
+const APP_VER='v54';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
