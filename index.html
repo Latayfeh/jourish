@@ -2422,7 +2422,7 @@ A.hmRep=mk=>{mk=hmOk(mk)?mk:hmKey();const f=mk+'-01',t=hmEnd(mk),pm=hmShift(mk,-
   /* التحويلات */
   const pend=S.transfers.filter(x=>['قيد التنفيذ','معلّق'].includes(x.status));
   const nod=[S.expenses,S.land,S.custody,S.vledger,S.transfers,S.bank,S.rentPays].reduce((n,a)=>n+(a||[]).filter(x=>!x.date).length,0);
-  const body=kp(kps)+`<div class="rpnote">${say.join(' ')}</div>`+
+  const body=kp(kps)+`<div class="rpnote">${say.join(' ')}</div>`+mnHTML(mk,pm)+
    (cmpRows.length?'<h2>📊 مقارنة مع '+esc(pn)+'</h2>'+rt([{l:'البند',f:x=>x[0]},{l:esc(nm),n:1,f:x=>N(x[1])},{l:esc(pn),n:1,f:x=>N(x[2])},{l:'الفرق',n:1,f:x=>hmCmp(x[1],x[2],x[3])}],cmpRows):'')+
    '<h2>🧾 المصروف حسب البند</h2>'+rt([{l:'البند',f:x=>esc(x.k)},{l:esc(nm),n:1,f:x=>x.v?N(x.v):''},{l:'النسبة',n:1,f:x=>c.exp>0&&x.v?Math.round(x.v/c.exp*100)+'%':''},{l:esc(pn),n:1,f:x=>x.w?N(x.w):''},{l:'الفرق',n:1,f:x=>hmCmp(x.v,x.w,false)}],cats,
      `<td><b>المجموع</b></td><td class="n"><b>${N(c.exp)}</b></td><td></td><td class="n"><b>${N(p.exp)}</b></td><td class="n">${hmCmp(c.exp,p.exp,false)}</td>`)+
@@ -2493,6 +2493,18 @@ A.svGo=id=>{go('reports');setTimeout(()=>{if(page==='reports')A.svOpen(id)},80)}
 const svDash=()=>{const L=svL(),ex=`<span class="svc svm"><button type="button" class="svo" onclick="A.hmOpen()">📅 التقرير الشهري</button></span>`;if(!L.length&&!ex)return '';
   return `<section class="svbar svdash"><b>⭐ تقاريري</b>${ex}${L.map(s=>`<span class="svc"><button type="button" class="svo" onclick="A.svGo('${s.id}')" title="${esc(svPerLbl(s.pk,s.rp||{})||'فترة ثابتة')}">${esc(s.n)}</button></span>`).join('')}<span style="flex:1"></span><button type="button" class="btn sec sm" onclick="go('reports')">${L.length?'كل التقارير ←':'⭐ احفظ تقاريرك ←'}</button></section>`};
 {const o=R.dash;R.dash=function(){const h=o.apply(this,arguments),b=svDash();if(!b)return h;const m=h.match(/^(?:\s*<div class="note[^"]*"[^>]*>[\s\S]*?<\/div>)*/);const k=m?m[0].length:0;return h.slice(0,k)+b+h.slice(k)}}
+/* ========= 📝 v60: ملاحظة على كل شهر =========
+   سطر بيشرح الشهر (مثلاً: صب السقف، قسط المدرسة). بينكتب من خانة الشهر بالتقرير الشهري، وبيطلع بالتقرير تحت الخلاصة،
+   وملاحظة الشهر اللي قبله بتطلع كمان حتى تفهم المقارنة. */
+const mnMap=()=>{if(!S.mNotes||typeof S.mNotes!=='object'||Array.isArray(S.mNotes))S.mNotes={};return S.mNotes};
+A.mnEdit=async mk=>{if(!/^\d{4}-\d{2}$/.test(mk||''))return;const old=mnMap()[mk]||'';
+  const x=await askForm('📝 ملاحظة '+hmName(mk),[{k:'n',l:'شو صار هالشهر؟ (سطر واحد)',v:old,ph:'مثلاً: صب السقف، قسط المدرسة، سفرة…',wide:1}],{ok:'حفظ',note:'بتطلع بالتقرير الشهري لما تعرضه أو تطبعه. اتركها فاضية لتمسحها.'});if(!x)return;
+  const v=String(x.n||'').trim().slice(0,300);if(v)mnMap()[mk]=v;else delete mnMap()[mk];save();render();toast(v?'📝 انحفظت الملاحظة':'انمسحت الملاحظة')};
+const mnEditor=mk=>{const n=mnMap()[mk];return n?`<div class="mnst">📝 <span>${esc(n)}</span><button type="button" class="btn sec sm" onclick="A.mnEdit('${mk}')">✏️ عدّل</button></div>`
+  :`<div class="mnst mut"><button type="button" class="btn sec sm" onclick="A.mnEdit('${mk}')">📝 اكتب ملاحظة لهالشهر</button></div>`};
+const mnHTML=(mk,pm)=>{const a=mnMap()[mk],b=mnMap()[pm];return (a?`<div class="rpnote mnote">📝 <b>ملاحظة الشهر:</b> ${esc(a)}</div>`:'')+(b?`<div class="mut mnprev">📝 ملاحظة ${esc(hmName(pm))}: ${esc(b)}</div>`:'')};
+{const o=R.reports;R.reports=function(){const h=o.apply(this,arguments);if((ST.rp||{}).type!=='month')return h;const mk=hmKey();return h.replace('<div class="mcst',mnEditor(mk)+'<div class="mcst')}}
+document.head.insertAdjacentHTML('beforeend',`<style>.mnst{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 2px;font-size:13.5px}.mnst span{flex:1;min-width:0}.mnote{border-inline-start:4px solid var(--pri)}.mnprev{font-size:12.5px;margin:-2px 0 8px}</style>`);
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -2782,7 +2794,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v59';
+const APP_VER='v60';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
