@@ -2289,6 +2289,48 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .paper .hd:has(.mlgp)>div:last-child{align-self:flex-end;border-color:rgba(236,208,122,.35)}
 @media(max-width:600px){.paper .hd .mlgp{height:84px}.paper .hd>div:has(>.mlgp)>div:first-of-type b{font-size:21px}}
 </style>`);
+/* ========= 🖨 v53: شاشة التقارير مرتبة (متل الموقع الرسمي) ========= */
+const hrISO=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const HR_PER=[['m','هالشهر'],['pm','الشهر الماضي'],['3m','آخر 3 شهور'],['y','هالسنة'],['py','السنة الماضية'],['all','كل الفترات']];
+function hrPer(k){const n=new Date(),Y=n.getFullYear(),M=n.getMonth();
+  if(k==='m')return[hrISO(new Date(Y,M,1)),today()];if(k==='pm')return[hrISO(new Date(Y,M-1,1)),hrISO(new Date(Y,M,0))];
+  if(k==='3m')return[hrISO(new Date(Y,M-2,1)),today()];if(k==='y')return[Y+'-01-01',today()];if(k==='py')return[(Y-1)+'-01-01',(Y-1)+'-12-31'];return['','']}
+A.hrPer=k=>{const[f,t]=hrPer(k);Object.assign(ST.rp,{from:f,to:t});render()};
+A.hrSet=(k,v)=>{ST.rp[k]=v;render()};
+function hrCapture(){const r=ST.rp;if(r.type==='bank'&&!ACC().length)return{title:'',sub:'',body:'<div class="mut">ما فيه حساب بنك.</div>'};if(r.type==='vendor'&&!S.vendors.length)return{title:'',sub:'',body:'<div class="mut">ما فيه حساب معلم.</div>'};if(r.type==='custody'&&!(cfgS().custodians||[]).length)return{title:'',sub:'',body:'<div class="mut">ما فيه أمناء عهدة بالإعدادات.</div>'};
+  let out=null;const o=repWin;repWin=(title,sub,body)=>{out={title,sub,body}};try{A.runReport()}catch(e){out={title:'تقرير',sub:'',body:'<div class="mut">ما قدرنا نجهّز التقرير.</div>'}}finally{repWin=o}return out}
+A.hrShow=()=>{ST.rpShow=1;render();setTimeout(()=>{const e=$('#rpprev');e&&e.scrollIntoView({behavior:'smooth',block:'start'})},60)};
+A.hrPrint=()=>{A.runReport();if($('#paper'))setTimeout(()=>A.repPrint(),60)};
+A.hrCsv=()=>{A.runReport();if($('#paper')){A.repCsv();closeM(true)}};
+R.reports=()=>{const r=ST.rp=Object.assign({type:'summary',from:'',to:'',cat:'',src:'',cust:'',vend:'',route:''},ST.rp||{});
+  const fld=(l,x,c)=>`<div class="rpf ${c||''}"><label>${l}</label>${x}</div>`;
+  const opt=(arr,v,all)=>(all?`<option value="">${all}</option>`:'')+arr.map(o=>{const ov=o.v??o,ol=o.l??o;return `<option value="${esc(ov)}" ${ov===v?'selected':''}>${esc(ol)}</option>`}).join('');
+  const hasD=['expenses','custody','vendor','bank','transfers'].includes(r.type),on=HR_PER.find(([k])=>{const[f,t]=hrPer(k);return f===(r.from||'')&&t===(r.to||'')});
+  let sel='',more='';
+  if(r.type==='custody')sel=fld('أمين العهدة',`<select onchange="A.hrSet('cust',this.value)">${opt(cfgS().custodians,r.cust||cfgS().custodians[0])}</select>`,'w');
+  if(r.type==='vendor')sel=fld('المعلم / المورّد',`<select onchange="A.hrSet('vend',this.value)">${opt(S.vendors.map(v=>({v:v.id,l:v.name})),r.vend||(S.vendors[0]||{}).id)}</select>`,'w');
+  if(r.type==='bank')sel=fld('الحساب',`<select onchange="A.hrSet('acc',this.value)">${opt(ACC().map(a=>({v:a.id,l:a.name+' ('+a.cur+')'})),r.acc||(ACC()[0]||{}).id)}</select>`,'w');
+  if(r.type==='transfers')sel=fld('المسار',`<select onchange="A.hrSet('route',this.value)">${opt([...new Set(S.transfers.map(route))],r.route,'كل المسارات')}</select>`,'w');
+  if(r.type==='expenses')more=`<div class="rpdt" style="margin-top:10px">${fld('نوع الصرف',`<select onchange="A.hrSet('cat',this.value)">${opt(catsList(),r.cat,'الكل')}</select>`)}${fld('مصدر الدفع',`<select onchange="A.hrSet('src',this.value)">${opt([...new Set([...cfgS().sources,...S.expenses.map(e=>e.src).filter(Boolean)])],r.src,'الكل')}</select>`)}</div>`;
+  const dates=hasD?`<div class="rpdt">${fld('من تاريخ',`<input type="date" value="${r.from||''}" onchange="A.hrSet('from',this.value)">`)}<span class="rpar" aria-hidden="true">←</span>${fld('إلى تاريخ',`<input type="date" value="${r.to||''}" onchange="A.hrSet('to',this.value)">`)}</div>
+    <div class="rpch" role="group" aria-label="فترات سريعة">${HR_PER.map(([k,l])=>`<button type="button" class="${on&&on[0]===k?'on':''}" onclick="A.hrPer('${k}')">${l}</button>`).join('')}</div>`:'';
+  const phN_=['bank','custody','transfers','rent','phases'].includes(r.type)?'':`<div class="rpnote">📁 المرحلة: <b>${ST.ph?esc(phN(ST.ph)):'كل المراحل'}</b> — بتغيّرها من القائمة فوق.</div>`;
+  const pv=ST.rpShow?hrCapture():null;
+  return `<div class="rgrid">${Object.keys(RT).map(k=>`<button class="rc ${k===r.type?'on':''}" onclick="ST.rp.type='${k}';render()"><b>${RI[k]} ${esc(RT[k])}</b><small>${esc(RD[k])}</small></button>`).join('')}<button class="rc" data-a="go" data-v="stats"><b>📊 الإحصائيات والرسوم</b><small>رسوم المصروف الشهري والتوزيع والمقارنات</small></button></div>
+  <section class="panel rpop"><div class="rphd"><span class="rpic">${RI[r.type]}</span><div><h3>${esc(RT[r.type])}</h3><small class="mut">${esc(RD[r.type])}</small></div></div>
+   ${sel}${dates}${more}${!sel&&!hasD?'<div class="mut" style="margin:6px 0">ما بدّه خيارات، اضغط «عرض».</div>':''}${phN_}
+   <div class="rpbt"><button class="btn" type="button" onclick="A.hrShow()">👁 عرض التقرير</button><button class="btn sec" type="button" onclick="A.hrPrint()">🖨 طباعة / PDF</button><button class="btn sec" type="button" onclick="A.hrCsv()">⬇ Excel</button><button class="btn sec" type="button" onclick="ST.rp={type:ST.rp.type};render()">🧹 مسح الحقول</button>${ST.rpShow?'<button class="btn sec sm" type="button" onclick="ST.rpShow=0;render()">✕ سكّر العرض</button>':''}</div></section>
+  ${pv?`<section class="rpprev" id="rpprev"><article class="paper"><div class="hd"><div><h1>${esc(repHead)}</h1><div><b>${esc(pv.title)}</b></div><div>${esc(pv.sub)}</div>${phTag?`<div><b>${esc(phTag)}</b></div>`:''}</div><div style="text-align:left">${today()}</div></div>${pv.body}</article></section>`:''}`};
+document.head.insertAdjacentHTML('beforeend',`<style>
+.rpop{margin-top:12px}.rphd{display:flex;gap:10px;align-items:center;margin-bottom:10px}.rphd h3{margin:0}.rpic{font-size:26px}
+.rpf{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}.rpf label{font-size:12.5px;color:var(--mut)}.rpf.w{margin-bottom:10px;max-width:640px}
+.rpdt{display:flex;gap:10px;align-items:flex-end;max-width:640px}.rpar{padding-bottom:10px;color:var(--mut)}
+.rpch{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}.rpch button{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:999px;padding:5px 12px;font-size:12.5px;cursor:pointer}
+.rpch button:hover{border-color:var(--pri)}.rpch button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.rpbt{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.rpprev{margin-top:12px}.rpprev .paper{max-width:none;margin:0}.rpnote{margin:8px 0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--pri) 10%,transparent);font-size:13px;line-height:1.7}
+@media(max-width:600px){.rpdt{flex-direction:column;align-items:stretch}.rpar{display:none}}
+</style>`);
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -2578,7 +2620,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v52';
+const APP_VER='v53';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
