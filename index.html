@@ -2505,6 +2505,17 @@ const mnEditor=mk=>{const n=mnMap()[mk];return n?`<div class="mnst">📝 <span>$
 const mnHTML=(mk,pm)=>{const a=mnMap()[mk],b=mnMap()[pm];return (a?`<div class="rpnote mnote">📝 <b>ملاحظة الشهر:</b> ${esc(a)}</div>`:'')+(b?`<div class="mut mnprev">📝 ملاحظة ${esc(hmName(pm))}: ${esc(b)}</div>`:'')};
 {const o=R.reports;R.reports=function(){const h=o.apply(this,arguments);if((ST.rp||{}).type!=='month')return h;const mk=hmKey();return h.replace('<div class="mcst',mnEditor(mk)+'<div class="mcst')}}
 document.head.insertAdjacentHTML('beforeend',`<style>.mnst{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 2px;font-size:13.5px}.mnst span{flex:1;min-width:0}.mnote{border-inline-start:4px solid var(--pri)}.mnprev{font-size:12.5px;margin:-2px 0 8px}</style>`);
+/* ========= 📎 v61: أزرار المرفقات بكل مكان (عرض / إضافة / حذف) =========
+   شارة المرفقات بالجداول صار جنبها «👁 عرض» و«＋ إضافة» و«🗑 حذف» (إذا في أكثر من مرفق، العرض والحذف بيفتحوا القائمة لتختار).
+   وبصندوق المرفقات كل سطر صار فيه «👁 عرض» و«✏️» و«🗑 حذف» واضحين. الحذف دايماً بتأكيد. */
+attChip=function(t,rid){const L=attsOf(t,rid);if(!L.length)return '';const th=L.filter(a=>a.thumb).slice(0,3),one=L.length===1?L[0].id:'',menu=`A.attMenu('${t}','${rid}')`;
+  return `<span class="attgrp" onclick="event.stopPropagation()"><button type="button" class="attchip" title="المرفقات" onclick="${menu}">${th.length?th.map(a=>`<img class="athumb" src="${a.thumb}" alt="">`).join(''):attIcon(L[0])}<b>${L.length}</b></button><button type="button" class="attb" title="عرض المرفق" onclick="${one?`A.attView('${one}')`:menu}">👁<i> عرض</i></button><button type="button" class="attb" title="إضافة مرفق" onclick="A.attAdd('${t}','${rid}')">＋<i> إضافة</i></button><button type="button" class="attb del" title="حذف مرفق" onclick="${one?`A.attDel('${one}')`:menu}">🗑<i> حذف</i></button></span>`};
+{const o=attBoxHTML;attBoxHTML=function(t,rid){return o(t,rid).replace(/<button type="button" class="attdel" title="تعديل الاسم" aria-label="([^"]*)" onclick="A\.attRen\('([^']+)'\)">✏️<\/button><button type="button" class="attdel" title="حذف المرفق" aria-label="([^"]*)" onclick="A\.attDel\('([^']+)'\)">🗑<\/button>/g,
+  (m,l1,id,l2,id2)=>`<button type="button" class="attb" title="عرض" onclick="A.attView('${id}')">👁<i> عرض</i></button><button type="button" class="attb" title="تعديل الاسم" aria-label="${l1}" onclick="A.attRen('${id}')">✏️</button><button type="button" class="attb del" title="حذف المرفق" aria-label="${l2}" onclick="A.attDel('${id2}')">🗑<i> حذف</i></button>`)}}
+document.head.insertAdjacentHTML('beforeend',`<style>.attgrp{display:inline-flex;align-items:center;gap:3px;flex-wrap:nowrap;vertical-align:middle}
+.attb{border:1px solid var(--line);background:var(--card);color:var(--ink,inherit);border-radius:8px;padding:3px 7px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;line-height:1.4}.attb:hover{background:var(--sunk,#f3f3f3);border-color:var(--pri)}
+.attb.del:hover{border-color:var(--neg,#e03131);color:var(--neg,#e03131)}.attb i{font-style:normal}.attrw{display:flex;align-items:center;gap:4px}.attrw .attb{flex:none}
+@media(max-width:700px){.attgrp .attb i{display:none}}</style>`);
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -2794,7 +2805,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v60';
+const APP_VER='v61';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;

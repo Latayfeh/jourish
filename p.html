@@ -7046,6 +7046,28 @@ const fbRep=(mk,pm)=>{const M=members();if(!M.length)return '';const R_=fbRows(m
     ...(hasL?[{l:'الحد',n:1,f:r=>r.lim?fmt(r.lim,0):''},{l:'الباقي',n:1,f:r=>{if(!r.lim)return '';return `<span class="${r.left<0?'neg':'pos'}">${r.left<0?'تعدّى '+fmt(-r.left,0):fmt(r.left,0)}</span>`}}]:[])],R_,
     `<td><b>المجموع</b></td><td class="n"><b>${fmt(sum(R_,r=>r.sp),0)}</b></td><td class="n"><b>${fmt(sum(R_,r=>r.w),0)}</b></td><td class="n">${mrCmp(sum(R_,r=>r.sp),sum(R_,r=>r.w),false)}</td>${hasL?`<td class="n"><b>${fmt(sum(R_,r=>r.lim),0)}</b></td><td></td>`:''}`)};
 
+/* ========= 📎 L153: أزرار المرفقات بكل مكان (عرض / إضافة / حذف) =========
+   شارة المرفقات بالجداول صار جنبها «👁 عرض» و«＋ إضافة» و«🗑 حذف» (إذا في أكثر من مرفق، العرض والحذف بيفتحوا القائمة لتختار).
+   وبصندوق المرفقات كل سطر صار فيه «👁 عرض» و«✏️» و«🗑 حذف» واضحين. الحذف دايماً بتأكيد. */
+attChip=function(t,rid){const L=attsOf(t,rid);if(!L.length)return '';const th=L.filter(a=>a.thumb).slice(0,3),one=L.length===1?L[0].id:'',menu=`A.attMenu('${t}','${rid}')`;
+  return `<span class="attgrp" onclick="event.stopPropagation()"><button type="button" class="attchip" title="المرفقات" onclick="${menu}">${th.length?th.map(a=>`<img class="athumb" src="${a.thumb}" alt="">`).join(''):attIcon(L[0])}<b>${L.length}</b></button><button type="button" class="attb" title="عرض المرفق" onclick="${one?`A.attView('${one}')`:menu}">👁<i> عرض</i></button><button type="button" class="attb" title="إضافة مرفق" onclick="A.attAdd('${t}','${rid}')">＋<i> إضافة</i></button><button type="button" class="attb del" title="حذف مرفق" onclick="${one?`A.attDel('${one}')`:menu}">🗑<i> حذف</i></button></span>`};
+{const o=attBoxHTML;attBoxHTML=function(t,rid){return o(t,rid).replace(/<button type="button" class="attdel" title="تعديل الاسم" aria-label="([^"]*)" onclick="A\.attRen\('([^']+)'\)">✏️<\/button><button type="button" class="attdel" title="حذف المرفق" aria-label="([^"]*)" onclick="A\.attDel\('([^']+)'\)">🗑<\/button>/g,
+  (m,l1,id,l2,id2)=>`<button type="button" class="attb" title="عرض" onclick="A.attView('${id}')">👁<i> عرض</i></button><button type="button" class="attb" title="تعديل الاسم" aria-label="${l1}" onclick="A.attRen('${id}')">✏️</button><button type="button" class="attb del" title="حذف المرفق" aria-label="${l2}" onclick="A.attDel('${id2}')">🗑<i> حذف</i></button>`)}}
+document.head.insertAdjacentHTML('beforeend',`<style>.attgrp{display:inline-flex;align-items:center;gap:3px;flex-wrap:nowrap;vertical-align:middle}
+.attb{border:1px solid var(--line);background:var(--card);color:var(--ink,inherit);border-radius:8px;padding:3px 7px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;line-height:1.4}.attb:hover{background:var(--sunk,#f3f3f3);border-color:var(--pri)}
+.attb.del:hover{border-color:var(--neg,#e03131);color:var(--neg,#e03131)}.attb i{font-style:normal}.attrw{display:flex;align-items:center;gap:4px}.attrw .attb{flex:none}
+@media(max-width:700px){.attgrp .attb i{display:none}}</style>`);
+
+/* ========= 🗑 L153: حذف وثيقة من القائمة =========
+   جنب صورة الوثيقة (صفحة الوثائق) صار في «＋» لإضافة صورة ثانية و«🗑» لحذف الوثيقة كلها مع صورها، بعد تأكيد. */
+A.dcDel=async id=>{const d=S.docs.find(x=>x.id===id);if(!d)return;const L=attsOf('docs',id),n=L.length+((d.att||[]).length);dcZoomOff();
+  if(!(await ask(`حذف وثيقة «${d.type||'وثيقة'}» تبع ${pName(d.person)}${d.exp?' (بتنتهي '+d.exp+')':''}${n?` مع ${n} صورة/ملف مرفق فيها`:''}؟ الحذف نهائي وما بيرجع.`,{title:'🗑 حذف وثيقة',ok:'حذف الوثيقة',danger:true})))return;
+  S.docs=S.docs.filter(x=>x.id!==id);S.atts=(S.atts||[]).filter(a=>!(a.t==='docs'&&a.rid===id));save();render();toast('انحذفت الوثيقة');
+  if(MODE==='dbx')for(const a of L)if(a.path)await dbxDel(a.path)};
+{const o=dcPrevBtn;dcPrevBtn=function(d){const has=dcAtts(d.id).length;
+  return `<span class="dcact" onclick="event.stopPropagation()">${o(d)}${has&&MODE==='dbx'?`<button type="button" class="attb" title="إضافة صورة ثانية" onclick="A.attAdd('docs','${d.id}')">＋</button>`:''}<button type="button" class="attb del" title="حذف الوثيقة" aria-label="حذف وثيقة ${esc(d.type||'')}" onclick="A.dcDel('${d.id}')">🗑<i> حذف</i></button></span>`}}
+document.head.insertAdjacentHTML('beforeend',`<style>.dcact{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}.dcact .attb{font-size:13px;padding:5px 9px}.dcact .attb.del{color:var(--neg,#e03131);border-color:color-mix(in srgb,var(--neg,#e03131) 35%,var(--line))}@media(max-width:700px){.dcact .attb i{display:none}}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -7363,7 +7385,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L152';
+const APP_VER='L153';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
