@@ -6669,6 +6669,62 @@ const vlInv=v=>attsOf('vals',v.id).length?attChip('vals',v.id):MODE==='dbx'?`<bu
 {const o=R.assets;R.assets=(...a)=>lkOn('assets')&&!pinOpen()?o(...a):o(...a)+vlPanel()}
 document.head.insertAdjacentHTML('beforeend',`<style>.vlks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:6px 0 10px}.vlk{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column}.vlk small{color:var(--mut);font-size:12px}.vlk b{font-size:18px}.vlk span{font-size:11.5px}</style>`);
 
+/* ========= 🖨 L140: شاشة التقارير المرتبة =========
+   - التاريخين جنب بعض + فترات سريعة (هالشهر، الشهر الماضي، آخر 3 شهور، هالسنة، السنة الماضية، الكل)
+   - «👁 عرض» بيطلع التقرير جوّا الصفحة مباشرة وبيتحدّث مع كل تغيير، و«🖨 طباعة / PDF» و«⬇ Excel» مباشرة
+   - كشف البنك: رصيد أول الفترة (الافتتاحي + كل اللي قبل الفترة) بدل الافتتاحي الثابت، وسطر «رصيد منقول»، ووارد/صادر/رصيد آخر الفترة،
+     وتنبيه إذا في حركات قبل الفترة أو بدون تاريخ (هاي كانت سبب إنه تحويل قديم ما يطلع بكشف فترة). */
+const rpISO=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const RP_PER=[['m','هالشهر'],['pm','الشهر الماضي'],['3m','آخر 3 شهور'],['y','هالسنة'],['py','السنة الماضية'],['all','كل الفترات']];
+function rpPer(k){const n=new Date(),Y=n.getFullYear(),M=n.getMonth();
+  if(k==='m')return[rpISO(new Date(Y,M,1)),today()];if(k==='pm')return[rpISO(new Date(Y,M-1,1)),rpISO(new Date(Y,M,0))];
+  if(k==='3m')return[rpISO(new Date(Y,M-2,1)),today()];if(k==='y')return[Y+'-01-01',today()];if(k==='py')return[(Y-1)+'-01-01',(Y-1)+'-12-31'];return['','']}
+A.rpPer=k=>{const[f,t]=rpPer(k);Object.assign(ST.rp,{from:f,to:t});render()};
+A.rpSet=(k,v)=>{ST.rp[k]=v;render()};
+const RP_T=[['summary','📊','الملخص العام','الثروة والسيولة والديون والتنبيهات'],['party','👤','كشف حساب شخص','حركات ورصيد لكل عملة، مع التوقيع'],['acct','🏦','كشف حساب بنكي','رصيد أول الفترة، وارد وصادر ورصيد جاري'],['journal','📒','السجل العام','كل الحركات بالفترة'],['docs','🪪','قائمة الوثائق','فيها الأرقام كاملة'],['amana','💼','كشف أمانة','استلمت وسلّمت والحصص والباقي']];
+/* بنشغّل التقرير بس بنلقط اللي كان رايح لنافذة الطباعة عشان نعرضه بالصفحة */
+function rpCapture(){const r=ST.rp;if(r.type==='docs'||(r.type==='amana'&&!amList().length))return null;let out=null;const o=repWin;
+  repWin=(title,sub,body)=>{out={title,sub,body}};try{A.runReport()}catch(e){out={title:'تقرير',sub:'',body:'<div class="mut">ما قدرنا نجهّز التقرير.</div>'}}finally{repWin=o}return out}
+A.rpShow=async()=>{if(ST.rp.type==='docs')return A.runReport();ST.rpShow=1;render();setTimeout(()=>{const e=$('#rpprev');e&&e.scrollIntoView({behavior:'smooth',block:'start'})},60)};
+A.rpPrint=async()=>{await A.runReport();if($('#paper'))setTimeout(()=>A.repPrint(),60)};
+A.rpCsv=async()=>{await A.runReport();if($('#paper')){A.repCsv();closeM(true)}};
+R.reports=()=>{const r=ST.rp=Object.assign({type:'summary',party:'',acct:'',from:'',to:''},ST.rp||{});
+  const fld=(l,h,c)=>`<div class="rpf ${c||''}"><label>${l}</label>${h}</div>`,t=RP_T.find(x=>x[0]===r.type)||RP_T[0];
+  const hasD=['party','acct','journal','amana'].includes(r.type),on=RP_PER.find(([k])=>{const[f,to]=rpPer(k);return f===(r.from||'')&&to===(r.to||'')});
+  let sel='';
+  if(r.type==='acct'){if(!acct(r.acct))r.acct=(S.accounts[0]||{}).id||'';const cs=[...new Set(S.accounts.map(a=>a.country||''))];
+    sel=fld('الحساب',`<select onchange="A.rpSet('acct',this.value)">${cs.map(c=>`<optgroup label="${esc(ctry(c)||'بدون بلد')}">${S.accounts.filter(a=>(a.country||'')===c).map(a=>`<option value="${a.id}" ${a.id===r.acct?'selected':''}>${esc(accFull(a))} — ${fmt(accBal(a))} ${esc(a.cur)}</option>`).join('')}</optgroup>`).join('')}</select>`,'w')}
+  if(r.type==='party'){const P=[...S.people].sort(byName);if(!person(r.party))r.party=(P[0]||{}).id||'';sel=fld('الشخص',`<select onchange="A.rpSet('party',this.value)">${P.map(p=>`<option value="${p.id}" ${p.id===r.party?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`,'w')}
+  if(r.type==='amana'){const L=amList();if(!L.some(p=>p.id===r.am))r.am=(L[0]||{}).id||'';sel=fld('الأمانة',`<select onchange="A.rpSet('am',this.value)">${L.map(p=>`<option value="${p.id}" ${p.id===r.am?'selected':''}>${esc(p.name)}</option>`).join('')||'<option value="">ما فيه أمانات</option>'}</select>`,'w')}
+  const dates=hasD?`<div class="rpdt">${fld('من تاريخ',`<input type="date" value="${r.from}" onchange="A.rpSet('from',this.value)">`)}<span class="rpar" aria-hidden="true">←</span>${fld('إلى تاريخ',`<input type="date" value="${r.to}" onchange="A.rpSet('to',this.value)">`)}</div>
+    <div class="rpch" role="group" aria-label="فترات سريعة">${RP_PER.map(([k,l])=>`<button type="button" class="${on&&on[0]===k?'on':''}" onclick="A.rpPer('${k}')">${l}</button>`).join('')}</div>`:'';
+  const pv=ST.rpShow?rpCapture():null;
+  return `<div class="tiles">${RP_T.map(x=>`<button type="button" class="${x[0]===r.type?'main':''}" onclick="ST.rp.type='${x[0]}';render()"><span class="ti">${x[1]}</span><b>${x[2]}</b><small>${x[3]}</small></button>`).join('')}</div>
+  <section class="panel rpop"><div class="rphd"><span class="rpic">${t[1]}</span><div><h3>${t[2]}</h3><small class="mut">${t[3]}</small></div></div>
+   ${sel}${dates}${!sel&&!hasD?'<div class="mut" style="margin:6px 0">ما بدّه خيارات، اضغط «عرض».</div>':''}
+   <div class="rpbt"><button class="btn" type="button" onclick="A.rpShow()">👁 عرض التقرير</button><button class="btn sec" type="button" onclick="A.rpPrint()">🖨 طباعة / PDF</button><button class="btn sec" type="button" onclick="A.rpCsv()">⬇ Excel</button>${ST.rpShow?'<button class="btn sec sm" type="button" onclick="ST.rpShow=0;render()">✕ سكّر العرض</button>':''}</div></section>
+  ${pv?`<section class="rpprev" id="rpprev"><article class="paper"><div class="hd"><div><h1>${esc(typeof repHead!=='undefined'?repHead:'')}</h1><div><b>${esc(pv.title)}</b></div><div>${esc(pv.sub)}</div></div><div style="text-align:left">${today()}</div></div>${pv.body}</article></section>`:''}`};
+/* 🏦 كشف البنك: رصيد أول الفترة صحيح */
+A.repAcct=(id,f,t)=>{const a=acct(id);if(!a)return;const st=accStmt(a),C=a.cur,before=f?st.rows.filter(r=>r.date&&r.date<f):[],nod=st.rows.filter(r=>!r.date),rows=st.rows.filter(r=>inR(r.date,f,t));
+  const ob=(+a.open||0)+sum(before,r=>r.v),inn=sum(rows.filter(r=>r.v>0),r=>r.v),out=-sum(rows.filter(r=>r.v<0),r=>r.v),cb=ob+inn-out;
+  const nt=[before.length?`💡 في ${before.length} حركة قبل ${f} (آخرها بتاريخ ${before[before.length-1].date}) — مش ظاهرة بالجدول بس محسوبة بـ«الرصيد أول الفترة». لتشوفها اختار فترة أوسع أو «كل الفترات».`:'',
+    nod.length&&(f||t)?`⚠️ في ${nod.length} حركة بدون تاريخ على هالحساب، فما بتطلع بأي فترة. صلّح تاريخها من صفحة الحساب.`:''].filter(Boolean);
+  repWin('كشف حساب بنكي – '+accFull(a),[ctry(a.country),perStr(f,t)].filter(Boolean).join(' | '),
+   kp([[f?'الرصيد أول الفترة':'الرصيد الافتتاحي',fmt(ob)+' '+C],['📥 الوارد',fmt(inn)],['📤 الصادر',fmt(out)],[t?'الرصيد آخر الفترة':'الرصيد بنهاية الكشف',fmt(cb)+' '+C],['الرصيد الحالي',fmt(st.end)+' '+C],['عدد الحركات',rows.length]])+
+   nt.map(x=>`<div class="rpnote">${x}</div>`).join('')+
+   rt([{l:'التاريخ',f:r=>esc(r.date||'')},{l:'التفاصيل',f:r=>r._o?'<b>'+(f?'رصيد منقول من قبل الفترة':'الرصيد الافتتاحي')+'</b>':esc(rDesc(r))},{l:'الطرف الآخر',f:r=>esc(r.other||'')},{l:'وارد',n:1,f:r=>r.v>0?fmt(r.v):''},{l:'صادر',n:1,f:r=>r.v<0?fmt(-r.v):''},{l:'الرصيد',n:1,f:r=>fmt(r.bal)}],
+    [{_o:1,date:f||a.openDate||'',v:0,bal:ob},...rows],`<td colspan="3"><b>المجموع</b></td><td class="n"><b>${fmt(inn)}</b></td><td class="n"><b>${fmt(out)}</b></td><td class="n"><b>${fmt(cb)}</b></td>`))};
+document.head.insertAdjacentHTML('beforeend',`<style>
+.rpop{margin-top:12px}.rphd{display:flex;gap:10px;align-items:center;margin-bottom:10px}.rphd h3{margin:0}.rpic{font-size:26px}
+.rpf{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}.rpf label{font-size:12.5px;color:var(--mut)}.rpf.w{margin-bottom:10px;max-width:640px}
+.rpdt{display:flex;gap:10px;align-items:flex-end;max-width:640px}.rpar{padding-bottom:10px;color:var(--mut)}
+.rpch{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}.rpch button{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:999px;padding:5px 12px;font-size:12.5px;cursor:pointer}
+.rpch button:hover{border-color:var(--pri)}.rpch button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.rpbt{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.rpprev{margin-top:12px}.rpprev .paper{max-width:none;margin:0}.rpnote{margin:8px 0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--pri) 10%,transparent);font-size:13px;line-height:1.7}
+@media(max-width:600px){.rpdt{flex-direction:column;align-items:stretch}.rpar{display:none}}
+</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -6986,7 +7042,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L139';
+const APP_VER='L140';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
