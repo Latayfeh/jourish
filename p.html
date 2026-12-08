@@ -1429,7 +1429,7 @@ R.dash=()=>{
   </div><div class="dcol">
    ${monthPanel()}
    ${depSoon()}${hbDash()}
-   ${members().length?(()=>{const mk=monthKey(),M=members().map(p=>[p,sum(memTx(p.id).filter(t=>ym(t.date)===mk),memAmt)]);return `<section class="panel" style="cursor:pointer" onclick="go('family')"><h3>👨‍👩‍👧 مصروف العائلة هالشهر <b style="float:left">${fmt(sum(M,x=>x[1]),0)} د</b></h3><div class="sumlist">${M.filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>`<div><span>${esc(x[0].name)}</span><b>${fmt(x[1],0)}</b></div>`).join('')||'<div><span class="mut">ما فيه مصاريف هالشهر</span><b></b></div>'}</div></section>`})():''}
+   ${fbDash()}
    <section class="panel"><h3>إضافة سريعة</h3><div class="quick">${quick}</div><a class="lnk" onclick="go('entry')">كل أنواع الإدخال ←</a></section>
    ${(S.recur.length||S.leases.length)?(()=>{const F=forecast(30);return `<section class="panel"><h3>📅 الجاي خلال 30 يوم</h3><div class="feed">${F.ev.filter(e=>e.v).slice(0,5).map(e=>`<div class="fi" onclick="${e.k==='recur'?`A.recurRec('${e.id}')`:`A.rentIn('${e.id}')`}"><i class="${e.v>0?'n':'o'}">${e.v>0?'↑':'↓'}</i><div>${esc(e.t)}<small>${esc(e.real)}</small></div><b class="${e.v>0?'pos':'neg'}">${fmt(e.v,0)} د</b></div>`).join('')||'<div class="mut">ما فيه شي</div>'}</div><div class="mut" style="font-size:12.5px;margin-top:6px">الرصيد المتوقع بعد 30 يوم: <b>${fmt(F.end,0)} د</b></div><a class="lnk" onclick="go('recur')">التوقع الكامل ←</a></section>`})():''}
    ${S.leases.length?(()=>{const ls=S.leases.filter(l=>{const p=prop(l.prop);return p&&inC(p.country)}),y=today().slice(0,4),got=sum(S.tx.filter(t=>t.lease&&(t.date||'').startsWith(y)&&ls.some(l=>l.id===t.lease)),t=>t.aed||0),ov=sum(ls,l=>toAED(leaseStatus(l).over,l.cur)),nx=ls.map(l=>({l,n:leaseStatus(l).next})).filter(x=>x.n&&leaseActive(x.l)).sort((a,b)=>a.n.date.localeCompare(b.n.date)).slice(0,4);
@@ -6903,7 +6903,7 @@ A.repMonth=mk=>{mk=mrOk(mk)?mk:mrKey();const nm=mrName(mk);
      `<td colspan="5"><b>مجموع السيولة بالدرهم</b> <small class="mut">(أول الشهر ${fmt(sum(D.accs,x=>toAED(x.ob,x.a.cur)),0)})</small></td><td class="n"><b>${fmt(sum(D.accs,x=>toAED(x.cb,x.a.cur)),0)}</b></td>`)+
    '<h2>🧾 الطالع حسب البند</h2>'+rt([{l:'البند',f:x=>esc(x.k)},{l:esc(nm),n:1,f:x=>x.v?A_(x.v):''},{l:'النسبة',n:1,f:x=>c.out>0&&x.v?Math.round(x.v/c.out*100)+'%':''},{l:esc(pn),n:1,f:x=>x.w?A_(x.w):''},{l:'الفرق',n:1,f:x=>mrCmp(x.v,x.w,false)},...mbCols()],cats,
      `<td><b>المجموع</b></td><td class="n"><b>${A_(c.out)}</b></td><td></td><td class="n"><b>${A_(p.out)}</b></td><td class="n">${mrCmp(c.out,p.out,false)}</td>${mbFoot()}`)+
-   '<h2>💸 أكبر 10 دفعات</h2>'+rt([{l:'التاريخ',f:x=>esc(x.t.date)},{l:'التفاصيل',f:x=>esc(x.t.desc||x.t.cat||tyL(x.t.type))},{l:'لمين',f:x=>esc(x.t.to?legName(x.t.to):(x.t.cat||''))},{l:'من حساب',f:x=>esc(legName(x.t.frm))},{l:'المبلغ',n:1,f:x=>fmt(+x.t.frm.amt)+' '+esc(x.t.frm.cur)},{l:'≈ درهم',n:1,f:x=>fmt(x.aed,0)}],D.big)+
+   fbRep(mk,D.pm)+'<h2>💸 أكبر 10 دفعات</h2>'+rt([{l:'التاريخ',f:x=>esc(x.t.date)},{l:'التفاصيل',f:x=>esc(x.t.desc||x.t.cat||tyL(x.t.type))},{l:'لمين',f:x=>esc(x.t.to?legName(x.t.to):(x.t.cat||''))},{l:'من حساب',f:x=>esc(legName(x.t.frm))},{l:'المبلغ',n:1,f:x=>fmt(+x.t.frm.amt)+' '+esc(x.t.frm.cur)},{l:'≈ درهم',n:1,f:x=>fmt(x.aed,0)}],D.big)+
    (D.rents.length||S.leases.length?'<h2>🏘 الإيجارات المقبوضة</h2>'+rt([{l:'التاريخ',f:x=>esc(x.t.date)},{l:'العقار / المستأجر',f:x=>esc(x.what)},{l:'وين وصل',f:x=>esc(x.where)},{l:'المبلغ',n:1,f:x=>fmt(x.amt)+' '+esc(x.cur)},{l:'≈ درهم',n:1,f:x=>fmt(x.aed,0)}],D.rents,
      D.rents.length?`<td colspan="4"><b>المجموع</b></td><td class="n"><b>${fmt(rentAED,0)}</b></td>`:''):'')+
    (D.late.length?'<h2>⏰ إيجارات متأخرة (لحد اليوم)</h2>'+rt([{l:'العقار',f:x=>esc([(prop(x.l.prop)||{}).name,x.l.unit].filter(Boolean).join(' · '))},{l:'المستأجر',f:x=>esc(pName(x.l.tenant))},{l:'المتأخر',n:1,f:x=>fmt(x.s.over)+' '+esc(x.l.cur||'')},{l:'آخر دفعة مستحقة',f:x=>esc(((x.s.rows.filter(r=>r.date<=today()&&r.st!=='paid'&&r.st!=='old').pop())||{}).date||'')}],D.late):'')+
@@ -7014,6 +7014,37 @@ const mnEditor=mk=>{const n=mnMap()[mk];return n?`<div class="mnst">📝 <span>$
 const mnHTML=(mk,pm)=>{const a=mnMap()[mk],b=mnMap()[pm];return (a?`<div class="rpnote mnote">📝 <b>ملاحظة الشهر:</b> ${esc(a)}</div>`:'')+(b?`<div class="mut mnprev">📝 ملاحظة ${esc(mrName(pm))}: ${esc(b)}</div>`:'')};
 {const o=R.reports;R.reports=function(){const h=o.apply(this,arguments);if((ST.rp||{}).type!=='month')return h;const mk=mrKey();return h.replace('<div class="mcst',mnEditor(mk)+'<div class="mcst')}}
 document.head.insertAdjacentHTML('beforeend',`<style>.mnst{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 2px;font-size:13.5px}.mnst span{flex:1;min-width:0}.mnote{border-inline-start:4px solid var(--pri)}.mnprev{font-size:12.5px;margin:-2px 0 8px}</style>`);
+
+/* ========= 👨‍👩‍👧 L152: حد لمصروف كل فرد =========
+   الحد هو نفسه «الميزانية الشهرية» بتعديل الفرد (p.allow / p.allowCur). هون: شاشة وحدة لكل الأفراد مع معدّل آخر 3 شهور،
+   أشرطة بلوحة «مصروف العائلة هالشهر» بالرئيسية (نفس شكل ميزانية البنود مع خط أيام الشهر)، تنبيه 85%/100%، وقسم بالتقرير الشهري. */
+const fbLim=p=>+p.allow>0?toAED(+p.allow,p.allowCur||'AED'):0;
+const fbSpent=(id,mk)=>sum(memTx(id).filter(t=>ym(t.date)===mk),memAmt);
+const fbRows=mk=>members().map(p=>{const lim=fbLim(p),sp=fbSpent(p.id,mk);return{p,lim,sp,left:lim-sp,pc:lim?sp/lim*100:0}});
+A.fbEdit=async()=>{const M=members();if(!M.length)return info('ما في أفراد عائلة لسا. ضيفهم من صفحة العائلة.');const now=today().slice(0,7);
+  const avg=p=>(fbSpent(p.id,mrShift(now,-1))+fbSpent(p.id,mrShift(now,-2))+fbSpent(p.id,mrShift(now,-3)))/3;
+  const F=M.map((p,i)=>{const a=avg(p);return{k:'a'+i,l:`${p.name} (${p.allowCur||'AED'})${a>0.5?` · معدّله ${fmt(a,0)} د`:''}`,t:'number',v:+p.allow>0?p.allow:'',ph:a>0.5?String(Math.ceil(a/50)*50):'بدون حد'}});
+  const r=await askForm('👨‍👩‍👧 الحد الشهري لمصروف كل فرد',F,{ok:'حفظ الحدود',note:'اكتب الحد الشهري لكل فرد بعملته، واترك الفاضي بدون حد. الرقم الرمادي اقتراح حسب معدّل آخر 3 شهور (بالدرهم).'});if(!r)return;
+  M.forEach((p,i)=>{const v=num(r['a'+i]);p.allow=v>0?Math.round(v*100)/100:0;if(v>0&&!p.allowCur)p.allowCur='AED'});save();render();toast('✓ انحفظت الحدود')};
+/* لوحة الرئيسية: إذا في حدود بتصير أشرطة، وإلا متل ما كانت */
+function fbDash(){const M=members();if(!M.length)return '';const mk=monthKey(),R_=fbRows(mk),tot=sum(R_,r=>r.sp);
+  if(!R_.some(r=>r.lim))return `<section class="panel" style="cursor:pointer" onclick="go('family')"><h3>👨‍👩‍👧 مصروف العائلة هالشهر <b style="float:left">${fmt(tot,0)} د</b></h3><div class="sumlist">${R_.filter(x=>x.sp).sort((a,b)=>b.sp-a.sp).slice(0,5).map(x=>`<div><span>${esc(x.p.name)}</span><b>${fmt(x.sp,0)}</b></div>`).join('')||'<div><span class="mut">ما فيه مصاريف هالشهر</span><b></b></div>'}</div>
+   <div onclick="event.stopPropagation()" style="margin-top:8px"><button class="btn sec sm" type="button" onclick="A.fbEdit()">🎯 حط حد لكل فرد</button></div></section>`;
+  const d=new Date().getDate(),D=mbDays(mk),L=R_.filter(r=>r.lim||r.sp).sort((a,b)=>(b.lim?b.pc:-1)-(a.lim?a.pc:-1)||b.sp-a.sp);
+  return `<section class="panel mbp"><h3>👨‍👩‍👧 مصروف العائلة هالشهر <span class="mut" style="font-weight:400;font-size:12.5px">${fmt(tot,0)} د</span><button class="btn sec sm" type="button" onclick="A.fbEdit()" style="float:left">✏️ الحدود</button></h3>
+   ${L.map(r=>{if(!r.lim)return `<div class="mbr"><div class="mbt"><span>${esc(r.p.name)}</span><b>${fmt(r.sp,0)} <small class="mut">د · بدون حد</small></b></div></div>`;
+     const p=mbPace(r,mk),cls=r.pc>=100?'over':r.pc>=85||(p&&p>r.lim*1.05)?'near':'';
+     return `<div class="mbr ${cls}" style="cursor:pointer" onclick="ST.mem='${r.p.id}';go('family')"><div class="mbt"><span>${esc(r.p.name)}</span><b>${fmt(r.sp,0)} <small class="mut">/ ${fmt(r.lim,0)} د</small></b></div><div class="mbbar"><i style="width:${Math.min(r.pc,100)}%"></i><u style="right:${d/D*100}%"></u></div>
+      <small>${r.left>=0?'باقي '+fmt(r.left,0)+' د':'⚠️ تعدّى بـ '+fmt(-r.left,0)+' د'}${p&&r.left>=0&&p>r.lim*1.05?` · بهالسرعة رح يوصل ${fmt(p,0)} د`:''}</small></div>`}).join('')||'<div class="mut">ما فيه مصاريف هالشهر</div>'}
+   <a class="lnk" onclick="go('family')" style="display:inline-block;margin-top:6px">صفحة العائلة ←</a></section>`}
+{const o=getAlerts;getAlerts=function(){const al=o.apply(this,arguments);try{fbRows(monthKey()).forEach(r=>{if(!r.lim)return;if(r.pc>=100)al.push({lvl:'bad',msg:`👨‍👩‍👧 مصروف ${r.p.name} تعدّى حدّه هالشهر بـ ${fmt(-r.left,0)} د`,act:"ST.mem='"+r.p.id+"';go('family')"});else if(r.pc>=85)al.push({lvl:'',msg:`👨‍👩‍👧 ${r.p.name} صرف ${Math.round(r.pc)}% من حدّه هالشهر`,act:"ST.mem='"+r.p.id+"';go('family')"})})}catch(e){}return al}}
+/* صفحة العائلة: زر الحدود جنب «+ فرد» */
+{const o=R.family;R.family=function(){const h=o.apply(this,arguments);return h.replace('<button class="btn" onclick="A.memAdd()">+ فرد</button>','<button class="btn" onclick="A.memAdd()">+ فرد</button><button class="btn sec" type="button" onclick="A.fbEdit()">🎯 حدود الأفراد</button>')}}
+/* بالتقرير الشهري */
+const fbRep=(mk,pm)=>{const M=members();if(!M.length)return '';const R_=fbRows(mk).map(r=>({...r,w:fbSpent(r.p.id,pm)})).filter(r=>r.sp>0.5||r.w>0.5||r.lim);if(!R_.length)return '';const hasL=R_.some(r=>r.lim);
+  return '<h2>👨‍👩‍👧 مصروف العائلة</h2>'+rt([{l:'الفرد',f:r=>esc(r.p.name)},{l:esc(mrName(mk)),n:1,f:r=>r.sp?fmt(r.sp,0):''},{l:esc(mrName(pm)),n:1,f:r=>r.w?fmt(r.w,0):''},{l:'الفرق',n:1,f:r=>mrCmp(r.sp,r.w,false)},
+    ...(hasL?[{l:'الحد',n:1,f:r=>r.lim?fmt(r.lim,0):''},{l:'الباقي',n:1,f:r=>{if(!r.lim)return '';return `<span class="${r.left<0?'neg':'pos'}">${r.left<0?'تعدّى '+fmt(-r.left,0):fmt(r.left,0)}</span>`}}]:[])],R_,
+    `<td><b>المجموع</b></td><td class="n"><b>${fmt(sum(R_,r=>r.sp),0)}</b></td><td class="n"><b>${fmt(sum(R_,r=>r.w),0)}</b></td><td class="n">${mrCmp(sum(R_,r=>r.sp),sum(R_,r=>r.w),false)}</td>${hasL?`<td class="n"><b>${fmt(sum(R_,r=>r.lim),0)}</b></td><td></td>`:''}`)};
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7332,7 +7363,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L151';
+const APP_VER='L152';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
