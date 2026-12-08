@@ -6995,6 +6995,13 @@ document.head.insertAdjacentHTML('beforeend',`<style>.svbar{display:flex;flex-wr
 .svc button{border:0;background:none;color:inherit;cursor:pointer;font:inherit}.svo{padding:5px 12px;font-size:13px;font-weight:600}.svo:hover{color:var(--pri)}.svx{padding:5px 7px;font-size:11px;opacity:.55}.svx:hover{opacity:1}
 @media print{.svbar{display:none}}</style>`);
 
+/* ========= ⭐ L150: تقاريري بالرئيسية =========
+   شريط صغير بالرئيسية (تحت التنبيهات) فيه التقارير المحفوظة، بضغطة بيروح على التقارير وبيعرضه. التقرير الشهري إله زر بلوحة «هالشهر». */
+A.svGo=id=>{go('reports');setTimeout(()=>{if(page==='reports')A.svOpen(id)},80)};
+const svDash=()=>{const L=svL(),ex='';if(!L.length&&!ex)return '';
+  return `<section class="svbar svdash"><b>⭐ تقاريري</b>${ex}${L.map(s=>`<span class="svc"><button type="button" class="svo" onclick="A.svGo('${s.id}')" title="${esc(svPerLbl(s.pk,s.rp||{})||'فترة ثابتة')}">${esc(s.n)}</button></span>`).join('')}<span style="flex:1"></span><button type="button" class="btn sec sm" onclick="go('reports')">${L.length?'كل التقارير ←':'⭐ احفظ تقاريرك ←'}</button></section>`};
+{const o=R.dash;R.dash=function(){const h=o.apply(this,arguments),b=svDash();if(!b)return h;const m=h.match(/^(?:\s*<div class="note[^"]*"[^>]*>[\s\S]*?<\/div>)*/);const k=m?m[0].length:0;return h.slice(0,k)+b+h.slice(k)}}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -7312,7 +7319,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L149';
+const APP_VER='L150';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
