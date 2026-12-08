@@ -7195,6 +7195,31 @@ function m6Mini(){if(typeof m12Data!=='function'||(lkOn('accounts')&&!pinOpen())
   return !m?h:i<0?h+m:h.slice(0,i)+m+h.slice(i)}}
 (function(){const st=document.createElement('style');st.textContent=`.m6{margin-top:10px;border-top:1px dashed var(--line,#ddd);padding-top:8px}.m6h{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-bottom:2px}.m6h span:first-child{font-weight:700}.m6h i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-inline-end:4px}.m6g:hover rect:first-child{fill:rgba(0,0,0,.05)}`;document.head.appendChild(st)})();
 
+/* ========= 📅 L159: سنة بسنة بصفحة الفرد =========
+   السنة المختارة مقابل اللي قبلها: المجموع، رسم شهري بعمودين (هالسنة/اللي قبلها)، وجدول البنود مع الفرق.
+   إذا السنة المختارة هي الحالية، المقارنة لنفس اليوم من السنة الماضية (عادلة). */
+function myData(id,y){y=+y;const cur=String(y)===today().slice(0,4),md=cur?today().slice(5):'12-31',T=memTx(id),in_=(t,yy)=>{const d=t.date||'';return d.startsWith(yy+'-')&&d.slice(5)<=md};
+  const A_=T.filter(t=>in_(t,y)),B_=T.filter(t=>in_(t,y-1)),ga=groupSum(A_,t=>t.cat||'بدون تصنيف',memAmt),gb=groupSum(B_,t=>t.cat||'بدون تصنيف',memAmt);
+  const mon=(L,i)=>sum(L.filter(t=>+(t.date||'').slice(5,7)===i+1),memAmt);
+  return{y,cur,md,a:sum(A_,memAmt),b:sum(B_,memAmt),na:A_.length,nb:B_.length,months:[...Array(12)].map((_,i)=>({a:mon(A_,i),b:mon(B_,i)})),
+    cats:[...new Set([...Object.keys(ga),...Object.keys(gb)])].map(k=>({k,a:ga[k]||0,b:gb[k]||0})).filter(x=>x.a>0.5||x.b>0.5).sort((x,z)=>z.a-x.a||z.b-x.b)}}
+function myPanel(p,y){const D=myData(p.id,y);if(D.b<0.5)return '';const y0=D.y-1,pc=Math.round((D.a-D.b)/D.b*100),cA='#7a1f3d',cB='#b9b9b9';
+  const mx=Math.max(1,...D.months.flatMap(m=>[m.a,m.b])),W=600,H=130,top=10,bot=18,ph=H-top-bot,gw=W/12,bw=Math.min(16,(gw-10)/2);let g='';
+  D.months.forEach((m,i)=>{const cx=W-(i+0.5)*gw;[[m.b,cB,0],[m.a,cA,1]].forEach(([v,c,j])=>{const h=v>0.5?Math.max(2,v/mx*ph):0;g+=`<rect x="${cx-bw+j*bw+1}" y="${top+ph-h}" width="${bw-2}" height="${h}" rx="2" fill="${c}"><title>${j?D.y:y0} · ${typeof MM_MON!=='undefined'?MM_MON[i]:i+1}: ${fmt(v,0)}</title></rect>`});
+    g+=`<text x="${cx}" y="${H-4}" font-size="10" text-anchor="middle" fill="#888">${i+1}</text>`});
+  const say=pc===0?'نفس السنة اللي قبلها':pc>0?`أكثر بـ <b class="neg">${pc}%</b> من ${y0}`:`أقل بـ <b class="pos">${-pc}%</b> من ${y0}`;
+  return `<section class="panel myp"><h3>📅 ${D.y} مقابل ${y0} <span class="mut" style="font-weight:400;font-size:12.5px">${D.cur?'لنفس اليوم ('+esc(D.md.split('-').reverse().join('/'))+')':'السنة كاملة'}</span></h3>
+   <div class="myk"><div><small>${D.y}</small><b>${fmt(D.a,0)} د</b><span class="mut">${D.na} حركة</span></div><div><small>${y0}</small><b>${fmt(D.b,0)} د</b><span class="mut">${D.nb} حركة</span></div><div><small>الفرق</small><b><bdi dir="ltr">${D.a-D.b>=0?'+':''}${fmt(D.a-D.b,0)}</bdi> د</b><span>${say}</span></div></div>
+   <div class="myl"><span><i style="background:${cA}"></i>${D.y}</span><span><i style="background:${cB}"></i>${y0}</span><span class="mut">حسب الشهر</span></div>
+   <svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;direction:ltr;max-width:${W}px;margin:0 auto" role="img" aria-label="${D.y} مقابل ${y0}">${g}</svg>
+   ${table([{l:'البند',f:x=>esc(x.k)},{l:String(D.y),n:1,f:x=>x.a?fmt(x.a,0):''},{l:String(y0),n:1,f:x=>x.b?fmt(x.b,0):''},{l:'الفرق',n:1,f:x=>mrCmp(x.a,x.b,false)}],D.cats,{actions:false,
+     foot:`<td><b>المجموع</b></td><td class="n"><b>${fmt(D.a,0)}</b></td><td class="n"><b>${fmt(D.b,0)}</b></td><td class="n">${mrCmp(D.a,D.b,false)}</td>`})}</section>`}
+{const o=memPage;memPage=function(p){const h=o.apply(this,arguments);if(!p||!p.fam)return h;
+  const yrs=[...new Set(memTx(p.id).map(t=>(t.date||'').slice(0,4)).concat(eduRows(p.id).filter(r=>r.k==='item').map(r=>(r.date||'').slice(0,4))).filter(Boolean))].sort().reverse(),cy=today().slice(0,4),y=ST.memY||(yrs.includes(cy)||!yrs.length?cy:yrs[0]);let m='';try{m=myPanel(p,y)}catch(e){}
+  if(!m)return h;const i=h.indexOf('<h3>📊 الشهري '),j=i<0?-1:h.indexOf('</section>',i);return j<0?h+m:h.slice(0,j+10)+m+h.slice(j+10)}}
+(function(){const st=document.createElement('style');st.textContent=`.myp{margin-top:12px}.myk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:6px 0 10px}.myk>div{background:var(--soft,rgba(0,0,0,.03));border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}.myk small{font-size:12px;opacity:.75}.myk b{font-size:17px}.myk span{font-size:12px}
+.myl{display:flex;gap:14px;font-size:12px;margin-bottom:2px}.myl i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:4px}`;document.head.appendChild(st)})();
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -7512,7 +7537,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L158';
+const APP_VER='L159';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
