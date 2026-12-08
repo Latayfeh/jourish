@@ -2422,7 +2422,7 @@ A.hmRep=mk=>{mk=hmOk(mk)?mk:hmKey();const f=mk+'-01',t=hmEnd(mk),pm=hmShift(mk,-
   /* التحويلات */
   const pend=S.transfers.filter(x=>['قيد التنفيذ','معلّق'].includes(x.status));
   const nod=[S.expenses,S.land,S.custody,S.vledger,S.transfers,S.bank,S.rentPays].reduce((n,a)=>n+(a||[]).filter(x=>!x.date).length,0);
-  const body=kp(kps)+`<div class="rpnote">${say.join(' ')}</div>`+mnHTML(mk,pm)+m12HTML(mk)+
+  const body=kp(kps)+`<div class="rpnote">${say.join(' ')}</div>`+mnHTML(mk,pm)+m12HTML(mk)+yyHTML(mk)+
    (cmpRows.length?'<h2>📊 مقارنة مع '+esc(pn)+'</h2>'+rt([{l:'البند',f:x=>x[0]},{l:esc(nm),n:1,f:x=>N(x[1])},{l:esc(pn),n:1,f:x=>N(x[2])},{l:'الفرق',n:1,f:x=>hmCmp(x[1],x[2],x[3])}],cmpRows):'')+
    '<h2>🧾 المصروف حسب البند</h2>'+rt([{l:'البند',f:x=>esc(x.k)},{l:esc(nm),n:1,f:x=>x.v?N(x.v):''},{l:'النسبة',n:1,f:x=>c.exp>0&&x.v?Math.round(x.v/c.exp*100)+'%':''},{l:esc(pn),n:1,f:x=>x.w?N(x.w):''},{l:'الفرق',n:1,f:x=>hmCmp(x.v,x.w,false)}],cats,
      `<td><b>المجموع</b></td><td class="n"><b>${N(c.exp)}</b></td><td></td><td class="n"><b>${N(p.exp)}</b></td><td class="n">${hmCmp(c.exp,p.exp,false)}</td>`)+
@@ -2561,6 +2561,25 @@ function m12HTML(mk){const D=m12Data(mk),mx=Math.max(1,...D.flatMap(d=>d.v));if(
   return `<h2>📈 آخر 12 شهر</h2><div class="m12" style="break-inside:avoid;page-break-inside:avoid"><div style="font-size:12px;margin:2px 0 6px">${leg}</div>
    <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block;direction:ltr" role="img" aria-label="رسم آخر 12 شهر">${g}</svg>
    <div class="mut" style="font-size:11.5px;margin-top:4px">المجموع: ${tot}</div></div>`}
+/* ========= 📅 v64: مقارنة سنة بسنة بالتقرير الشهري =========
+   نفس الشهر من السنة الماضية + من أول السنة لحد هالشهر مقابل نفس الفترة من السنة الماضية، وأكبر البنود.
+   إذا الشهر لسا ماشي، الشهر المقابل بينحسب لنفس اليوم (بالموقع الرسمي). بيستعمل M12_SER من رسم الـ12 شهر. */
+const YY_UP=[false,true];
+function yyData(mk){const ly=hmShift(mk,-12),cur=mk===today().slice(0,7),d=cur?+today().slice(8,10):31,y=+mk.slice(0,4),m=+mk.slice(5);
+  const K=(yr,i)=>yr+'-'+String(i).padStart(2,'0'),A=(k=>hmSum(k))(mk,31),B=(k=>hmSum(k))(ly,d);
+  const ya=[...Array(m)].map((_,i)=>(k=>hmSum(k))(K(y,i+1),31)),yb=[...Array(m)].map((_,i)=>(k=>hmSum(k))(K(y-1,i+1),i+1===m?d:31));
+  const v=(s,j)=>Math.max(0,M12_SER[j].f(s)||0),tot=(L,j)=>sum(L,s=>v(s,j)),cats=L=>{const o={};L.forEach(s=>Object.entries(s.cats||{}).forEach(([k,x])=>o[k]=(o[k]||0)+x));return o};
+  return{ly,cur,y,m,rows:M12_SER.map((x,j)=>({l:x.l,up:YY_UP[j],a:v(A,j),b:v(B,j),ya:tot(ya,j),yb:tot(yb,j)})),ca:cats(ya),cb:cats(yb)}}
+function yyHTML(mk){const D=yyData(mk),U=x=>fmt(x,0)+' ₪';if(!D.rows.some(r=>r.b>0.5||r.yb>0.5))return '';
+  const R_=D.rows.filter(r=>r.a>0.5||r.b>0.5||r.ya>0.5||r.yb>0.5),n1=esc(hmName(mk)),n0=esc(hmName(D.ly)),p1=D.m===1?n1:`كانون الثاني – ${n1}`;
+  const cats=[...new Set([...Object.keys(D.ca),...Object.keys(D.cb)])].map(k=>({k,a:D.ca[k]||0,b:D.cb[k]||0})).filter(x=>x.a>0.5||x.b>0.5).sort((x,z)=>z.a-x.a||z.b-x.b).slice(0,10);
+  const say=[],r0=R_[0];if(r0){const pc=r0.b>0.5?Math.round((r0.a-r0.b)/r0.b*100):null;if(pc!==null)say.push(`${esc(r0.l)} بـ${n1} ${pc===0?'نفس':pc>0?'أكثر بـ <b>'+pc+'%</b> من':'أقل بـ <b>'+(-pc)+'%</b> من'} ${n0}.`);
+    const pq=r0.yb>0.5?Math.round((r0.ya-r0.yb)/r0.yb*100):null;if(pq!==null&&D.m>1)say.push(`ومن أول السنة: ${pq===0?'نفس السنة الماضية':pq>0?'أكثر بـ <b>'+pq+'%</b>':'أقل بـ <b>'+(-pq)+'%</b>'}.`)}
+  if(D.cur)say.push('💡 الشهر لسا ماشي، فقارنّاه بنفس الفترة من السنة الماضية لحد نفس اليوم.');
+  return `<h2>📅 مقارنة مع السنة الماضية</h2>`+(say.length?`<div class="rpnote">${say.join(' ')}</div>`:'')+
+   rt([{l:'',f:r=>esc(r.l)},{l:n1,n:1,f:r=>U(r.a)},{l:n0,n:1,f:r=>U(r.b)},{l:'الفرق',n:1,f:r=>hmCmp(r.a,r.b,r.up)},{l:'من أول '+D.y,n:1,f:r=>U(r.ya)},{l:'نفس الفترة '+(D.y-1),n:1,f:r=>U(r.yb)},{l:'الفرق',n:1,f:r=>hmCmp(r.ya,r.yb,r.up)}],R_)+
+   (cats.length>1?`<h3 style="margin:12px 0 4px;font-size:14px">🧾 البنود من أول السنة <small class="mut" style="font-weight:400">(${p1} مقابل نفس الفترة ${D.y-1})</small></h3>`+
+    rt([{l:'البند',f:x=>esc(x.k)},{l:String(D.y),n:1,f:x=>x.a?U(x.a):''},{l:String(D.y-1),n:1,f:x=>x.b?U(x.b):''},{l:'الفرق',n:1,f:x=>hmCmp(x.a,x.b,false)}],cats):'')}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -2850,7 +2869,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v63';
+const APP_VER='v64';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
