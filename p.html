@@ -6889,19 +6889,20 @@ A.repMonth=mk=>{mk=mrOk(mk)?mk:mrKey();const nm=mrName(mk);
   const po=mrPct(c.out,p.out);if(po!==null&&Math.abs(po)>=15)say.push(`المصروف ${po>0?'زاد':'نقص'} <b>${Math.abs(po)}%</b> عن ${esc(pn)}.`);
   const top=Object.entries(c.cats).sort((a,b)=>b[1]-a[1])[0];if(top&&c.out>0)say.push(`أكبر بند: <b>${esc(top[0])}</b> (${Math.round(top[1]/c.out*100)}% من الطالع).`);
   if(D.late.length)say.push(`🏘 في <b>${D.late.length}</b> عقد إيجار متأخر.`);
+  {const ov=Object.keys(mbB()).filter(k=>+mbB()[k]>0&&(c.cats[k]||0)>+mbB()[k]);if(ov.length)say.push(`🎯 تعدّيت الميزانية بـ <b>${ov.length}</b> بند: ${ov.map(esc).join('، ')}.`)}
   if(D.deps.length)say.push(`🏧 في <b>${D.deps.length}</b> وديعة بتستحق الشهر الجاي.`);
   if(D.cur)say.push('💡 هالشهر لسا ما خلص، فالأرقام لحد اليوم.');
   const dNet=D.netE!=null&&D.netS!=null?D.netE-D.netS:null;
   const kps=[['📥 دخل حساباتك',A_(c.inn)],['📤 طلع منها',A_(c.out)],['⚖️ الفرق',`<bdi dir="ltr">${fmt(c.net,0)}</bdi> د`],['🏘 إيجارات مقبوضة',A_(rentAED)],
     ...(D.netE!=null?[['📈 صافي الثروة '+(D.cur?'اليوم':'آخر الشهر'),A_(D.netE)]]:[]),...(dNet!=null?[['التغيّر عن '+pn,`<bdi dir="ltr">${dNet>=0?'+':''}${fmt(dNet,0)}</bdi> د`]]:[]),['عدد الحركات',D.n]];
-  const cats=[...new Set([...Object.keys(c.cats),...Object.keys(p.cats)])].map(k=>({k,v:c.cats[k]||0,w:p.cats[k]||0})).filter(x=>x.v>0.5||x.w>0.5).sort((a,b)=>b.v-a.v||b.w-a.w);
+  const cats=[...new Set([...Object.keys(c.cats),...Object.keys(p.cats),...Object.keys(mbB())])].map(k=>({k,v:c.cats[k]||0,w:p.cats[k]||0})).filter(x=>x.v>0.5||x.w>0.5||+mbB()[x.k]>0).sort((a,b)=>b.v-a.v||b.w-a.w);
   const body=kp(kps)+`<div class="rpnote">${say.join(' ')}</div>`+
    '<h2>📊 مقارنة مع '+esc(pn)+'</h2>'+rt([{l:'البند',f:x=>x[0]},{l:esc(nm),n:1,f:x=>A_(x[1])},{l:esc(pn),n:1,f:x=>A_(x[2])},{l:'الفرق',n:1,f:x=>mrCmp(x[1],x[2],x[3])}],
      [['📥 دخل حساباتك',c.inn,p.inn,true],['📤 طلع منها',c.out,p.out,false],['⚖️ الفرق',c.net,p.net,true]])+
    '<h2>🏦 الحسابات: أول الشهر وآخره</h2>'+rt([{l:'الحساب',f:x=>esc(accFull(x.a))},{l:'أول الشهر',n:1,f:x=>fmt(x.ob)},{l:'وارد',n:1,f:x=>x.inn?fmt(x.inn):''},{l:'صادر',n:1,f:x=>x.out?fmt(x.out):''},{l:'آخر الشهر',n:1,f:x=>`<b>${fmt(x.cb)}</b>`},{l:'≈ درهم',n:1,f:x=>fmt(toAED(x.cb,x.a.cur),0)}],D.accs,
      `<td colspan="5"><b>مجموع السيولة بالدرهم</b> <small class="mut">(أول الشهر ${fmt(sum(D.accs,x=>toAED(x.ob,x.a.cur)),0)})</small></td><td class="n"><b>${fmt(sum(D.accs,x=>toAED(x.cb,x.a.cur)),0)}</b></td>`)+
-   '<h2>🧾 الطالع حسب البند</h2>'+rt([{l:'البند',f:x=>esc(x.k)},{l:esc(nm),n:1,f:x=>x.v?A_(x.v):''},{l:'النسبة',n:1,f:x=>c.out>0&&x.v?Math.round(x.v/c.out*100)+'%':''},{l:esc(pn),n:1,f:x=>x.w?A_(x.w):''},{l:'الفرق',n:1,f:x=>mrCmp(x.v,x.w,false)}],cats,
-     `<td><b>المجموع</b></td><td class="n"><b>${A_(c.out)}</b></td><td></td><td class="n"><b>${A_(p.out)}</b></td><td class="n">${mrCmp(c.out,p.out,false)}</td>`)+
+   '<h2>🧾 الطالع حسب البند</h2>'+rt([{l:'البند',f:x=>esc(x.k)},{l:esc(nm),n:1,f:x=>x.v?A_(x.v):''},{l:'النسبة',n:1,f:x=>c.out>0&&x.v?Math.round(x.v/c.out*100)+'%':''},{l:esc(pn),n:1,f:x=>x.w?A_(x.w):''},{l:'الفرق',n:1,f:x=>mrCmp(x.v,x.w,false)},...mbCols()],cats,
+     `<td><b>المجموع</b></td><td class="n"><b>${A_(c.out)}</b></td><td></td><td class="n"><b>${A_(p.out)}</b></td><td class="n">${mrCmp(c.out,p.out,false)}</td>${mbFoot()}`)+
    '<h2>💸 أكبر 10 دفعات</h2>'+rt([{l:'التاريخ',f:x=>esc(x.t.date)},{l:'التفاصيل',f:x=>esc(x.t.desc||x.t.cat||tyL(x.t.type))},{l:'لمين',f:x=>esc(x.t.to?legName(x.t.to):(x.t.cat||''))},{l:'من حساب',f:x=>esc(legName(x.t.frm))},{l:'المبلغ',n:1,f:x=>fmt(+x.t.frm.amt)+' '+esc(x.t.frm.cur)},{l:'≈ درهم',n:1,f:x=>fmt(x.aed,0)}],D.big)+
    (D.rents.length||S.leases.length?'<h2>🏘 الإيجارات المقبوضة</h2>'+rt([{l:'التاريخ',f:x=>esc(x.t.date)},{l:'العقار / المستأجر',f:x=>esc(x.what)},{l:'وين وصل',f:x=>esc(x.where)},{l:'المبلغ',n:1,f:x=>fmt(x.amt)+' '+esc(x.cur)},{l:'≈ درهم',n:1,f:x=>fmt(x.aed,0)}],D.rents,
      D.rents.length?`<td colspan="4"><b>المجموع</b></td><td class="n"><b>${fmt(rentAED,0)}</b></td>`:''):'')+
@@ -6936,6 +6937,40 @@ const mcState=mk=>{if(mk>=today().slice(0,7))return '<div class="mcst mut">📅 
 {const o=getAlerts;getAlerts=function(){const al=o.apply(this,arguments);mcOpen().slice(0,3).forEach(k=>al.push({lvl:'',msg:'📅 راجع تقرير '+mrName(k)+' وعلّمه «تمت المراجعة»',act:"A.mcGo('"+k+"')"}));return al}}
 document.head.insertAdjacentHTML('beforeend',`<style>.mcnote{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .mcst{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 2px;padding:8px 12px;border-radius:10px;border:1px dashed var(--line);font-size:13px}.mcst.ok{border-style:solid;border-color:color-mix(in srgb,var(--pos,#2b8a3e) 45%,transparent);background:color-mix(in srgb,var(--pos,#2b8a3e) 8%,transparent)}</style>`);
+
+/* ========= 🎯 L148: ميزانية شهرية للبنود =========
+   حد شهري (بالدرهم) لكل بند مصروف. لوحة بالرئيسية فيها قديش صرفت من كل بند هالشهر، ووين المفروض تكون حسب أيام الشهر،
+   وتنبيه بالجرس لما تقرب (85%) أو تتعدّى. وبالتقرير الشهري عمود الميزانية والباقي. البنود نفس بنود «هالشهر» (monthSum). */
+const mbB=()=>{if(!S.mBud||typeof S.mBud!=='object'||Array.isArray(S.mBud))S.mBud={};return S.mBud};
+const mbAvg=n=>{const now=today().slice(0,7),o={};for(let i=1;i<=n;i++){const c=monthSum(mrShift(now,-i),31).cats;for(const k in c)o[k]=(o[k]||0)+c[k]/n}return o};
+function mbRows(mk){const B=mbB(),c=monthSum(mk,31).cats;return Object.keys(B).filter(k=>+B[k]>0).map(k=>{const lim=+B[k],sp=c[k]||0;return{k,lim,sp,left:lim-sp,pc:sp/lim*100}}).sort((a,b)=>b.pc-a.pc)}
+const mbDays=mk=>new Date(+mk.slice(0,4),+mk.slice(5,7),0).getDate();
+/* المعدّل اليومي: إذا كمل الشهر بنفس السرعة قديش رح يصير */
+const mbPace=(r,mk)=>{const d=new Date().getDate(),D=mbDays(mk);return d>=5&&d<D?r.sp/d*D:null};
+A.mbEdit=async()=>{const B=mbB(),av=mbAvg(3),ks=[...new Set([...Object.keys(B),...Object.keys(av),...(cfgS().cats||[])])].filter(Boolean).sort((a,b)=>(av[b]||0)-(av[a]||0)||a.localeCompare(b,'ar'));
+  if(!ks.length)return info('ما في بنود مصروف لسا. سجّل مصاريف بتصنيف وبعدين ارجع هون.');
+  const F=ks.map((k,i)=>({k:'b'+i,l:k+(av[k]>0.5?` · معدّلك ${fmt(av[k],0)} د`:''),t:'number',v:+B[k]>0?B[k]:'',ph:av[k]>0.5?String(Math.ceil(av[k]/50)*50):'بدون حد'}));
+  const r=await askForm('🎯 الميزانية الشهرية للبنود (بالدرهم)',F,{ok:'حفظ الميزانية',note:'اكتب الحد الشهري لكل بند بدك تراقبه، واترك الباقي فاضي. الرقم الرمادي اقتراح حسب معدّل آخر 3 شهور.'});if(!r)return;
+  ks.forEach((k,i)=>{const v=num(r['b'+i]);if(v>0)B[k]=Math.round(v*100)/100;else delete B[k]});save();render();toast('✓ انحفظت الميزانية')};
+function mbPanel(){const mk=today().slice(0,7),R_=mbRows(mk);
+  if(!R_.length)return `<section class="panel mbp"><h3>🎯 ميزانية الشهر</h3><div class="mut" style="font-size:13px;line-height:1.7">حط حد شهري لكل بند (بقالة، سيارة، مدارس…) وبيبيّنلك قديش صرفت منه وقديش باقي.</div><button class="btn sm" type="button" onclick="A.mbEdit()" style="margin-top:8px">🎯 حط ميزانية</button></section>`;
+  const d=new Date().getDate(),D=mbDays(mk),tl=sum(R_,r=>r.lim),ts=sum(R_,r=>r.sp);
+  return `<section class="panel mbp"><h3>🎯 ميزانية الشهر <span class="mut" style="font-weight:400;font-size:12.5px">صرفت ${fmt(ts,0)} من ${fmt(tl,0)} د</span><button class="btn sec sm" type="button" onclick="A.mbEdit()" style="float:left">✏️ عدّل</button></h3>
+   ${R_.map(r=>{const p=mbPace(r,mk),cls=r.pc>=100?'over':r.pc>=85||(p&&p>r.lim*1.05)?'near':'';
+     return `<div class="mbr ${cls}"><div class="mbt"><span>${esc(r.k)}</span><b>${fmt(r.sp,0)} <small class="mut">/ ${fmt(r.lim,0)} د</small></b></div><div class="mbbar" title="${Math.round(r.pc)}%"><i style="width:${Math.min(r.pc,100)}%"></i><u style="right:${d/D*100}%" title="وين المفروض تكون اليوم"></u></div>
+      <small>${r.left>=0?'باقي '+fmt(r.left,0)+' د':'⚠️ تعدّيت بـ '+fmt(-r.left,0)+' د'}${p&&r.left>=0&&p>r.lim*1.05?` · بهالسرعة رح توصل ${fmt(p,0)} د`:''}</small></div>`}).join('')}
+   <div class="mut" style="font-size:11.5px;margin-top:6px">الخط الصغير عالشريط = وين المفروض تكون حسب أيام الشهر (${d} من ${D}).</div></section>`}
+{const o=monthPanel;monthPanel=function(){return o.apply(this,arguments)+mbPanel()}}
+{const o=getAlerts;getAlerts=function(){const al=o.apply(this,arguments);try{mbRows(today().slice(0,7)).forEach(r=>{if(r.pc>=100)al.push({lvl:'bad',msg:`🎯 تعدّيت ميزانية «${r.k}» هالشهر بـ ${fmt(-r.left,0)} د`,act:"go('dash')"});else if(r.pc>=85)al.push({lvl:'',msg:`🎯 صرفت ${Math.round(r.pc)}% من ميزانية «${r.k}» هالشهر`,act:"go('dash')"})})}catch(e){}return al}}
+/* بالتقرير الشهري */
+const mbCols=()=>Object.keys(mbB()).length?[{l:'الميزانية',n:1,f:x=>+mbB()[x.k]>0?fmt(+mbB()[x.k],0):''},{l:'الباقي',n:1,f:x=>{const l=+mbB()[x.k];if(!(l>0))return '';const r=l-x.v;return `<span class="${r<0?'neg':'pos'}">${r<0?'تعدّى '+fmt(-r,0):fmt(r,0)}</span>`}}]:[];
+const mbFoot=v=>{const B=mbB(),ks=Object.keys(B);if(!ks.length)return '';const tl=sum(ks,k=>+B[k]||0);return `<td class="n"><b>${fmt(tl,0)}</b></td><td></td>`};
+document.head.insertAdjacentHTML('beforeend',`<style>
+.mbp h3{overflow:hidden}.mbr{margin:10px 0 2px}.mbt{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}
+.mbbar{position:relative;height:9px;border-radius:99px;background:color-mix(in srgb,var(--mut) 18%,transparent);margin:5px 0 3px;overflow:visible}
+.mbbar i{display:block;height:100%;border-radius:99px;background:var(--pos,#2b8a3e)}.mbbar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--txt,#333);opacity:.45;border-radius:2px}
+.mbr.near .mbbar i{background:#e67700}.mbr.over .mbbar i{background:var(--neg,#e03131)}.mbr small{font-size:12px;color:var(--mut)}.mbr.over small{color:var(--neg,#e03131)}
+</style>`);
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7254,7 +7289,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L147';
+const APP_VER='L148';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
