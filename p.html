@@ -6735,7 +6735,7 @@ function mlApply(){const u=myLogo();
   const b=document.querySelector('#nav .brand>i');if(b){const im=b.querySelector('img');if(u&&(!im||im.getAttribute('src')!==u)){b.classList.add('mlg');b.innerHTML=`<img src="${u}" alt="">`}else if(!u&&im){b.classList.remove('mlg');b.textContent='ج'}}
   document.querySelectorAll('h1.sitenm').forEach(h=>{const p=h.previousElementSibling,has=p&&p.classList.contains('mlgin');if(has&&!u)p.remove();if(u&&!has)h.insertAdjacentHTML('beforebegin',`<img class="mlgin" src="${u}" alt="">`);else if(u&&has&&p.src!==u)p.src=u});
   const c=$('#crumb'),tp=document.querySelector('.top>.mlgtop');if(c&&u&&!tp)c.insertAdjacentHTML('beforebegin',`<img class="mlgtop" src="${u}" alt="الرئيسية" title="الرئيسية" data-a="go" data-v="dash">`);else if(tp&&!u)tp.remove();else if(tp&&tp.getAttribute('src')!==u)tp.src=u;
-  document.querySelectorAll('.paper .hd h1').forEach(h=>{const has=h.querySelector('.mlgp');if(u&&!has)h.insertAdjacentHTML('afterbegin',`<img class="mlgp" src="${u}" alt="">`);if(!u&&has)has.remove()});
+  document.querySelectorAll('.paper .hd h1').forEach(h=>{const bx=h.parentElement,has=bx.querySelector(':scope>.mlgp');if(u&&!has)bx.insertAdjacentHTML('afterbegin',`<img class="mlgp" src="${u}" alt="">`);if(!u&&has)has.remove()});
   document.querySelectorAll('link[rel=icon]').forEach(l=>{const w=u||'life-192.png';if(l.getAttribute('href')!==w)l.setAttribute('href',w)})}
 {const o=render;render=function(){const r=o.apply(this,arguments);try{mlApply()}catch(e){}return r}}
 {const o=repWin;repWin=function(){const oh=repHead;if(repHead==='Jourish Life')repHead=siteNm();let r;try{r=o.apply(this,arguments)}finally{repHead=oh}try{mlApply()}catch(e){}return r}}
@@ -6762,7 +6762,17 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #nav .brand>i.mlg{background:none;width:38px;height:42px;border-radius:0}#nav .brand>i.mlg img{width:100%;height:100%;object-fit:contain}
 .mlgin{display:block;margin:0 auto 10px;max-height:110px;max-width:70%;object-fit:contain}
 .top>.mlgtop{height:44px;width:auto;max-width:70px;object-fit:contain;cursor:pointer;flex:none}@media(max-width:700px){.top>.mlgtop{display:none}}
-.paper .hd h1:has(.mlgp)::before{display:none}.paper .hd h1 .mlgp{height:52px;width:auto;vertical-align:middle;margin-inline-end:10px}
+.paper .hd:has(.mlgp){align-items:center;padding:20px 30px 22px}
+.paper .hd:has(.mlgp)::after{background:linear-gradient(90deg,#8a6116,#e9c96a,#f6e3a0,#c9a227,#7a1f33)}
+.paper .hd>div:has(>.mlgp){display:grid;grid-template-columns:auto 1fr;column-gap:22px;align-items:center;flex:1;min-width:0}
+.paper .hd .mlgp{grid-column:1;grid-row:1/span 4;height:120px;width:auto;max-width:150px;object-fit:contain;filter:drop-shadow(0 3px 8px rgba(0,0,0,.4))}
+.paper .hd>div:has(>.mlgp)>:not(.mlgp){grid-column:2}
+.paper .hd>div:has(>.mlgp) h1{display:block;font-size:15px;font-weight:600;color:#ecd07a;letter-spacing:.4px;padding:0 0 7px;margin:0 0 8px;border-bottom:1px solid rgba(236,208,122,.3)}
+.paper .hd>div:has(>.mlgp) h1::before{display:none}
+.paper .hd>div:has(>.mlgp)>div:first-of-type b{font-size:27px;line-height:1.3}
+.paper .hd>div:has(>.mlgp)>div{font-size:12.5px}
+.paper .hd:has(.mlgp)>div:last-child{align-self:flex-end;border-color:rgba(236,208,122,.35)}
+@media(max-width:600px){.paper .hd .mlgp{height:84px}.paper .hd>div:has(>.mlgp)>div:first-of-type b{font-size:21px}}
 .mlset{display:flex;gap:10px;flex-wrap:wrap}.mlpv{width:120px;height:120px;border:1px solid var(--line);border-radius:14px;display:grid;place-items:center;background:#fff;padding:8px}.mlpv.dk{background:#1c1b22}.mlpv img{max-width:100%;max-height:100%;object-fit:contain}
 </style>`);
 
@@ -7083,7 +7093,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L141';
+const APP_VER='L142';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
