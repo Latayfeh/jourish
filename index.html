@@ -2331,6 +2331,52 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .rpprev{margin-top:12px}.rpprev .paper{max-width:none;margin:0}.rpnote{margin:8px 0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--pri) 10%,transparent);font-size:13px;line-height:1.7}
 @media(max-width:600px){.rpdt{flex-direction:column;align-items:stretch}.rpar{display:none}}
 </style>`);
+/* ========= 🩺 v55: فحص صحة البيانات بالحبايل ========= */
+const HC_LV={bad:['🔴','لازم تتصلح'],warn:['🟠','تنبيه'],info:['🔵','ملاحظة']};
+const HC_C={expenses:'🧾 مصروف',land:'🌍 ثمن أرض',custody:'🤝 عهدة',vledger:'👷 حساب معلم',transfers:'🏦 تحويل',bank:'🏛 حركة بنك',rentPays:'🏪 دفعة إيجار'};
+const hcIgn=()=>S.hcIgn=Array.isArray(S.hcIgn)?S.hcIgn:[];
+const hcAmtOf=(c,x)=>c==='vledger'?(+x.owed||0)+(+x.paid||0):c==='transfers'?(+x.sent||0):(+x.amt||0);
+const hcWho=(c,x)=>c==='bank'?accOf(x.acc).name||'':c==='vledger'?(S.vendors.find(v=>v.id===x.vendor)||{}).name||'':c==='custody'?x.custodian||'':c==='rentPays'?(S.rent.find(r=>r.id===x.tenant)||{}).name||'':c==='transfers'?(x.toPerson||''):'';
+const hcRow=(c,x)=>`${HC_C[c]}: <b>${esc(x.date||'بدون تاريخ')}</b> · ${esc(x.desc||x.party||'')}${hcWho(c,x)?' · '+esc(hcWho(c,x)):''} · ${fmt(hcAmtOf(c,x))}`;
+const hcEd=(c,id)=>`<button class="btn sm" type="button" data-a="edit" data-t="${c}" data-id="${id}">✏️ افتح وصلّح</button>`;
+function hcRun(){const L=[],add=(lv,g,k,msg,act)=>L.push({lv,g,k,msg,act:act||''}),T=today(),links={};
+  Object.keys(HC_C).forEach(c=>(S[c]||[]).forEach(x=>{
+    if(!x.date)add('bad','التواريخ والمبالغ','nd:'+x.id,'قيد <b>بدون تاريخ</b> — ما بيطلع بكشوف الفترات: '+hcRow(c,x),hcEd(c,x.id));
+    else if(x.date>T)add('warn','التواريخ والمبالغ','fu:'+x.id,'قيد <b>بتاريخ بالمستقبل</b>: '+hcRow(c,x),hcEd(c,x.id));
+    if(!hcAmtOf(c,x))add('bad','التواريخ والمبالغ','za:'+x.id,'قيد <b>مبلغه صفر أو فاضي</b>: '+hcRow(c,x),hcEd(c,x.id));
+    if(x.link)(links[x.link]=links[x.link]||[]).push([c,x])}));
+  /* ربط ناقص */
+  (S.bank||[]).forEach(m=>{if(!accOf(m.acc).id)add('bad','الربط','ba:'+m.id,'حركة بنك على <b>حساب انحذف</b>: '+hcRow('bank',m),hcEd('bank',m.id));if(m.type==='xfer'&&!accOf(m.toAcc).id)add('bad','الربط','bt:'+m.id,'تحويل بين حساباتك <b>بدون حساب مستلم</b>: '+hcRow('bank',m),hcEd('bank',m.id))});
+  (S.vledger||[]).forEach(x=>{if(!S.vendors.some(v=>v.id===x.vendor))add('bad','الربط','vv:'+x.id,'حركة على <b>حساب معلم انحذف</b>: '+hcRow('vledger',x),hcEd('vledger',x.id))});
+  (S.rentPays||[]).forEach(p=>{if(!S.rent.some(r=>r.id===p.tenant))add('bad','الربط','rt:'+p.id,'دفعة إيجار <b>لمستأجر انحذف</b>: '+hcRow('rentPays',p),hcEd('rentPays',p.id))});
+  (S.custody||[]).forEach(x=>{if(x.custodian&&!cfgS().custodians.includes(x.custodian))add('warn','الربط','cu:'+x.id,`عهدة باسم <b>«${esc(x.custodian)}»</b> مش موجود بقائمة الأمناء: `+hcRow('custody',x),hcEd('custody',x.id))});
+  [...(S.expenses||[]),...(S.custody||[]),...(S.vledger||[])].forEach(x=>{if(x.phase&&!PH().some(p=>p.id===x.phase))add('warn','الربط','ph:'+x.id,'قيد على <b>مرحلة انحذفت</b>: '+esc(x.date||'')+' · '+esc(x.desc||'')+' · '+fmt(hcAmtOf('expenses',x)||hcAmtOf('vledger',x)),'')});
+  Object.entries(links).forEach(([lk,g])=>{if(g.length===1){const [c,x]=g[0];add('info','الربط','lk:'+lk,'قيد كان مربوط بقيد ثاني (دفعة لمعلم / من البنك / من عهدة) و<b>الطرف الثاني انحذف</b>: '+hcRow(c,x),hcEd(c,x.id))}});
+  /* المكرر */
+  Object.keys(HC_C).forEach(c=>{const by={};(S[c]||[]).forEach(x=>{if(!x.date||x.link)return;const k=[x.date,hcAmtOf(c,x),nz(x.desc||''),x.acc||x.vendor||x.custodian||x.tenant||'',x.type||''].join('~');(by[k]=by[k]||[]).push(x)});
+    Object.values(by).filter(g=>g.length>1).forEach(g=>add('warn','المكرر','du:'+g.map(x=>x.id).sort().join(','),`<b>${g.length} قيود متطابقة</b> (ممكن مكررة): `+hcRow(c,g[0]),g.map((x,i)=>`<button class="btn sec sm" type="button" data-a="edit" data-t="${c}" data-id="${x.id}">افتح ${i+1}</button>`).join('')))});
+  /* الأرصدة */
+  ACC().forEach(a=>{const b=accBal(a.id);if(b<-0.5)add('warn','الأرصدة','nb:'+a.id,`حساب البنك <b>${esc(a.name)}</b> رصيده سالب: ${fmt(b)} ${esc(a.cur||'')} — غالباً في إيداع ناقص.`,`<button class="btn sm" type="button" onclick="ST.acc='${a.id}';go('bank')">🏛 افتح الحساب</button>`)});
+  cfgS().custodians.forEach(n=>{const b=custBal(n);if(b<-0.5)add('warn','الأرصدة','nc:'+n,`عهدة <b>${esc(n)}</b> رصيدها سالب: ${fmt(b)} ₪ — يعني صرف أكثر من اللي استلمه، غالباً في استلام مش مسجل.`,`<button class="btn sm" type="button" onclick="ST.cust=${esc(JSON.stringify(n))};go('custody')">🤝 افتح العهدة</button>`)});
+  /* التحويلات والإيجارات */
+  const old=new Date(Date.now()-14*864e5).toISOString().slice(0,10);
+  (S.transfers||[]).forEach(x=>{if(['قيد التنفيذ','معلّق'].includes(x.status)&&x.date&&x.date<old)add('info','التحويلات والإيجارات','ts:'+x.id,`تحويل حالته <b>«${esc(x.status)}»</b> من أكثر من أسبوعين: `+hcRow('transfers',x),hcEd('transfers',x.id))});
+  (S.rent||[]).forEach(r=>{if(r.end&&r.end<T&&r.status!=='منهي')add('warn','التحويلات والإيجارات','re:'+r.id,`عقد إيجار <b>خلص</b> (${esc(r.end)}) وحالته لسا «${esc(r.status||'فعال')}»: ${esc(r.name||'')} – محل ${esc(r.shop||'')}`,hcEd('rent',r.id))});
+  const ig=new Set(hcIgn());return{all:L,list:L.filter(x=>!ig.has(x.k)),nIg:L.filter(x=>ig.has(x.k)).length}}
+A.hcIgn=k=>{hcIgn().push(k);save();render();toast('✓ انشالت من القائمة',()=>{S.hcIgn=hcIgn().filter(x=>x!==k);save();render()})};
+A.hcUnIgn=()=>{const o=hcIgn().slice();S.hcIgn=[];save();render();toast('رجعت كل الملاحظات',()=>{S.hcIgn=o;save();render()})};
+R.health=()=>{const R_=hcRun(),L=R_.list,n=lv=>L.filter(x=>x.lv===lv).length,gs=[...new Set(L.map(x=>x.g))],kb=(lv)=>`<div class="hck ${lv}"><small>${HC_LV[lv][0]} ${HC_LV[lv][1]}</small><b>${n(lv)}</b></div>`;
+  return `<section class="panel hchd"><div><h3>🩺 فحص صحة البيانات</h3><div class="mut" style="font-size:12.5px">بيفحص المصاريف والعُهد والمعلمين والبنك والتحويلات والإيجارات، وبيطلعلك اللي ممكن يلخبط الأرصدة أو الكشوف.</div></div></section>
+   <div class="hcks">${kb('bad')}${kb('warn')}${kb('info')}</div>
+   ${L.length?gs.map(g=>`<section class="panel" style="margin-top:12px"><h3>${esc(g)} <span class="mut" style="font-weight:400">(${L.filter(x=>x.g===g).length})</span></h3>${L.filter(x=>x.g===g).sort((a,b)=>'bad warn info'.indexOf(a.lv)-'bad warn info'.indexOf(b.lv)).map(x=>`<div class="hcr ${x.lv}"><span class="hci" title="${HC_LV[x.lv][1]}">${HC_LV[x.lv][0]}</span><div class="hcm">${x.msg}</div><div class="hca">${x.act}<button class="btn sec sm" type="button" onclick="A.hcIgn('${x.k}')" title="مش مشكلة، شيلها من القائمة">✓ تمام هيك</button></div></div>`).join('')}</section>`).join('')
+   :'<section class="panel" style="margin-top:12px;text-align:center;padding:30px"><div style="font-size:40px">✅</div><b>كل إشي سليم</b><div class="mut">ما لقينا مشاكل بالبيانات.</div></section>'}
+   ${R_.nIg?`<div class="mut" style="margin-top:10px;font-size:12.5px">${R_.nIg} ملاحظة علّمتها «تمام هيك» ومخفية. <a class="lnk" onclick="A.hcUnIgn()">رجّعهم</a></div>`:''}`};
+PAGES.push(['health','🩺 فحص البيانات']);{const g=NAVG.find(x=>x[1].includes('settings'));if(g)g[1].splice(g[1].indexOf('settings'),0,'health')}
+{const o=R.dash;R.dash=(...a)=>{const h=o(...a);let n=0;try{n=hcRun().list.filter(x=>x.lv==='bad').length}catch(e){}
+  return n?`<div class="note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">🩺 في <b>${n}</b> مشكلة بالبيانات ممكن تلخبط الأرصدة.<span style="flex:1"></span><button class="btn sm" type="button" onclick="go('health')">افتح الفحص</button></div>`+h:h}}
+document.head.insertAdjacentHTML('beforeend',`<style>.hchd h3{margin:0 0 4px}.hcks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}.hck{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 14px}.hck small{display:block;color:var(--mut);font-size:12.5px}.hck b{font-size:24px}.hck.bad b{color:var(--neg,#e03131)}.hck.warn b{color:#e67700}.hck.info b{color:var(--pri)}
+.hcr{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}.hcr:last-child{border-bottom:0}.hci{font-size:15px}.hcm{font-size:13.5px;line-height:1.7}.hca{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:700px){.hcr{grid-template-columns:22px 1fr}.hca{grid-column:2;justify-content:flex-start}}</style>`);
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -2620,7 +2666,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v54';
+const APP_VER='v55';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
