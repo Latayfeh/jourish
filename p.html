@@ -7068,6 +7068,40 @@ A.dcDel=async id=>{const d=S.docs.find(x=>x.id===id);if(!d)return;const L=attsOf
   return `<span class="dcact" onclick="event.stopPropagation()">${o(d)}${has&&MODE==='dbx'?`<button type="button" class="attb" title="إضافة صورة ثانية" onclick="A.attAdd('docs','${d.id}')">＋</button>`:''}<button type="button" class="attb del" title="حذف الوثيقة" aria-label="حذف وثيقة ${esc(d.type||'')}" onclick="A.dcDel('${d.id}')">🗑<i> حذف</i></button></span>`}}
 document.head.insertAdjacentHTML('beforeend',`<style>.dcact{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}.dcact .attb{font-size:13px;padding:5px 9px}.dcact .attb.del{color:var(--neg,#e03131);border-color:color-mix(in srgb,var(--neg,#e03131) 35%,var(--line))}@media(max-width:700px){.dcact .attb i{display:none}}</style>`);
 
+/* ========= 🗄 L154: أرشيف التقارير الشهرية =========
+   لما تعلّم شهر «✅ تمت المراجعة» بتنحفظ نسخة من تقريره الشهري متل ما هو هداك اليوم (مشفّرة مع بياناتك)، حتى لو تعدّلت البيانات بعدين.
+   قائمة «🗄 الأرشيف» بصفحة التقارير: عرض أي شهر مؤرشف، طباعة / حفظ PDF، أو حذف النسخة. «↩ تراجع» عن المراجعة بيشيل النسخة. */
+const maMap=()=>{if(!S.mArch||typeof S.mArch!=='object'||Array.isArray(S.mArch))S.mArch={};return S.mArch};
+function maCap(mk){let out=null;const o=repWin,sv=ST.rp,sc=ST.ctry,sp=ST.ph;repWin=(t,s,b)=>{out={t,s,b}};
+  try{ST.rp={...(sv||{}),type:'month',mon:mk};ST.ctry='';if(sp!==undefined)ST.ph='';A.repMonth(mk)}catch(e){out=null}finally{repWin=o;ST.rp=sv;ST.ctry=sc;if(sp!==undefined)ST.ph=sp}
+  if(!out||/الحسابات مقفولة/.test(out.b))return null;out.b=String(out.b).replace(/>\s+</g,'><').replace(/\s{2,}/g,' ');return out}
+const maSave=mk=>{const c=maCap(mk);if(!c)return false;maMap()[mk]={d:today(),t:c.t,s:c.s,b:c.b};return true};
+{const o=A.mcDone;A.mcDone=mk=>{const had=mcMap()[mk];o(mk);if(!had&&mcMap()[mk]&&maSave(mk)){save();render()}}}
+{const o=A.mcUndo;A.mcUndo=mk=>{if(maMap()[mk])delete maMap()[mk];o(mk)}}
+A.maView=(mk,pr)=>{const a=maMap()[mk];if(!a)return;dlgClose();
+  repWin(a.t,(a.s?a.s+' | ':'')+'🗄 نسخة مؤرشفة بتاريخ '+a.d,`<div class="rpnote">🗄 هاي النسخة متل ما كان التقرير يوم المراجعة (${esc(a.d)}). إذا تعدّلت بيانات الشهر بعدها، التقرير الحالي ممكن يختلف عنها.</div>`+a.b);
+  if(pr)setTimeout(()=>A.repPrint(),80)};
+A.maRe=async mk=>{if(!(await ask(`تعيد أرشفة ${mrName(mk)} من البيانات الحالية؟ النسخة القديمة بتنستبدل.`,{title:'🗄 تحديث النسخة',ok:'حدّثها'})))return;if(maSave(mk)){save();toast('✓ تحدّثت النسخة')}else toast('ما قدرنا نجهّز التقرير (يمكن الحسابات مقفولة)',null,1);A.maList()};
+A.maDel=async mk=>{if(!(await ask(`حذف النسخة المؤرشفة لـ ${mrName(mk)}؟ البيانات نفسها ما بتنحذف، بس الصورة المحفوظة للتقرير.`,{title:'🗑 حذف من الأرشيف',ok:'حذف',danger:true})))return;delete maMap()[mk];save();render();A.maList()};
+A.maList=()=>{const ks=Object.keys(maMap()).sort().reverse();UI.res=null;
+  dlg(`<div class="dhd"><h3>🗄 أرشيف التقارير الشهرية</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <div class="mut" style="font-size:12.5px;margin-bottom:8px">كل شهر بتعلّمه «✅ تمت المراجعة» بتنحفظ نسخة من تقريره هون. للـ PDF: اضغط «🖨 PDF» واختار «حفظ كـ PDF» من نافذة الطباعة.</div>
+   ${ks.length?ks.map(k=>{const a=maMap()[k];return `<div class="marw"><div><b>${esc(mrName(k))}</b><small class="mut">انأرشف ${esc(a.d)}${mnMap()[k]?' · 📝 '+esc(mnMap()[k]):''}</small></div><span class="attgrp"><button type="button" class="attb" onclick="A.maView('${k}')">👁<i> عرض</i></button><button type="button" class="attb" onclick="A.maView('${k}',1)">🖨<i> PDF</i></button><button type="button" class="attb" title="أعد الأرشفة من البيانات الحالية" onclick="A.maRe('${k}')">↻</button><button type="button" class="attb del" onclick="A.maDel('${k}')">🗑<i> حذف</i></button></span></div>`}).join('')
+     :'<div class="note">لسا ما في أشهر مؤرشفة. افتح التقرير الشهري لشهر خلص، واضغط «✅ تمت المراجعة»، وبتنحفظ نسخته هون.</div>'}
+   <div class="dft"><button class="btn sec" type="button" onclick="dlgCancel()">إغلاق</button></div>`)};
+{const o=R.reports;R.reports=function(){const h=o.apply(this,arguments);if((ST.rp||{}).type!=='month')return h;const mk=mrKey(),n=Object.keys(maMap()).length,a=maMap()[mk];
+  let x=h.replace(`onclick="A.mcUndo('${mk}')">↩ تراجع</button>`,`onclick="A.mcUndo('${mk}')">↩ تراجع</button>`+(a?`<button type="button" class="btn sec sm" onclick="A.maView('${mk}')">🗄 النسخة المؤرشفة</button><button type="button" class="btn sec sm" onclick="A.maView('${mk}',1)">🖨 PDF</button>`:`<button type="button" class="btn sec sm" onclick="A.maRe('${mk}')">🗄 أرشفها</button>`));
+  return x.replace('<div class="rpbt">',`<div class="rpbt"><button class="btn sec" type="button" onclick="A.maList()">🗄 الأرشيف${n?' ('+n+')':''}</button>`)}}
+document.head.insertAdjacentHTML('beforeend',`<style>.marw{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)}.marw>div{display:flex;flex-direction:column;min-width:0}.marw small{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:360px}</style>`);
+
+/* ========= 🌍 L154: أزرار «حسب البلد» صارت تفلتر =========
+   كانت للعرض بس (بدون فعل). هلّق الضغط على بلد بيحط فلتر البلد العام (نفس قائمة «كل البلدان» فوق)، والضغط مرة ثانية بيشيله.
+   البلد المختار بيتلوّن. بتشتغل على أي صف عنوانه فيه «البلد» (الأملاك، قائمة الدخل، التحليل…). */
+A.ctryPick=name=>{const k=Object.keys(cfgS().countries).find(c=>ctry(c)===name);ST.ctry=(!k||ST.ctry===k)?'':k};
+{const o=chipsRow;chipsRow=function(title,pairs,opt){const op=opt||{};if(op.on||!/البلد/.test(title))return o(title,pairs,opt);
+  const h=o(title,pairs,{...op,on:k=>`A.ctryPick('${String(k).replace(/['"\<>&]/g,'')}')`}),cur=ST.ctry?ctry(ST.ctry):'';
+  return (cur?h.replace(`title="فلترة"><span>${esc(cur)}</span>`,`title="اضغط لعرض كل البلدان" style="background:var(--pri);border-color:var(--pri);color:#fff"><span>${esc(cur)}</span>`):h).replace(/title="فلترة"/g,'title="اضغط لعرض هالبلد بس"')}}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -7385,7 +7419,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L153';
+const APP_VER='L154';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
