@@ -6896,7 +6896,7 @@ A.repMonth=mk=>{mk=mrOk(mk)?mk:mrKey();const nm=mrName(mk);
   const kps=[['📥 دخل حساباتك',A_(c.inn)],['📤 طلع منها',A_(c.out)],['⚖️ الفرق',`<bdi dir="ltr">${fmt(c.net,0)}</bdi> د`],['🏘 إيجارات مقبوضة',A_(rentAED)],
     ...(D.netE!=null?[['📈 صافي الثروة '+(D.cur?'اليوم':'آخر الشهر'),A_(D.netE)]]:[]),...(dNet!=null?[['التغيّر عن '+pn,`<bdi dir="ltr">${dNet>=0?'+':''}${fmt(dNet,0)}</bdi> د`]]:[]),['عدد الحركات',D.n]];
   const cats=[...new Set([...Object.keys(c.cats),...Object.keys(p.cats),...Object.keys(mbB())])].map(k=>({k,v:c.cats[k]||0,w:p.cats[k]||0})).filter(x=>x.v>0.5||x.w>0.5||+mbB()[x.k]>0).sort((a,b)=>b.v-a.v||b.w-a.w);
-  const body=kp(kps)+`<div class="rpnote">${say.join(' ')}</div>`+mnHTML(mk,D.pm)+
+  const body=kp(kps)+`<div class="rpnote">${say.join(' ')}</div>`+mnHTML(mk,D.pm)+m12HTML(mk)+
    '<h2>📊 مقارنة مع '+esc(pn)+'</h2>'+rt([{l:'البند',f:x=>x[0]},{l:esc(nm),n:1,f:x=>A_(x[1])},{l:esc(pn),n:1,f:x=>A_(x[2])},{l:'الفرق',n:1,f:x=>mrCmp(x[1],x[2],x[3])}],
      [['📥 دخل حساباتك',c.inn,p.inn,true],['📤 طلع منها',c.out,p.out,false],['⚖️ الفرق',c.net,p.net,true]])+
    '<h2>🏦 الحسابات: أول الشهر وآخره</h2>'+rt([{l:'الحساب',f:x=>esc(accFull(x.a))},{l:'أول الشهر',n:1,f:x=>fmt(x.ob)},{l:'وارد',n:1,f:x=>x.inn?fmt(x.inn):''},{l:'صادر',n:1,f:x=>x.out?fmt(x.out):''},{l:'آخر الشهر',n:1,f:x=>`<b>${fmt(x.cb)}</b>`},{l:'≈ درهم',n:1,f:x=>fmt(toAED(x.cb,x.a.cur),0)}],D.accs,
@@ -7138,6 +7138,27 @@ const fcRep=mk=>{const D=fcData(mk);if(!D.cols.length||D.cats.length<2&&D.cols.l
 .fcw{overflow:auto;max-width:100%;-webkit-overflow-scrolling:touch}.fct{border-collapse:collapse;width:100%;font-size:13px}.fct th,.fct td{padding:6px 8px;border-bottom:1px solid var(--line,#e5e5e5);white-space:nowrap}
 .fct thead th{position:sticky;top:0;background:var(--card);font-size:12px}.fct td:first-child,.fct th:first-child{position:sticky;right:0;background:var(--card);z-index:1}
 .fct .n{text-align:left}.fct .fcc,.fct .fch{cursor:pointer}.fct .fch{color:var(--pri);text-decoration:underline dotted}.fct .fcc:hover{outline:2px solid var(--pri);outline-offset:-2px}.fct tfoot td{border-top:2px solid var(--line,#ddd)}`;document.head.appendChild(st)})();
+
+/* ========= 📈 L156: رسم آخر 12 شهر بالتقرير الشهري =========
+   عمودين لكل شهر (الأقدم يمين والأحدث يسار)، الشهر المختار مظلّل، خط متقطّع لمعدّل السلسلة الأولى، وسطر أرقام تحت. */
+const M12_SER=[{l:'طلع من حساباتك',c:'#c0392b',f:s=>s.out},{l:'دخل حساباتك',c:'#2e7d32',f:s=>s.inn}];
+function m12Data(mk){return [...Array(12)].map((_,i)=>{const k=mrShift(mk,i-11),s=(k=>monthSum(k,31))(k);return{k,v:M12_SER.map(x=>Math.max(0,x.f(s)||0))}})}
+function m12HTML(mk){const D=m12Data(mk),mx=Math.max(1,...D.flatMap(d=>d.v));if(mx<=1)return '';
+  const W=720,H=230,top=22,bot=34,ph=H-top-bot,gw=W/12,bw=Math.min(22,(gw-14)/M12_SER.length),Y=v=>top+ph-v/mx*ph,f0=x=>fmt(x,0);
+  const st=mx/4,ex=Math.pow(10,Math.floor(Math.log10(st))),step=Math.ceil(st/ex)*ex,grid=[1,2,3,4].map(i=>i*step).filter(v=>v<=mx*1.02);
+  const act=D.filter(d=>d.v[0]>0.5),avg=act.length?sum(act,d=>d.v[0])/act.length:0;
+  let g=grid.map(v=>`<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e3e3e3"/><text x="${W-2}" y="${Y(v)-3}" font-size="9" fill="#999" text-anchor="end">${f0(v)}</text>`).join('')+`<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#bbb"/>`;
+  D.forEach((d,i)=>{const x0=W-(i+1)*gw,on=d.k===mk,cx=x0+gw/2,w=bw*M12_SER.length;
+    if(on)g+=`<rect x="${x0+2}" y="${top-14}" width="${gw-4}" height="${ph+14+bot-6}" rx="6" fill="#f3e9c6" opacity=".7"/>`;
+    d.v.forEach((v,j)=>{const h=Math.max(v>0.5?2:0,ph-(Y(v)-top));g+=`<rect x="${cx-w/2+j*bw+1}" y="${Y(0)-h}" width="${bw-2}" height="${h}" rx="2" fill="${M12_SER[j].c}"><title>${esc(M12_SER[j].l)} · ${d.k}: ${f0(v)}</title></rect>`});
+    if(on&&d.v[0]>0.5)g+=`<text x="${cx}" y="${Y(Math.max(...d.v))-4}" font-size="10" font-weight="700" fill="#333" text-anchor="middle">${f0(d.v[0])}</text>`;
+    g+=`<text x="${cx}" y="${H-bot+14}" font-size="10.5" fill="${on?'#000':'#666'}" font-weight="${on?700:400}" text-anchor="middle">${+d.k.slice(5)}/${d.k.slice(2,4)}</text>`});
+  if(avg>0.5)g+=`<line x1="0" x2="${W}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="${M12_SER[0].c}" stroke-dasharray="5 4" opacity=".8"/>`;
+  const leg=M12_SER.map(x=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-inline-end:14px"><i style="width:11px;height:11px;border-radius:3px;background:${x.c};display:inline-block"></i>${esc(x.l)}</span>`).join('')+(avg>0.5?`<span style="display:inline-flex;align-items:center;gap:4px"><i style="width:16px;border-top:2px dashed ${M12_SER[0].c};display:inline-block"></i>معدّل ${esc(M12_SER[0].l)}: ${f0(avg)}</span>`:'');
+  const tot=M12_SER.map((x,j)=>sum(D,d=>d.v[j])<0.5?`${esc(x.l)}: ما في`:`${esc(x.l)}: <b>${f0(sum(D,d=>d.v[j]))}</b> د (معدّل ${f0(sum(D,d=>d.v[j])/Math.max(1,D.filter(d=>d.v[j]>0.5).length))} بالشهر)`).join(' · ');
+  return `<h2>📈 آخر 12 شهر</h2><div class="m12" style="break-inside:avoid;page-break-inside:avoid"><div style="font-size:12px;margin:2px 0 6px">${leg}</div>
+   <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block;direction:ltr" role="img" aria-label="رسم آخر 12 شهر">${g}</svg>
+   <div class="mut" style="font-size:11.5px;margin-top:4px">المجموع: ${tot}</div></div>`}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7456,7 +7477,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L155';
+const APP_VER='L156';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
