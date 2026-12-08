@@ -2260,6 +2260,35 @@ document.head.insertAdjacentHTML('beforeend','<style>.bkro button,.bkro .tab[onc
   await o();if(V&&UI.vraw&&!S.settings.vk){S.settings.vk=b64(UI.vraw);save();render();toast('✓ الخزنة صارت تنفتح بالرمز السري كمان')}}}
 /* ========= 🔐 v51: الخزنة الجديدة صارت بالموقع الرسمي ========= */
 {const o=R.vault;R.vault=()=>{const x=o();if(V)return x;return `<div class="note" style="max-width:520px;margin:20px auto 0;line-height:1.8">📌 <b>الخزنة الجديدة صارت بالموقع الرسمي</b> («🔐 الخزنة» بقسم الفلوس والحسابات)، وبتنفتح بالرمز السري. هاي الخزنة القديمة بتضل هون زي ما هي، لو لقيت مفتاح استرجاعها بعدين. <a class="lnk" href="./p.html">↩ للموقع الرسمي</a></div>`+x}}
+/* ========= 🖼 v52: شعارك وراس التقارير (زي الموقع الرسمي) — الشعار بترفعه بالموقع الرسمي وبينحفظ على نفس الجهاز ========= */
+const hmLogo=()=>{try{return localStorage.getItem('jl_logo')||''}catch(e){return ''}};
+function hmLogoApply(){const u=hmLogo();if(!u)return;
+  const b=document.querySelector('#nav .brand>i');if(b&&!b.querySelector('img')){b.classList.add('mlg');b.innerHTML=`<img src="${u}" alt="">`}
+  const c=$('#crumb');if(c&&!document.querySelector('.top>.mlgtop'))c.insertAdjacentHTML('beforebegin',`<img class="mlgtop" src="${u}" alt="الرئيسية" title="الرئيسية" data-a="go" data-v="dash">`);
+  document.querySelectorAll('.paper .hd h1').forEach(h1=>{const bx=h1.parentElement;if(bx.querySelector(':scope>.mlgp'))return;bx.insertAdjacentHTML('afterbegin',`<img class="mlgp" src="${u}" alt="">`);
+    const td=bx.querySelector(':scope>div'),bb=td&&td.querySelector('b');if(bb){const t=bb.textContent,i=t.indexOf(' – ');if(i>0){bb.textContent=t.slice(0,i);td.insertAdjacentHTML('afterend',`<div class="hdacc">${esc(t.slice(i+3))}</div>`)}}})}
+{const o=render;render=function(){const r=o.apply(this,arguments);try{hmLogoApply()}catch(e){}return r}}
+{const o=repWin;repWin=function(){const r=o.apply(this,arguments);try{hmLogoApply()}catch(e){}return r}}
+{const o=A.repPrint;A.repPrint=function(){if(!$('#pgfull'))document.head.insertAdjacentHTML('beforeend','<style id="pgfull">@page{margin:10mm 0 12mm}@page :first{margin-top:0}</style>');
+  const off=()=>{const e=$('#pgfull');e&&e.remove();removeEventListener('afterprint',off)};addEventListener('afterprint',off);setTimeout(off,120000);return o.apply(this,arguments)}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+#nav .brand>i.mlg{background:none;width:38px;height:42px;border-radius:0}#nav .brand>i.mlg img{width:100%;height:100%;object-fit:contain}
+.mlgin{display:block;margin:0 auto 10px;max-height:110px;max-width:70%;object-fit:contain}
+.top>.mlgtop{height:44px;width:auto;max-width:70px;object-fit:contain;cursor:pointer;flex:none}@media(max-width:700px){.top>.mlgtop{display:none}}
+.paper .hd:has(.mlgp){align-items:center;padding:20px 30px 22px}
+.paper .hd:has(.mlgp)::after{background:linear-gradient(90deg,#8a6116,#e9c96a,#f6e3a0,#c9a227,#7a1f33)}
+.paper .hd>div:has(>.mlgp){display:grid;grid-template-columns:auto 1fr;column-gap:22px;align-items:center;flex:1;min-width:0}
+.paper .hd .mlgp{grid-column:1;grid-row:1/span 5;height:124px;width:auto;max-width:150px;object-fit:contain;filter:drop-shadow(0 3px 8px rgba(0,0,0,.4))}
+.paper .hd>div:has(>.mlgp)>:not(.mlgp){grid-column:2}
+.paper .hd>div:has(>.mlgp) h1{display:block;font-size:15px;font-weight:600;color:#ecd07a;letter-spacing:.4px;padding:0 0 8px;margin:0 0 10px;border-bottom:1.5px solid rgba(236,208,122,.6)}
+.paper .hd>div:has(>.mlgp) h1::before{display:none}
+.paper .hd>div:has(>.mlgp)>div:first-of-type{padding:0 0 9px;margin:0 0 9px;border-bottom:1.5px solid rgba(236,208,122,.6)}
+.paper .hd>div:has(>.mlgp)>div:first-of-type b{font-size:30px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.paper .hd .hdacc{font-size:16px!important;font-weight:600;color:#fff!important;margin-bottom:3px}
+.paper .hd>div:has(>.mlgp)>div{font-size:12.5px}
+.paper .hd:has(.mlgp)>div:last-child{align-self:flex-end;border-color:rgba(236,208,122,.35)}
+@media(max-width:600px){.paper .hd .mlgp{height:84px}.paper .hd>div:has(>.mlgp)>div:first-of-type b{font-size:21px}}
+</style>`);
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -2549,7 +2578,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v51';
+const APP_VER='v52';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
