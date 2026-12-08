@@ -2437,7 +2437,7 @@ A.hmRep=mk=>{mk=hmOk(mk)?mk:hmKey();const f=mk+'-01',t=hmEnd(mk),pm=hmShift(mk,-
    (c.T.length||pend.length?'<h2>🏦 التحويلات</h2>'+rt([{l:'التاريخ',k:'date'},{l:'المسار',f:x=>esc(route(x))},{l:'المرسل',n:1,f:x=>fmt(x.sent)+' '+x.sentCur},{l:'المستلم',n:1,f:x=>fmt(x.recv)+' '+x.recvCur},{l:'≈ ₪',n:1,f:x=>fmt(tIls(x),0)},{l:'الحالة',k:'status'}],asc(c.T))+
      (pend.length?`<div class="rpnote">⏳ في ${pend.length} تحويل لسا حالته «قيد التنفيذ» أو «معلّق». تابعها من صفحة التحويلات.</div>`:''):'')+
    (nod?`<div class="rpnote">⚠️ في ${nod} حركة بدون تاريخ، فما دخلت بأي شهر. صلّحها من «🩺 فحص البيانات».</div>`:'')+
-   '<div class="sig"><div>راجعته بتاريخ: ............</div><div>التوقيع: ............</div></div>';
+   '<div class="sig"><div>راجعته بتاريخ: '+(mcMap()[mk]||'............')+'</div><div>التوقيع: ............</div></div>';
   repWin('التقرير الشهري – '+nm,[f+' إلى '+t,'المبالغ بالشيقل'].join(' | '),body)};
 /* ربطه بشاشة التقارير: بلاطة تانية بعد الملخص */
 {const s={...RT};Object.keys(RT).forEach(k=>delete RT[k]);RT.summary=s.summary;RT.month='التقرير الشهري';Object.keys(s).filter(k=>k!=='summary').forEach(k=>RT[k]=s[k]);
@@ -2445,9 +2445,26 @@ A.hmRep=mk=>{mk=hmOk(mk)?mk:hmKey();const f=mk+'-01',t=hmEnd(mk),pm=hmShift(mk,-
 {const o=A.runReport;A.runReport=function(){if((ST.rp||{}).type==='month'){phTag=ST.ph?phN(ST.ph):'';return A.hmRep(hmKey())}return o.apply(this,arguments)}}
 {const o=R.reports;R.reports=function(){const h=o.apply(this,arguments);if((ST.rp||{}).type!=='month')return h;const mk=hmKey(),now=today().slice(0,7);
   const pick=`<div class="rpf w"><label>الشهر</label><div class="mrpick"><button type="button" class="btn sec sm" onclick="A.hmMove(-1)" aria-label="الشهر اللي قبل">→</button><input type="month" value="${mk}" max="${now}" onchange="A.hmSet(this.value)"><button type="button" class="btn sec sm" onclick="A.hmMove(1)" ${mk>=now?'disabled':''} aria-label="الشهر اللي بعد">←</button><b>${esc(hmName(mk))}</b></div>
-   <div class="rpch">${[[now,'هالشهر'],[hmShift(now,-1),'الشهر الماضي'],[hmShift(now,-2),hmName(hmShift(now,-2))]].map(([k,l])=>`<button type="button" class="${k===mk?'on':''}" onclick="A.hmSet('${k}')">${esc(l)}</button>`).join('')}</div></div>`;
+   <div class="rpch">${[[now,'هالشهر'],[hmShift(now,-1),'الشهر الماضي'],[hmShift(now,-2),hmName(hmShift(now,-2))]].map(([k,l])=>`<button type="button" class="${k===mk?'on':''}" onclick="A.hmSet('${k}')">${esc(l)}</button>`).join('')}</div>${mcState(mk)}</div>`;
   return h.replace('<div class="mut" style="margin:6px 0">ما بدّه خيارات، اضغط «عرض».</div>',pick)}}
 document.head.insertAdjacentHTML('beforeend',`<style>.mrpick{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mrpick input{width:auto;min-width:150px}.mrpick b{font-size:15px}</style>`);
+/* ========= ✅ v57: تذكير إغلاق الشهر =========
+   أول كل شهر: إذا الشهر الماضي فيه حركات وما تعلّم «تمت المراجعة» بيطلع تنبيه بالرئيسية وبالجرس.
+   من التقرير الشهري بتعلّمه «✅ تمت المراجعة» وبينحفظ تاريخ المراجعة، وبيطلع بسطر التوقيع بالطباعة. */
+const mcMap=()=>{if(!S.mClosed||typeof S.mClosed!=='object'||Array.isArray(S.mClosed))S.mClosed={};return S.mClosed};
+const mcHas=mk=>[S.expenses,S.land,S.custody,S.vledger,S.transfers,S.bank,S.rentPays].some(a=>(a||[]).some(x=>ym(x.date)===mk));
+const mcOpen=()=>{const now=today().slice(0,7),L=[];for(let i=1;i<=6;i++){const k=hmShift(now,-i);if(mcHas(k)&&!mcMap()[k])L.push(k)}return L};
+A.mcDone=mk=>{if(!mk||mk>=today().slice(0,7))return;mcMap()[mk]=today();save();render();toast('✓ '+hmName(mk)+': تمت المراجعة')};
+A.mcUndo=mk=>{delete mcMap()[mk];save();render()};
+A.mcGo=mk=>{ST.rp=Object.assign(ST.rp||{},{type:'month',mon:mk});ST.rpShow=1;go('reports')};
+const mcState=mk=>{if(mk>=today().slice(0,7))return '<div class="mcst mut">📅 هالشهر لسا ما خلص. بتعلّمه «تمت المراجعة» بعد ما يخلص.</div>';const d=mcMap()[mk];
+  return d?`<div class="mcst ok">✅ راجعته بتاريخ <b>${esc(d)}</b> <button type="button" class="btn sec sm" onclick="A.mcUndo('${mk}')">↩ تراجع</button></div>`
+   :`<div class="mcst">⏳ ${esc(hmName(mk))} لسا ما انراجع. <button type="button" class="btn sm" onclick="A.mcDone('${mk}')">✅ تمت المراجعة</button></div>`};
+{const o=R.dash;R.dash=(...a)=>{const h=o(...a),L=mcOpen();if(!L.length)return h;const k=L[0];
+  return `<div class="note mcnote">📅 تقرير <b>${esc(hmName(k))}</b> جاهز، راجعه وعلّمه «تمت المراجعة».${L.length>1?` <span class="mut">(وفي ${L.length-1} شهر قبله كمان ما انراجعوا)</span>`:''}<span style="flex:1"></span><button class="btn sm" type="button" onclick="A.mcGo('${k}')">📅 افتح التقرير</button><button class="btn sec sm" type="button" onclick="A.mcDone('${k}')">✅ تمت المراجعة</button></div>`+h}}
+{const o=getAlerts;getAlerts=function(){const al=o.apply(this,arguments);mcOpen().slice(0,3).forEach(k=>al.push({lvl:'',msg:'📅 راجع تقرير '+hmName(k)+' وعلّمه «تمت المراجعة»',act:"A.mcGo('"+k+"')"}));return al}}
+document.head.insertAdjacentHTML('beforeend',`<style>.mcnote{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.mcst{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 2px;padding:8px 12px;border-radius:10px;border:1px dashed var(--line);font-size:13px}.mcst.ok{border-style:solid;border-color:color-mix(in srgb,var(--pos,#2b8a3e) 45%,transparent);background:color-mix(in srgb,var(--pos,#2b8a3e) 8%,transparent)}</style>`);
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -2737,7 +2754,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v56';
+const APP_VER='v57';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
