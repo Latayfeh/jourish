@@ -6903,7 +6903,7 @@ A.repMonth=mk=>{mk=mrOk(mk)?mk:mrKey();const nm=mrName(mk);
      `<td colspan="5"><b>مجموع السيولة بالدرهم</b> <small class="mut">(أول الشهر ${fmt(sum(D.accs,x=>toAED(x.ob,x.a.cur)),0)})</small></td><td class="n"><b>${fmt(sum(D.accs,x=>toAED(x.cb,x.a.cur)),0)}</b></td>`)+
    '<h2>🧾 الطالع حسب البند</h2>'+rt([{l:'البند',f:x=>esc(x.k)},{l:esc(nm),n:1,f:x=>x.v?A_(x.v):''},{l:'النسبة',n:1,f:x=>c.out>0&&x.v?Math.round(x.v/c.out*100)+'%':''},{l:esc(pn),n:1,f:x=>x.w?A_(x.w):''},{l:'الفرق',n:1,f:x=>mrCmp(x.v,x.w,false)},...mbCols()],cats,
      `<td><b>المجموع</b></td><td class="n"><b>${A_(c.out)}</b></td><td></td><td class="n"><b>${A_(p.out)}</b></td><td class="n">${mrCmp(c.out,p.out,false)}</td>${mbFoot()}`)+
-   fbRep(mk,D.pm)+'<h2>💸 أكبر 10 دفعات</h2>'+rt([{l:'التاريخ',f:x=>esc(x.t.date)},{l:'التفاصيل',f:x=>esc(x.t.desc||x.t.cat||tyL(x.t.type))},{l:'لمين',f:x=>esc(x.t.to?legName(x.t.to):(x.t.cat||''))},{l:'من حساب',f:x=>esc(legName(x.t.frm))},{l:'المبلغ',n:1,f:x=>fmt(+x.t.frm.amt)+' '+esc(x.t.frm.cur)},{l:'≈ درهم',n:1,f:x=>fmt(x.aed,0)}],D.big)+
+   fbRep(mk,D.pm)+fcRep(mk)+'<h2>💸 أكبر 10 دفعات</h2>'+rt([{l:'التاريخ',f:x=>esc(x.t.date)},{l:'التفاصيل',f:x=>esc(x.t.desc||x.t.cat||tyL(x.t.type))},{l:'لمين',f:x=>esc(x.t.to?legName(x.t.to):(x.t.cat||''))},{l:'من حساب',f:x=>esc(legName(x.t.frm))},{l:'المبلغ',n:1,f:x=>fmt(+x.t.frm.amt)+' '+esc(x.t.frm.cur)},{l:'≈ درهم',n:1,f:x=>fmt(x.aed,0)}],D.big)+
    (D.rents.length||S.leases.length?'<h2>🏘 الإيجارات المقبوضة</h2>'+rt([{l:'التاريخ',f:x=>esc(x.t.date)},{l:'العقار / المستأجر',f:x=>esc(x.what)},{l:'وين وصل',f:x=>esc(x.where)},{l:'المبلغ',n:1,f:x=>fmt(x.amt)+' '+esc(x.cur)},{l:'≈ درهم',n:1,f:x=>fmt(x.aed,0)}],D.rents,
      D.rents.length?`<td colspan="4"><b>المجموع</b></td><td class="n"><b>${fmt(rentAED,0)}</b></td>`:''):'')+
    (D.late.length?'<h2>⏰ إيجارات متأخرة (لحد اليوم)</h2>'+rt([{l:'العقار',f:x=>esc([(prop(x.l.prop)||{}).name,x.l.unit].filter(Boolean).join(' · '))},{l:'المستأجر',f:x=>esc(pName(x.l.tenant))},{l:'المتأخر',n:1,f:x=>fmt(x.s.over)+' '+esc(x.l.cur||'')},{l:'آخر دفعة مستحقة',f:x=>esc(((x.s.rows.filter(r=>r.date<=today()&&r.st!=='paid'&&r.st!=='old').pop())||{}).date||'')}],D.late):'')+
@@ -7101,6 +7101,43 @@ A.ctryPick=name=>{const k=Object.keys(cfgS().countries).find(c=>ctry(c)===name);
 {const o=chipsRow;chipsRow=function(title,pairs,opt){const op=opt||{};if(op.on||!/البلد/.test(title))return o(title,pairs,opt);
   const h=o(title,pairs,{...op,on:k=>`A.ctryPick('${String(k).replace(/['"\<>&]/g,'')}')`}),cur=ST.ctry?ctry(ST.ctry):'';
   return (cur?h.replace(`title="فلترة"><span>${esc(cur)}</span>`,`title="اضغط لعرض كل البلدان" style="background:var(--pri);border-color:var(--pri);color:#fff"><span>${esc(cur)}</span>`):h).replace(/title="فلترة"/g,'title="اضغط لعرض هالبلد بس"')}}
+
+/* ========= 🧮 L155: مصروف الأفراد حسب البند =========
+   جدول البنود × الأفراد بصفحة العائلة (هالشهر / الشهر الماضي / هالسنة / السنة الماضية)، كل خانة بتفتح حركاتها،
+   ونفس الجدول بالتقرير الشهري. */
+const FC_P={m:'هالشهر',pm:'الشهر الماضي',y:'هالسنة',py:'السنة الماضية'};
+const fcIn=(per,d)=>{d=d||'';const mk=monthKey(),y=today().slice(0,4);
+  if(per==='m')return ym(d)===mk;if(per==='pm')return ym(d)===mrShift(mk,-1);if(per==='py')return d.startsWith(String(+y-1));if(per&&per.length===7)return ym(d)===per;return d.startsWith(y)};
+function fcData(per){const M=members(),ids=new Set(M.map(p=>p.id)),T=S.tx.filter(t=>t.mem&&ids.has(t.mem)&&fcIn(per,t.date)&&memAmt(t));
+  const cats=sortedPairs(groupSum(T,t=>t.cat||'بدون تصنيف',memAmt)),cols=M.map(p=>({p,tot:sum(T.filter(t=>t.mem===p.id),memAmt)})).filter(c=>c.tot>0.5);
+  const cell={};T.forEach(t=>{const k=(t.cat||'بدون تصنيف')+'|'+t.mem;cell[k]=(cell[k]||0)+memAmt(t)});
+  return{T,cats,cols,cell,tot:sum(T,memAmt),mx:Math.max(1,...Object.values(cell))}}
+A.fcPer=k=>{ST.fcP=k;render()};
+let FC_C=[];
+A.fcShow=(mid,ci)=>{const cat=ci==null?null:FC_C[ci],per=ST.fcP||'m',p=person(mid);const T=byDate(S.tx.filter(t=>t.mem===mid&&(cat==null||(t.cat||'بدون تصنيف')===cat)&&fcIn(per,t.date)));
+  dlg(`<h3>🧮 ${esc(p?p.name:'')}${cat!=null?' · '+esc(cat):''} <small class="mut">(${FC_P[per]||per})</small></h3>
+   <div style="max-height:55vh;overflow:auto"><table class="fct"><thead><tr><th>التاريخ</th><th>التفاصيل</th><th class="n">د</th></tr></thead><tbody>${T.map(t=>`<tr><td>${esc(t.date||'')}</td><td>${esc(t.desc||t.cat||'')}</td><td class="n">${fmt(memAmt(t),0)}</td></tr>`).join('')||'<tr><td colspan="3" class="mut">ما في حركات</td></tr>'}</tbody>
+   <tfoot><tr><td colspan="2"><b>المجموع (${T.length})</b></td><td class="n"><b>${fmt(sum(T,memAmt),0)}</b></td></tr></tfoot></table></div>
+   <div class="dft"><button class="btn sec" type="button" onclick="ST.mem='${mid}';dlgClose();go('family')">صفحة ${esc(p?p.name:'')} ←</button><button class="btn" id="dok" type="button" onclick="dlgClose()">تمام</button></div>`)};
+function fcPanel(){const M=members();if(!M.length)return '';const per=ST.fcP||'m',D=fcData(per);
+  const sw=`<div class="fcsw">${Object.entries(FC_P).map(([k,l])=>`<button type="button" class="sch${k===per?' on':''}" onclick="A.fcPer('${k}')"><span>${l}</span></button>`).join('')}</div>`;
+  if(!D.cols.length)return `<section class="panel fcp"><h3>🧮 مصروف الأفراد حسب البند</h3>${sw}<div class="mut" style="margin-top:8px">ما فيه مصاريف للأفراد ${FC_P[per]}.</div></section>`;
+  FC_C=D.cats.map(x=>x[0]);const td=(c,cat,ci)=>{const v=D.cell[cat+'|'+c.p.id]||0;if(v<0.5)return '<td class="n mut">·</td>';const a=Math.round(8+v/D.mx*42);
+    return `<td class="n fcc" style="background:color-mix(in srgb,var(--pri) ${a}%,transparent);${a>32?'color:#fff;':''}" onclick="A.fcShow('${c.p.id}',${ci})" title="${esc(c.p.name)} · ${esc(cat)}">${fmt(v,0)}</td>`};
+  return `<section class="panel fcp"><h3>🧮 مصروف الأفراد حسب البند <span class="mut" style="font-weight:400;font-size:12.5px">${fmt(D.tot,0)} د</span></h3>${sw}
+   <div class="fcw"><table class="fct"><thead><tr><th>البند</th>${D.cols.map(c=>`<th class="n fch" onclick="ST.mem='${c.p.id}';render()">${esc(c.p.name)}</th>`).join('')}<th class="n">المجموع</th><th class="n">%</th></tr></thead>
+   <tbody>${D.cats.map(([cat,v],ci)=>`<tr><td>${esc(cat)}</td>${D.cols.map(c=>td(c,cat,ci)).join('')}<td class="n"><b>${fmt(v,0)}</b></td><td class="n mut">${Math.round(v/D.tot*100)}%</td></tr>`).join('')}</tbody>
+   <tfoot><tr><td><b>المجموع</b></td>${D.cols.map(c=>`<td class="n fcc" onclick="A.fcShow('${c.p.id}',null)"><b>${fmt(c.tot,0)}</b></td>`).join('')}<td class="n"><b>${fmt(D.tot,0)}</b></td><td></td></tr></tfoot></table></div>
+   <small class="mut">اضغط أي رقم لتشوف حركاته، واسم الفرد لصفحته. اللون الأغمق = مبلغ أكبر.</small></section>`}
+{const o=R.family;R.family=function(){const h=o.apply(this,arguments);if(ST.mem)return h;return h+fcPanel()}}
+/* بالتقرير الشهري: بعد جدول العائلة */
+const fcRep=mk=>{const D=fcData(mk);if(!D.cols.length||D.cats.length<2&&D.cols.length<2)return '';
+  return '<h2>🧮 مصروف الأفراد حسب البند</h2>'+rt([{l:'البند',f:r=>esc(r[0])},...D.cols.map(c=>({l:esc(c.p.name),n:1,f:r=>{const v=D.cell[r[0]+'|'+c.p.id]||0;return v>0.5?fmt(v,0):''}})),{l:'المجموع',n:1,f:r=>'<b>'+fmt(r[1],0)+'</b>'}],D.cats,
+    `<td><b>المجموع</b></td>${D.cols.map(c=>`<td class="n"><b>${fmt(c.tot,0)}</b></td>`).join('')}<td class="n"><b>${fmt(D.tot,0)}</b></td>`)};
+(function(){const st=document.createElement('style');st.textContent=`.fcsw{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.fcsw .sch.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.fcw{overflow:auto;max-width:100%;-webkit-overflow-scrolling:touch}.fct{border-collapse:collapse;width:100%;font-size:13px}.fct th,.fct td{padding:6px 8px;border-bottom:1px solid var(--line,#e5e5e5);white-space:nowrap}
+.fct thead th{position:sticky;top:0;background:var(--card);font-size:12px}.fct td:first-child,.fct th:first-child{position:sticky;right:0;background:var(--card);z-index:1}
+.fct .n{text-align:left}.fct .fcc,.fct .fch{cursor:pointer}.fct .fch{color:var(--pri);text-decoration:underline dotted}.fct .fcc:hover{outline:2px solid var(--pri);outline-offset:-2px}.fct tfoot td{border-top:2px solid var(--line,#ddd)}`;document.head.appendChild(st)})();
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7419,7 +7456,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L154';
+const APP_VER='L155';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
