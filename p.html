@@ -6668,6 +6668,14 @@ function vlPanel(){const L=VALS(),P=S.valsP||{},wt=sum(L,v=>+v.wt||0),pure=sum(L
 const vlInv=v=>attsOf('vals',v.id).length?attChip('vals',v.id):MODE==='dbx'?`<button type="button" class="btn sec sm" onclick="event.stopPropagation();A.attAdd('vals','${v.id}')" title="ارفع صورة أو PDF الفاتورة">📎 الفاتورة</button>`:'';
 {const o=R.assets;R.assets=(...a)=>lkOn('assets')&&!pinOpen()?o(...a):o(...a)+vlPanel()}
 document.head.insertAdjacentHTML('beforeend',`<style>.vlks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:6px 0 10px}.vlk{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column}.vlk small{color:var(--mut);font-size:12px}.vlk b{font-size:18px}.vlk span{font-size:11.5px}</style>`);
+/* ========= 💠 L145: المقتنيات بصافي الثروة (الرئيسية + الميزانية + لقطة الثروة الشهرية) =========
+   القيمة = التقديرية إذا في سعر غرام، وإلا سعر الشراء. ما إلها بلد، فبتنحسب بس على «كل البلدان». */
+const vlWorth=()=>{if(ST.ctry)return 0;const L=VALS();return (+((S.valsP||{}).p)||0)?sum(L,vlVal):sum(L,v=>toAED(+v.cost||0,v.cur||'AED'))};
+{const o=dashData;dashData=function(){const D=o.apply(this,arguments),w=vlWorth();D.vals=w;D.net+=w;return D}}
+{const o=bsData;bsData=function(){const d=o.apply(this,arguments),w=vlWorth();d.vals=w;d.assets+=w;d.net+=w;return d}}
+{const o=R.dash;R.dash=(...a)=>{const h=o(...a);return vlWorth()?h.replace(' + إلك − عليك',' + مقتنيات + إلك − عليك'):h}}
+{const o=R.bs;R.bs=(...a)=>{const h=o(...a),w=vlWorth();if(!w)return h;const P=+((S.valsP||{}).p)||0;
+  return h.replace('<div><span><b>مجموع الأصول</b></span>',`<div style="cursor:pointer" onclick="go('assets')"><span>💠 المقتنيات <small class="mut">(${P?'تقديري بسعر اليوم':'بسعر الشراء'})</small></span><b>${fmt(w,0)}</b></div><div><span><b>مجموع الأصول</b></span>`)}}
 
 /* ========= 🖨 L140: شاشة التقارير المرتبة =========
    - التاريخين جنب بعض + فترات سريعة (هالشهر، الشهر الماضي، آخر 3 شهور، هالسنة، السنة الماضية، الكل)
@@ -7154,7 +7162,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L144';
+const APP_VER='L145';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
