@@ -6703,7 +6703,7 @@ R.reports=()=>{const r=ST.rp=Object.assign({type:'summary',party:'',acct:'',from
   <section class="panel rpop"><div class="rphd"><span class="rpic">${t[1]}</span><div><h3>${t[2]}</h3><small class="mut">${t[3]}</small></div></div>
    ${sel}${dates}${!sel&&!hasD?'<div class="mut" style="margin:6px 0">ما بدّه خيارات، اضغط «عرض».</div>':''}
    <div class="rpbt"><button class="btn" type="button" onclick="A.rpShow()">👁 عرض التقرير</button><button class="btn sec" type="button" onclick="A.rpPrint()">🖨 طباعة / PDF</button><button class="btn sec" type="button" onclick="A.rpCsv()">⬇ Excel</button>${ST.rpShow?'<button class="btn sec sm" type="button" onclick="ST.rpShow=0;render()">✕ سكّر العرض</button>':''}</div></section>
-  ${pv?`<section class="rpprev" id="rpprev"><article class="paper"><div class="hd"><div><h1>${esc(typeof repHead!=='undefined'?repHead:'')}</h1><div><b>${esc(pv.title)}</b></div><div>${esc(pv.sub)}</div></div><div style="text-align:left">${today()}</div></div>${pv.body}</article></section>`:''}`};
+  ${pv?`<section class="rpprev" id="rpprev"><article class="paper"><div class="hd"><div><h1>${esc(repHead==='Jourish Life'?siteNm():repHead)}</h1><div><b>${esc(pv.title)}</b></div><div>${esc(pv.sub)}</div></div><div style="text-align:left">${today()}</div></div>${pv.body}</article></section>`:''}`};
 /* 🏦 كشف البنك: رصيد أول الفترة صحيح */
 A.repAcct=(id,f,t)=>{const a=acct(id);if(!a)return;const st=accStmt(a),C=a.cur,before=f?st.rows.filter(r=>r.date&&r.date<f):[],nod=st.rows.filter(r=>!r.date),rows=st.rows.filter(r=>inR(r.date,f,t));
   const ob=(+a.open||0)+sum(before,r=>r.v),inn=sum(rows.filter(r=>r.v>0),r=>r.v),out=-sum(rows.filter(r=>r.v<0),r=>r.v),cb=ob+inn-out;
@@ -6723,6 +6723,47 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .rpbt{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .rpprev{margin-top:12px}.rpprev .paper{max-width:none;margin:0}.rpnote{margin:8px 0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--pri) 10%,transparent);font-size:13px;line-height:1.7}
 @media(max-width:600px){.rpdt{flex-direction:column;align-items:stretch}.rpar{display:none}}
+</style>`);
+
+/* ========= 🖼 L141: شعارك الشخصي =========
+   بترفعه من الإعدادات ← الأمان. بينحفظ ببياناتك المشفّرة (settings.myLogo) ونسخة على جهازك بس (localStorage) عشان يطلع بشاشة الدخول.
+   ما بينحط بالكود (الكود عام على GitHub). بيطلع: فوق جنب عنوان الصفحة، بالقائمة، بشاشة الدخول، أيقونة التبويب، وراس كل تقرير.
+   وقت الرفع: بنقصّ الفراغ حوالين الشعار، وإذا بدك بنشيل الخلفية البيضاء عشان يركب على الوضع الليلي. */
+const myLogo=()=>{let u='';try{u=(S&&S.settings&&S.settings.myLogo)||(!(S&&S.settings)&&localStorage.getItem('jl_logo'))||''}catch(e){}return u};
+function mlApply(){const u=myLogo();
+  try{if(S&&S.settings){if(S.settings.myLogo)localStorage.setItem('jl_logo',S.settings.myLogo);else localStorage.removeItem('jl_logo')}}catch(e){}
+  const b=document.querySelector('#nav .brand>i');if(b){const im=b.querySelector('img');if(u&&(!im||im.getAttribute('src')!==u)){b.classList.add('mlg');b.innerHTML=`<img src="${u}" alt="">`}else if(!u&&im){b.classList.remove('mlg');b.textContent='ج'}}
+  document.querySelectorAll('h1.sitenm').forEach(h=>{const p=h.previousElementSibling,has=p&&p.classList.contains('mlgin');if(has&&!u)p.remove();if(u&&!has)h.insertAdjacentHTML('beforebegin',`<img class="mlgin" src="${u}" alt="">`);else if(u&&has&&p.src!==u)p.src=u});
+  const c=$('#crumb'),tp=document.querySelector('.top>.mlgtop');if(c&&u&&!tp)c.insertAdjacentHTML('beforebegin',`<img class="mlgtop" src="${u}" alt="الرئيسية" title="الرئيسية" data-a="go" data-v="dash">`);else if(tp&&!u)tp.remove();else if(tp&&tp.getAttribute('src')!==u)tp.src=u;
+  document.querySelectorAll('.paper .hd h1').forEach(h=>{const has=h.querySelector('.mlgp');if(u&&!has)h.insertAdjacentHTML('afterbegin',`<img class="mlgp" src="${u}" alt="">`);if(!u&&has)has.remove()});
+  document.querySelectorAll('link[rel=icon]').forEach(l=>{const w=u||'life-192.png';if(l.getAttribute('href')!==w)l.setAttribute('href',w)})}
+{const o=render;render=function(){const r=o.apply(this,arguments);try{mlApply()}catch(e){}return r}}
+{const o=repWin;repWin=function(){const oh=repHead;if(repHead==='Jourish Life')repHead=siteNm();let r;try{r=o.apply(this,arguments)}finally{repHead=oh}try{mlApply()}catch(e){}return r}}
+setTimeout(()=>{try{mlApply()}catch(e){}},0);
+/* تجهيز الصورة: قصّ الفراغ + (اختياري) شيل الأبيض، وتصغير لـ 320px */
+async function mlProcess(file,clear){const b=await createImageBitmap(file),k0=Math.min(1,1200/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k0);c.height=Math.round(b.height*k0);
+  const g=c.getContext('2d');g.drawImage(b,0,0,c.width,c.height);const W=c.width,H=c.height,d=g.getImageData(0,0,W,H),p=d.data;
+  if(clear)for(let i=0;i<p.length;i+=4){const m=Math.min(p[i],p[i+1],p[i+2]);if(m>238)p[i+3]=0;else if(m>200)p[i+3]=Math.round(p[i+3]*(238-m)/38)}
+  g.putImageData(d,0,0);let x0=W,y0=H,x1=-1,y1=-1;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;if(p[i+3]>40&&Math.min(p[i],p[i+1],p[i+2])<200){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+  if(x1<0){x0=0;y0=0;x1=W-1;y1=H-1}const pd=Math.round(Math.max(x1-x0,y1-y0)*.04);x0=Math.max(0,x0-pd);y0=Math.max(0,y0-pd);x1=Math.min(W-1,x1+pd);y1=Math.min(H-1,y1+pd);
+  const w=x1-x0+1,h=y1-y0+1,k=Math.min(1,320/Math.max(w,h)),o=document.createElement('canvas');o.width=Math.max(1,Math.round(w*k));o.height=Math.max(1,Math.round(h*k));
+  const og=o.getContext('2d');og.imageSmoothingQuality='high';og.drawImage(c,x0,y0,w,h,0,0,o.width,o.height);return o.toDataURL('image/png')}
+A.mlUp=async inp=>{const f=inp.files&&inp.files[0];inp.value='';if(!f)return;if(!/^image\//.test(f.type))return toast('اختار صورة (PNG أو JPG)',null,1);
+  try{const u=await mlProcess(f,!!($('#ml_clr')||{}).checked);const old=cfgS().myLogo;cfgS().myLogo=u;save();render();toast('✓ انحفظ شعارك',()=>{if(old)cfgS().myLogo=old;else delete cfgS().myLogo;save();render()})}
+  catch(e){toast('ما قدرنا نقرأ الصورة',null,1)}};
+A.mlDel=async()=>{if(!(await ask('شيل شعارك والرجوع لحرف «ج»؟',{title:'الشعار',ok:'شيل'})))return;const old=cfgS().myLogo;delete cfgS().myLogo;save();render();toast('انشال الشعار',()=>{cfgS().myLogo=old;save();render()})};
+{const o=R.settings;R.settings=(...a)=>{const h=o(...a);if(ST.stab!=='security')return h;const u=cfgS().myLogo||'';
+  return `<section class="panel" style="margin-bottom:10px"><h3>🖼 شعارك</h3><div class="mlset">${u?`<div class="mlpv"><img src="${u}" alt="شعارك"></div><div class="mlpv dk"><img src="${u}" alt=""></div>`:'<div class="mut" style="font-size:13px">ما في شعار. بيطلع حرف «ج» مكانه.</div>'}</div>
+   <div class="mut" style="font-size:12.5px;margin:6px 0">بيطلع فوق جنب عنوان كل صفحة، بالقائمة، بشاشة الدخول، أيقونة التبويب، وراس كل تقرير مطبوع. بينحفظ مشفّر مع بياناتك.</div>
+   <div style="display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0"><input type="checkbox" id="ml_clr" checked style="width:auto;margin:0"><label for="ml_clr" style="margin:0">شيل الخلفية البيضاء (أحسن للوضع الليلي)</label></div>
+   <div class="tool" style="margin:8px 0 0"><label class="btn sm" style="cursor:pointer">⬆ ${u?'غيّر الشعار':'ارفع شعارك'}<input type="file" accept="image/*" hidden onchange="A.mlUp(this)"></label>${u?'<button class="btn sec sm" type="button" onclick="A.mlDel()">🗑 شيل</button>':''}</div></section>`+h}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+#nav .brand>i.mlg{background:none;width:38px;height:42px;border-radius:0}#nav .brand>i.mlg img{width:100%;height:100%;object-fit:contain}
+.mlgin{display:block;margin:0 auto 10px;max-height:110px;max-width:70%;object-fit:contain}
+.top>.mlgtop{height:44px;width:auto;max-width:70px;object-fit:contain;cursor:pointer;flex:none}@media(max-width:700px){.top>.mlgtop{display:none}}
+.paper .hd h1:has(.mlgp)::before{display:none}.paper .hd h1 .mlgp{height:52px;width:auto;vertical-align:middle;margin-inline-end:10px}
+.mlset{display:flex;gap:10px;flex-wrap:wrap}.mlpv{width:120px;height:120px;border:1px solid var(--line);border-radius:14px;display:grid;place-items:center;background:#fff;padding:8px}.mlpv.dk{background:#1c1b22}.mlpv img{max-width:100%;max-height:100%;object-fit:contain}
 </style>`);
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
@@ -7042,7 +7083,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L140';
+const APP_VER='L141';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
