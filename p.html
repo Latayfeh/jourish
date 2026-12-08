@@ -6705,6 +6705,7 @@ R.reports=()=>{const r=ST.rp=Object.assign({type:'summary',party:'',acct:'',from
     sel=fld('الحساب',`<select onchange="A.rpSet('acct',this.value)">${cs.map(c=>`<optgroup label="${esc(ctry(c)||'بدون بلد')}">${S.accounts.filter(a=>(a.country||'')===c).map(a=>`<option value="${a.id}" ${a.id===r.acct?'selected':''}>${esc(accFull(a))} — ${fmt(accBal(a))} ${esc(a.cur)}</option>`).join('')}</optgroup>`).join('')}</select>`,'w')}
   if(r.type==='party'){const P=[...S.people].sort(byName);if(!person(r.party))r.party=(P[0]||{}).id||'';sel=fld('الشخص',`<select onchange="A.rpSet('party',this.value)">${P.map(p=>`<option value="${p.id}" ${p.id===r.party?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`,'w')}
   if(r.type==='amana'){const L=amList();if(!L.some(p=>p.id===r.am))r.am=(L[0]||{}).id||'';sel=fld('الأمانة',`<select onchange="A.rpSet('am',this.value)">${L.map(p=>`<option value="${p.id}" ${p.id===r.am?'selected':''}>${esc(p.name)}</option>`).join('')||'<option value="">ما فيه أمانات</option>'}</select>`,'w')}
+  if(r.type==='month')sel=mrSel(fld);
   const dates=hasD?`<div class="rpdt">${fld('من تاريخ',`<input type="date" value="${r.from}" onchange="A.rpSet('from',this.value)">`)}<span class="rpar" aria-hidden="true">←</span>${fld('إلى تاريخ',`<input type="date" value="${r.to}" onchange="A.rpSet('to',this.value)">`)}</div>
     <div class="rpch" role="group" aria-label="فترات سريعة">${RP_PER.map(([k,l])=>`<button type="button" class="${on&&on[0]===k?'on':''}" onclick="A.rpPer('${k}')">${l}</button>`).join('')}</div>`:'';
   const pv=ST.rpShow?rpCapture():null;
@@ -6844,6 +6845,79 @@ R.health=()=>{if(typeof lkOn==='function'&&lkOn('accounts')&&!pinOpen())return p
 document.head.insertAdjacentHTML('beforeend',`<style>.hchd h3{margin:0 0 4px}.hcks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}.hck{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 14px}.hck small{display:block;color:var(--mut);font-size:12.5px}.hck b{font-size:24px}.hck.bad b{color:var(--neg,#e03131)}.hck.warn b{color:#e67700}.hck.info b{color:var(--pri)}
 .hcr{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}.hcr:last-child{border-bottom:0}.hci{font-size:15px}.hcm{font-size:13.5px;line-height:1.7}.hca{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:700px){.hcr{grid-template-columns:22px 1fr}.hca{grid-column:2;justify-content:flex-start}}</style>`);
+
+/* ========= 📅 L146: التقرير الشهري الموحّد (إغلاق آخر الشهر) =========
+   شهر واحد بصفحة وحدة: الداخل والطالع ومقارنة مع الشهر اللي قبله، رصيد كل حساب أول وآخر الشهر،
+   المصروف حسب البند، أكبر الدفعات، الإيجارات المقبوضة والمتأخرة، الودائع اللي بتستحق الشهر الجاي، وتغيّر صافي الثروة. */
+const mrOk=v=>/^\d{4}-\d{2}$/.test(v||'')&&+v.slice(0,4)>=1900;
+const mrKey=()=>{const r=ST.rp=ST.rp||{};if(!mrOk(r.mon))r.mon=today().slice(0,7);return r.mon};
+const mrShift=(mk,n)=>{const[y,m]=mk.split('-').map(Number);return iso(new Date(y,m-1+n,1)).slice(0,7)};
+const mrEnd=mk=>{const[y,m]=mk.split('-').map(Number);return iso(new Date(y,m,0))};
+const mrName=mk=>MM_MON[+mk.slice(5,7)-1]+' '+mk.slice(0,4);
+A.mrMove=n=>{ST.rp.mon=mrShift(mrKey(),n);render()};
+A.mrSet=v=>{if(!mrOk(v))return;ST.rp.mon=v;render()};
+A.mrOpen=()=>{ST.rp=Object.assign(ST.rp||{},{type:'month',mon:today().slice(0,7)});ST.rpShow=1;go('reports')};
+/* خانة اختيار الشهر بصفحة التقارير */
+const mrSel=fld=>{const mk=mrKey(),now=today().slice(0,7);
+  return fld('الشهر',`<div class="mrpick"><button type="button" class="btn sec sm" onclick="A.mrMove(-1)" aria-label="الشهر اللي قبل">→</button><input type="month" value="${mk}" max="${now}" onchange="A.mrSet(this.value)"><button type="button" class="btn sec sm" onclick="A.mrMove(1)" ${mk>=now?'disabled':''} aria-label="الشهر اللي بعد">←</button><b>${esc(mrName(mk))}</b></div>
+   <div class="rpch">${[[now,'هالشهر'],[mrShift(now,-1),'الشهر الماضي'],[mrShift(now,-2),mrName(mrShift(now,-2))]].map(([k,l])=>`<button type="button" class="${k===mk?'on':''}" onclick="A.mrSet('${k}')">${esc(l)}</button>`).join('')}</div>`,'w')};
+/* الحسابات: رصيد أول الشهر + وارد + صادر + رصيد آخر الشهر */
+function mrAccts(f,t){return S.accounts.filter(a=>!ST.ctry||a.country===ST.ctry).map(a=>{const st=accStmt(a),ob=(+a.open||0)+sum(st.rows.filter(r=>r.date&&r.date<f),r=>r.v),
+    rows=st.rows.filter(r=>r.date&&r.date>=f&&r.date<=t),inn=sum(rows.filter(r=>r.v>0),r=>r.v),out=-sum(rows.filter(r=>r.v<0),r=>r.v);
+    return{a,ob,inn,out,cb:ob+inn-out,n:rows.length}}).filter(x=>x.n||Math.abs(x.ob)>0.005)
+  .sort((x,y)=>(ctry(x.a.country)+accFull(x.a)).localeCompare(ctry(y.a.country)+accFull(y.a),'ar'))}
+function mrData(mk){const f=mk+'-01',t=mrEnd(mk),pm=mrShift(mk,-1),c=monthSum(mk,31),p=monthSum(pm,31);
+  const tx=S.tx.filter(x=>x.date&&x.date>=f&&x.date<=t&&txCountryOK(x));
+  const rents=tx.filter(x=>x.type==='rent'||x.type==='rent_p'||x.lease).map(x=>{const g=x.to||x.frm||{},l=x.lease&&lease(x.lease),pr=l?prop(l.prop):x.prop&&prop(x.prop);
+    return{t:x,what:[pr&&pr.name,l&&l.unit,l&&pName(l.tenant)].filter(Boolean).join(' · ')||x.desc||'إيجار',amt:+g.amt||0,cur:g.cur||'',aed:toAED(+g.amt||0,g.cur||'AED',x.date),where:legName(x.to)}}).sort((a,b)=>a.t.date.localeCompare(b.t.date));
+  const late=S.leases.filter(l=>leaseActive(l)&&(!ST.ctry||((prop(l.prop)||{}).country===ST.ctry))).map(l=>({l,s:leaseStatus(l)})).filter(x=>x.s.over>0.5);
+  const big=tx.filter(x=>x.frm&&x.frm.kind==='acct'&&!(x.to&&x.to.kind==='acct')).map(x=>({t:x,aed:toAED((+x.frm.amt||0)+(+x.fee||0),x.frm.cur,x.date)})).sort((a,b)=>b.aed-a.aed).slice(0,10);
+  const nx=mrEnd(mrShift(mk,1)),deps=(S.deposits||[]).filter(d=>!d.closed&&d.end&&d.end>t&&d.end<=nx&&(!ST.ctry||!d.country||d.country===ST.ctry)).sort((a,b)=>a.end.localeCompare(b.end));
+  const sn=k=>(S.snaps||[]).find(x=>x.k===k),cur=mk===today().slice(0,7),netE=cur?(()=>{const sv=ST.ctry;ST.ctry='';const n=bsData().net;ST.ctry=sv;return n})():(sn(mk)||{}).net,netS=(sn(pm)||{}).net;
+  const nod=S.tx.filter(x=>!x.date).length;
+  return{mk,f,t,pm,c,p,accs:mrAccts(f,t),rents,late,big,deps,netE,netS,nod,cur,n:tx.length}}
+const mrPct=(a,b)=>b>0.5?Math.round((a-b)/b*100):null;
+const mrCmp=(a,b,goodUp)=>{const p=mrPct(a,b);if(p===null)return '<span class="mut">—</span>';if(!p)return '<span class="mut">نفسه</span>';return `<span class="${(p>0)===goodUp?'pos':'neg'}">${p>0?'▲':'▼'} ${Math.abs(p)}%</span>`};
+A.repMonth=mk=>{mk=mrOk(mk)?mk:mrKey();const nm=mrName(mk);
+  if(lkOn('accounts')&&!pinOpen())return repWin('التقرير الشهري – '+nm,'','<div class="rpnote">🔒 الحسابات مقفولة. افتحها بالرمز السري أول (من صفحة الحسابات) وبعدين اطلع التقرير.</div>');
+  const D=mrData(mk),c=D.c,p=D.p,A_=x=>fmt(x,0)+' د',pn=mrName(D.pm),rentAED=sum(D.rents,r=>r.aed);
+  const sub=[D.f+' إلى '+D.t,ST.ctry?ctry(ST.ctry):'كل البلدان','المبالغ بالدرهم بأسعار الصرف'].join(' | ');
+  /* الخلاصة بالكلام */
+  const say=[];
+  if(!D.n)say.push('ما في ولا حركة مسجّلة بهالشهر.');
+  else say.push(c.net>=0?`✅ دخل حساباتك أكثر من اللي طلع منها بـ <b>${A_(c.net)}</b>.`:`⚠️ طلع من حساباتك أكثر من اللي دخلها بـ <b>${A_(-c.net)}</b>.`);
+  const po=mrPct(c.out,p.out);if(po!==null&&Math.abs(po)>=15)say.push(`المصروف ${po>0?'زاد':'نقص'} <b>${Math.abs(po)}%</b> عن ${esc(pn)}.`);
+  const top=Object.entries(c.cats).sort((a,b)=>b[1]-a[1])[0];if(top&&c.out>0)say.push(`أكبر بند: <b>${esc(top[0])}</b> (${Math.round(top[1]/c.out*100)}% من الطالع).`);
+  if(D.late.length)say.push(`🏘 في <b>${D.late.length}</b> عقد إيجار متأخر.`);
+  if(D.deps.length)say.push(`🏧 في <b>${D.deps.length}</b> وديعة بتستحق الشهر الجاي.`);
+  if(D.cur)say.push('💡 هالشهر لسا ما خلص، فالأرقام لحد اليوم.');
+  const dNet=D.netE!=null&&D.netS!=null?D.netE-D.netS:null;
+  const kps=[['📥 دخل حساباتك',A_(c.inn)],['📤 طلع منها',A_(c.out)],['⚖️ الفرق',`<bdi dir="ltr">${fmt(c.net,0)}</bdi> د`],['🏘 إيجارات مقبوضة',A_(rentAED)],
+    ...(D.netE!=null?[['📈 صافي الثروة '+(D.cur?'اليوم':'آخر الشهر'),A_(D.netE)]]:[]),...(dNet!=null?[['التغيّر عن '+pn,`<bdi dir="ltr">${dNet>=0?'+':''}${fmt(dNet,0)}</bdi> د`]]:[]),['عدد الحركات',D.n]];
+  const cats=[...new Set([...Object.keys(c.cats),...Object.keys(p.cats)])].map(k=>({k,v:c.cats[k]||0,w:p.cats[k]||0})).filter(x=>x.v>0.5||x.w>0.5).sort((a,b)=>b.v-a.v||b.w-a.w);
+  const body=kp(kps)+`<div class="rpnote">${say.join(' ')}</div>`+
+   '<h2>📊 مقارنة مع '+esc(pn)+'</h2>'+rt([{l:'البند',f:x=>x[0]},{l:esc(nm),n:1,f:x=>A_(x[1])},{l:esc(pn),n:1,f:x=>A_(x[2])},{l:'الفرق',n:1,f:x=>mrCmp(x[1],x[2],x[3])}],
+     [['📥 دخل حساباتك',c.inn,p.inn,true],['📤 طلع منها',c.out,p.out,false],['⚖️ الفرق',c.net,p.net,true]])+
+   '<h2>🏦 الحسابات: أول الشهر وآخره</h2>'+rt([{l:'الحساب',f:x=>esc(accFull(x.a))},{l:'أول الشهر',n:1,f:x=>fmt(x.ob)},{l:'وارد',n:1,f:x=>x.inn?fmt(x.inn):''},{l:'صادر',n:1,f:x=>x.out?fmt(x.out):''},{l:'آخر الشهر',n:1,f:x=>`<b>${fmt(x.cb)}</b>`},{l:'≈ درهم',n:1,f:x=>fmt(toAED(x.cb,x.a.cur),0)}],D.accs,
+     `<td colspan="5"><b>مجموع السيولة بالدرهم</b> <small class="mut">(أول الشهر ${fmt(sum(D.accs,x=>toAED(x.ob,x.a.cur)),0)})</small></td><td class="n"><b>${fmt(sum(D.accs,x=>toAED(x.cb,x.a.cur)),0)}</b></td>`)+
+   '<h2>🧾 الطالع حسب البند</h2>'+rt([{l:'البند',f:x=>esc(x.k)},{l:esc(nm),n:1,f:x=>x.v?A_(x.v):''},{l:'النسبة',n:1,f:x=>c.out>0&&x.v?Math.round(x.v/c.out*100)+'%':''},{l:esc(pn),n:1,f:x=>x.w?A_(x.w):''},{l:'الفرق',n:1,f:x=>mrCmp(x.v,x.w,false)}],cats,
+     `<td><b>المجموع</b></td><td class="n"><b>${A_(c.out)}</b></td><td></td><td class="n"><b>${A_(p.out)}</b></td><td class="n">${mrCmp(c.out,p.out,false)}</td>`)+
+   '<h2>💸 أكبر 10 دفعات</h2>'+rt([{l:'التاريخ',f:x=>esc(x.t.date)},{l:'التفاصيل',f:x=>esc(x.t.desc||x.t.cat||tyL(x.t.type))},{l:'لمين',f:x=>esc(x.t.to?legName(x.t.to):(x.t.cat||''))},{l:'من حساب',f:x=>esc(legName(x.t.frm))},{l:'المبلغ',n:1,f:x=>fmt(+x.t.frm.amt)+' '+esc(x.t.frm.cur)},{l:'≈ درهم',n:1,f:x=>fmt(x.aed,0)}],D.big)+
+   (D.rents.length||S.leases.length?'<h2>🏘 الإيجارات المقبوضة</h2>'+rt([{l:'التاريخ',f:x=>esc(x.t.date)},{l:'العقار / المستأجر',f:x=>esc(x.what)},{l:'وين وصل',f:x=>esc(x.where)},{l:'المبلغ',n:1,f:x=>fmt(x.amt)+' '+esc(x.cur)},{l:'≈ درهم',n:1,f:x=>fmt(x.aed,0)}],D.rents,
+     D.rents.length?`<td colspan="4"><b>المجموع</b></td><td class="n"><b>${fmt(rentAED,0)}</b></td>`:''):'')+
+   (D.late.length?'<h2>⏰ إيجارات متأخرة (لحد اليوم)</h2>'+rt([{l:'العقار',f:x=>esc([(prop(x.l.prop)||{}).name,x.l.unit].filter(Boolean).join(' · '))},{l:'المستأجر',f:x=>esc(pName(x.l.tenant))},{l:'المتأخر',n:1,f:x=>fmt(x.s.over)+' '+esc(x.l.cur||'')},{l:'آخر دفعة مستحقة',f:x=>esc(((x.s.rows.filter(r=>r.date<=today()&&r.st!=='paid'&&r.st!=='old').pop())||{}).date||'')}],D.late):'')+
+   (D.deps.length?'<h2>🏧 ودائع بتستحق الشهر الجاي</h2>'+rt([{l:'الوديعة',f:d=>esc(d.desc||'')},{l:'البلد',f:d=>esc(ctry(d.country))},{l:'تاريخ الاستحقاق',f:d=>esc(d.end)},{l:'المبلغ',n:1,f:d=>fmt(+d.amt||0)+' '+esc(d.cur||'')}],D.deps):'')+
+   (D.nod?`<div class="rpnote">⚠️ في ${D.nod} حركة بدون تاريخ، فما دخلت بأي شهر. صلّحها من «🩺 فحص البيانات».</div>`:'')+
+   '<div class="sig"><div>راجعته بتاريخ: ............</div><div>التوقيع: ............</div></div>';
+  repWin('التقرير الشهري – '+nm,sub,body)};
+/* ربطه بشاشة التقارير */
+RP_T.splice(1,0,['month','📅','التقرير الشهري','إغلاق الشهر: داخل وطالع، البنوك، البنود والإيجارات']);
+{const o=A.runReport;A.runReport=async function(){if((ST.rp||{}).type==='month')return A.repMonth(mrKey());return o.apply(this,arguments)}}
+/* زر بلوحة «هالشهر» بالرئيسية */
+{const o=monthPanel;monthPanel=function(){return o.apply(this,arguments).replace(/<\/section>$/,'<div style="margin-top:8px"><button class="btn sec sm" type="button" onclick="A.mrOpen()">📅 تقرير الشهر كامل</button></div></section>')}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.mrpick{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mrpick input{width:auto;min-width:150px}.mrpick b{font-size:15px}
+</style>`);
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7162,7 +7236,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L145';
+const APP_VER='L146';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
