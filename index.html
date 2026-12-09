@@ -1326,13 +1326,13 @@ A.mvSave=async()=>{
   const old=lk?payParts(lk):[];old.forEach(({t,x})=>{const a=S[t];a.splice(a.indexOf(x),1)});
   const Lk=lk||('mv'+uid()),M={link:Lk,mf:p.fk,mt:p.tk};
   const conv=a=>a.cur===c?o:Math.round(amt/rateOf(a.cur)*100)/100;
-  if(p.ft==='ten')S.rentPays.push({id:uid(),...M,tenant:p.fv,date,amt,how:p.tt==='acc'?'تحويل بنكي':'نقداً',ref:'',by:tl,note});
+  if(p.ft==='ten')S.rentPays.push({id:uid(),...M,tenant:p.fv,date,amt,how:p.tt==='acc'?'تحويل بنكي':'نقداً',ref:'',by:tl,note,dest:p.tk,posted:0});
   if(p.ft==='acc'){const a=accOf(p.fv);S.bank.push({id:uid(),...M,acc:a.id,type:'out',date,amt:conv(a),party:tl,desc,ref:'',note})}
   if(p.ft==='cust')S.custody.push({id:uid(),...M,custodian:p.fv,type:'out',date,desc,amt,cur:c,rate:r,orig:o,from:'',to:tl,src:'',cat,phase:ph,note});
   if(p.tt==='exp'||p.tt==='ven')S.expenses.push({id:uid(),...M,srcKey:p.fk,date,desc,amt,cur:c,rate:r,orig:o,src:paySrcLabel(p.fk),cat,phase:ph,note});
   if(p.tt==='ven'){S.vledger.push({id:uid(),...M,vendor:p.tv,date,desc,owed:0,paid:amt,src:paySrcLabel(p.fk),phase:ph});const v=S.vendors.find(x=>x.id===p.tv);if(v&&cat&&!v.cat)v.cat=cat}
-  if(p.tt==='cust')S.custody.push({id:uid(),...M,custodian:p.tv,type:'in',date,desc,amt,cur:c,rate:r,orig:o,from:fl,to:'',src:'',cat:'',phase:ph,note});
-  if(p.tt==='acc'){const a=accOf(p.tv);S.bank.push({id:uid(),...M,acc:a.id,type:'in',date,amt:conv(a),party:fl,desc,ref:'',note})}
+  if(p.tt==='cust'&&p.ft!=='ten')S.custody.push({id:uid(),...M,custodian:p.tv,type:'in',date,desc,amt,cur:c,rate:r,orig:o,from:fl,to:'',src:'',cat:'',phase:ph,note});
+  if(p.tt==='acc'&&p.ft!=='ten'){const a=accOf(p.tv);S.bank.push({id:uid(),...M,acc:a.id,type:'in',date,amt:conv(a),party:fl,desc,ref:'',note})}
   if(p.ft!=='ten')UI.lastSrc=p.fk;closeM(true);save();render();
   const n=LINKED().reduce((s,[,a])=>s+a.filter(x=>x.link===Lk).length,0);
   const undo=()=>{LINKED().forEach(([,a])=>{for(let i=a.length-1;i>=0;i--)if(a[i].link===Lk)a.splice(i,1)});old.forEach(({t,x})=>S[t].push(x));save();render()};
@@ -1344,7 +1344,7 @@ const ENTRY_T=()=>[
  ['🧾','مصروف','مواد، متفرقات، أي صرف بالمشروع',"A.mv(null,{k:'exp'})",1],
  ['👷','دفعة لمعلم','تنزل من حسابه وتنخصم من المصدر',"A.mv(null,{k:'ven'})",1],
  ['🤝','عُهدة','تسليم واستلام بين الأشخاص',"A.mv(null,{k:'cust'})",1],
- ['🏪','دفعة إيجار','تدخل عُهدة '+mvLabel(rentDest())+' تلقائياً',"A.mv(null,{k:'rent'})",1],
+ ['🏪','دفعة إيجار','بتنسجل على المستأجر، وبترحّلها بإيدك',"A.mv(null,{k:'rent'})",1],
  ['⬇','إيداع بالبنك','حد حوّلك أو أودعت',"A.mv(null,{k:'bin'})"],
  ['⬆','سحب من البنك','لعُهدة أو مصروف أو شخص',"A.mv(null,{k:'bout'})"],
  ['⇄','بين حساباتي','دينار ↔ شيكل ↔ دولار',"A.bankAdd('xfer')"],
@@ -1622,8 +1622,8 @@ R.rent=()=>{UI.rentHint=1;
   const tn=id=>(S.rent.find(r=>r.id===id)||{}).name||'';
   return `<div class="cards">${card('إجمالي الإيجارات',fmt(sum(S.rent,r=>r.rent))+' ₪')}${card('المحصّل',fmt(sum(S.rentPays,p=>p.amt))+' ₪','g')}${card('المتبقي',fmt(sum(S.rent,r=>r.rent-paid(r.id)))+' ₪','r')}</div>
   <div class="tool"><button class="btn" data-a="add" data-t="rent">+ مستأجر</button><button class="btn sec" onclick="A.mv(null,{k:'rent'})">+ دفعة إيجار</button></div>`+
-  table([{l:'المحل',k:'shop'},{l:'المستأجر',k:'name'},{l:'النشاط',k:'activity'},{l:'من',f:r=>esc(r.start||'')},{l:'إلى',f:r=>esc(r.end||'')},{l:'الإيجار',n:1,f:r=>fmt(r.rent)},{l:'المدفوع',n:1,f:r=>fmt(paid(r.id))},{l:'الباقي',n:1,f:r=>fmt(r.rent-paid(r.id))},{l:'الحالة',k:'status'}],S.rent,{tab:'rent',extra:r=>`<button class="btn sm" onclick="event.stopPropagation();A.rentPay('${r.id}')" title="تسجيل دفعة لهذا المستأجر">＋ دفعة</button> `})+
-  `<div class="panel" style="margin-top:14px"><h3>الدفعات <span class="mut" style="font-weight:400;font-size:12.5px">كل دفعة سطر لحالها، والمدفوع والباقي يتحسبون تلقائياً</span></h3>${table([{l:'التاريخ',f:dateF},{l:'المستأجر',f:p=>esc(tn(p.tenant))},{l:'المبلغ ₪',n:1,f:p=>fmt(p.amt)},{l:'الطريقة',f:p=>esc(p.how||'')+(p.ref?' · '+esc(p.ref):'')},{l:'استلمها',k:'by'}],byDate(S.rentPays),{tab:'rentPays'})}</div>`;
+  table([{l:'المحل',k:'shop'},{l:'المستأجر',k:'name'},{l:'النشاط',k:'activity'},{l:'من',f:r=>esc(r.start||'')},{l:'إلى',f:r=>esc(r.end||'')},{l:'الإيجار',n:1,f:r=>fmt(r.rent)},{l:'المدفوع',n:1,f:r=>fmt(paid(r.id))},{l:'الباقي',n:1,f:r=>fmt(r.rent-paid(r.id))},{l:'الحالة',f:rentStat}],S.rent,{tab:'rent',extra:r=>`<button class="btn sm" onclick="event.stopPropagation();A.rentPay('${r.id}')" title="تسجيل دفعة لهذا المستأجر">＋ دفعة</button> `})+
+  `<div class="panel" style="margin-top:14px"><h3>الدفعات <span class="mut" style="font-weight:400;font-size:12.5px">كل دفعة سطر لحالها، والمدفوع والباقي يتحسبون تلقائياً</span></h3>${table([{l:'التاريخ',f:dateF},{l:'المستأجر',f:p=>esc(tn(p.tenant))},{l:'المبلغ ₪',n:1,f:p=>fmt(p.amt)},{l:'الطريقة',f:p=>esc(p.how||'')+(p.ref?' · '+esc(p.ref):'')},{l:'استلمها',k:'by'},{l:'الترحيل',f:rpBadge}],byDate(S.rentPays),{tab:'rentPays'})}</div>`;
 };
 
 /* --- ثمن الأرض --- */
@@ -2580,6 +2580,56 @@ function yyHTML(mk){const D=yyData(mk),U=x=>fmt(x,0)+' ₪';if(!D.rows.some(r=>r
    rt([{l:'',f:r=>esc(r.l)},{l:n1,n:1,f:r=>U(r.a)},{l:n0,n:1,f:r=>U(r.b)},{l:'الفرق',n:1,f:r=>hmCmp(r.a,r.b,r.up)},{l:'من أول '+D.y,n:1,f:r=>U(r.ya)},{l:'نفس الفترة '+(D.y-1),n:1,f:r=>U(r.yb)},{l:'الفرق',n:1,f:r=>hmCmp(r.ya,r.yb,r.up)}],R_)+
    (cats.length>1?`<h3 style="margin:12px 0 4px;font-size:14px">🧾 البنود من أول السنة <small class="mut" style="font-weight:400">(${p1} مقابل نفس الفترة ${D.y-1})</small></h3>`+
     rt([{l:'البند',f:x=>esc(x.k)},{l:String(D.y),n:1,f:x=>x.a?U(x.a):''},{l:String(D.y-1),n:1,f:x=>x.b?U(x.b):''},{l:'الفرق',n:1,f:x=>hmCmp(x.a,x.b,false)}],cats):'')}
+/* ========= 🏪 ترحيل الإيجار يدوي + 🤝 مصروف مصدره أمين عهدة بينخصم من عهدته ========= */
+const rpTen=p=>S.rent.find(r=>r.id===p.tenant)||{};
+/* المرحّل من أول: محل 1 عبد الحليم ومحل 3 عبد الناصر */
+const rpPre=p=>{const r=rpTen(p),n=String(r.name||''),s=String(r.shop||'').trim();return (s==='1'&&/عبد\s*الحليم/.test(n))||(s==='3'&&/عبد\s*الناصر/.test(n))};
+const rpPosted=p=>p.posted===1||(p.posted===undefined&&rpPre(p));
+const rpParts=p=>p.link?payParts(p.link).filter(o=>o.t==='custody'||o.t==='bank'):[];
+const rpPend=()=>(S.rentPays||[]).filter(p=>!rpPosted(p));
+const rpDests=()=>[...cfgS().custodians.map(c=>({v:'cust:'+c,l:'🤝 عهدة '+c})),...ACC().map(a=>({v:'acc:'+a.id,l:'🏛 '+a.name}))];
+const rpTN=p=>{const r=rpTen(p);return (r.name||'')+(r.shop?' – محل '+r.shop:'')};
+A.rpPost=async id=>{const p=S.rentPays.find(x=>x.id===id);if(!p)return;
+  if(rpParts(p).length){p.posted=1;save();render();toast('✓ انحسبت مرحّلة',()=>{delete p.posted;save();render()});return}
+  const ds=rpDests();if(!ds.length)return info('ما فيه عهدة ولا حساب بنك بالإعدادات.');
+  const def=(ds.find(d=>d.v===p.dest)||ds.find(d=>d.v==='cust:'+p.by)||ds[0]).v;
+  const r=await askForm('ترحيل دفعة إيجار: '+fmt(p.amt)+' ₪',[{k:'d',l:'لوين بتروح الدفعة؟',t:'select',o:ds,v:def}],{ok:'رحّلها',note:rpTN(p)+' · '+(p.date||'')});if(!r)return;
+  const lk=p.link||('rp'+uid());p.link=lk;const d=r.d,desc='إيجار – '+rpTN(p);
+  if(d.startsWith('cust:'))S.custody.push({id:uid(),link:lk,custodian:d.slice(5),type:'in',date:p.date,desc,amt:p.amt,cur:'ILS',rate:1,orig:p.amt,from:rpTN(p),to:'',src:'',cat:'',phase:cfgS().activePhase,rpA:1});
+  else{const a=accOf(d.slice(4));S.bank.push({id:uid(),link:lk,acc:a.id,type:'in',date:p.date,amt:a.cur&&a.cur!=='ILS'?Math.round(p.amt/rateOf(a.cur)*100)/100:p.amt,party:rpTN(p),desc,ref:p.ref||'',note:'',rpA:1})}
+  p.posted=1;p.dest=d;save();render();toast('✓ انرحّلت ل'+(ds.find(x=>x.v===d)||{}).l)};
+A.rpUnpost=async id=>{const p=S.rentPays.find(x=>x.id===id);if(!p)return;const pr=rpParts(p);
+  if(pr.length&&!(await ask(`الدفعة (${fmt(p.amt)} ₪) رح تنشال من ${pr.map(o=>o.t==='custody'?'عهدة '+o.x.custodian:'حساب البنك').join(' و')}، وبتضل مسجّلة على المستأجر. أكيد؟`,{title:'إلغاء الترحيل',ok:'شيلها'})))return;
+  pr.forEach(({t,x})=>{const a=S[t];a.splice(a.indexOf(x),1)});const was=p.posted;p.posted=0;save();render();
+  toast('✓ انلغى الترحيل',()=>{pr.forEach(({t,x})=>S[t].push(x));p.posted=was;save();render()})};
+const rpBadge=p=>rpPosted(p)?'<span class="pill" style="background:#e7f6ec;color:#1e7b3c">✓ مرحّلة</span>':`<button class="btn sm" type="button" onclick="event.stopPropagation();A.rpPost('${p.id}')">⬆ رحّلها</button>${rpParts(p).length?`<div class="mut" style="font-size:11px">داخلة عهدة من قبل · <a href="#" onclick="event.preventDefault();event.stopPropagation();A.rpUnpost('${p.id}')">شيلها</a></div>`:''}`;
+const rentEnded=r=>r.status==='منهي'||(r.end&&r.end<today());
+const rentStat=r=>{const rem=tenRem(r.id),ok=rem<=0.5;
+  if(rentEnded(r))return `<span class="pill" style="background:#eceff3;color:#444">⏹ منتهي</span> `+(ok?'<span class="pill" style="background:#e7f6ec;color:#1e7b3c">🟢 مسدّد بالكامل</span>':`<span class="pill" style="background:#fdecec;color:#b42318">🔴 باقي ${fmt(rem)} ₪</span>`);
+  return esc(r.status||'فعال')+(ok?' <span class="pill" style="background:#e7f6ec;color:#1e7b3c">🟢 مسدّد</span>':'')};
+const rpReminder=()=>{const L=rpPend();if(!L.length)return '';
+  return `<div class="panel" style="border:1px solid #f0c36d;background:#fff8e6;margin-bottom:12px"><h3>⏳ دفعات إيجار لسا ما ترحّلت (${L.length}) · ${fmt(sum(L,p=>p.amt))} ₪</h3><div class="mut" style="font-size:12.5px;margin-bottom:6px">الدفعة ما بتدخل عهدة ولا حساب إلا لما ترحّلها بإيدك.</div>`+
+   byDate(L).map(p=>`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-top:1px dashed #ecd9a8"><b>${fmt(p.amt)} ₪</b><span>${esc(rpTN(p))}</span><span class="mut">${esc(p.date||'')}</span><span style="margin-inline-start:auto">${rpBadge(p)}</span></div>`).join('')+'</div>'};
+{const _R=R.rent;R.rent=()=>rpReminder()+_R()}
+
+/* --- مصروف مصدره أمين عهدة --- */
+const cuIs=n=>!!n&&cfgS().custodians.includes(n);
+function cuMig(){if(!S||cfgS().cuMig)return;(S.expenses||[]).forEach(e=>{e.cuChk=1});cfgS().cuMig=1}
+function cuSync(){if(!S||!cfgS().cuMig)return;
+  (S.expenses||[]).forEach(e=>{
+    if(!e.cuChk){e.cuChk=1;if(cuIs(e.src)&&!e.link){e.link='cu'+uid();e.cuA=1}}
+    if(!e.cuA)return;const c=S.custody.find(x=>x.link===e.link&&x.cuA);
+    if(!cuIs(e.src)){if(c)S.custody.splice(S.custody.indexOf(c),1);delete e.cuA;delete e.link;return}
+    const v={custodian:e.src,type:'out',date:e.date,desc:e.desc,amt:e.amt,cur:e.cur||'ILS',rate:e.rate||1,orig:e.orig??e.amt,from:'',to:e.desc||'',src:'',cat:e.cat||'',phase:e.phase};
+    if(c)Object.assign(c,v);else S.custody.push({id:uid(),link:e.link,cuA:1,...v})});
+  const ex=new Set((S.expenses||[]).filter(e=>e.cuA).map(e=>e.link));
+  for(let i=S.custody.length-1;i>=0;i--){const c=S.custody[i];if(c.cuA&&!ex.has(c.link))S.custody.splice(i,1)}}
+{const _s=save;save=function(){try{cuSync()}catch(e){console.error(e)}return _s.apply(this,arguments)}}
+{const _r=render;render=function(){try{cuMig()}catch(e){}return _r.apply(this,arguments)}}
+A.cuFix=id=>{const e=S.expenses.find(x=>x.id===id);if(!e||e.link||!cuIs(e.src))return;e.link='cu'+uid();e.cuA=1;save();render();toast('✓ انخصمت من عهدة '+e.src,()=>{const c=S.custody.find(x=>x.link===e.link&&x.cuA);if(c)S.custody.splice(S.custody.indexOf(c),1);delete e.cuA;delete e.link;save();render()})};
+{const _h=hcRun;hcRun=function(){const R_=_h(),ig=new Set(hcIgn());
+  (S.expenses||[]).filter(e=>cuIs(e.src)&&!e.link).forEach(e=>{const it={lv:'warn',g:'الأرصدة',k:'cx:'+e.id,msg:`مصروف مصدره <b>${esc(e.src)}</b> بس <b>ما انخصم من عهدته</b>: `+hcRow('expenses',e),act:`<button class="btn sm" type="button" onclick="A.cuFix('${e.id}')">➖ اخصمه من العهدة</button>`};R_.all.push(it);if(ig.has(it.k))R_.nIg++;else R_.list.push(it)});
+  return R_}}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -2869,7 +2919,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v64';
+const APP_VER='v65';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
