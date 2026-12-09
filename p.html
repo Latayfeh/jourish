@@ -7270,6 +7270,12 @@ A.dupNo=pr=>{pxAdd('pxNo',pr);PX=null;save();const e=document.querySelector(`.du
 {const o=R.people;R.people=function(){const h=o.apply(this,arguments);if(ST.person)return h;return `<div class="tool fnbar"><button class="btn sec sm" type="button" onclick="A.fnUnify()">🪪 توحيد الأسماء</button><button class="btn sec sm" type="button" onclick="A.dupReview()">🔁 مراجعة التكرار</button></div>`+h}}
 (function(){const st=document.createElement('style');st.textContent=`.dupr{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 0;border-bottom:1px solid var(--line,#eee)}.dupb{display:flex;gap:6px;flex-wrap:wrap}.fnbar{margin-bottom:8px}`;document.head.appendChild(st)})();
 
+/* ========= 🧭 L164: شريط تنقّل بكل الأقسام: رجوع + الرئيسية + مراحل البناء (بالحبايل) ========= */
+function qBar(){const b=(k,ic,l,on)=>`<button type="button" class="jqbtn ${on?'on':''}" onclick="${k}"><span>${ic}</span>${l}</button>`;
+  return `<div class="jqnav" role="navigation" aria-label="تنقّل سريع">${page==='dash'?'':b('A.navBack()','↩','رجوع')}${b("go('dash')",'🏠','الرئيسية',page==='dash')}${b("location.href='./#stages'",'🏗','مراحل البناء')}</div>`}
+{const _r=render;render=function(){const x=_r.apply(this,arguments);try{const pg=$('#page');if(S&&pg&&!pg.querySelector('.jqnav'))pg.insertAdjacentHTML('afterbegin',qBar())}catch(e){}return x}}
+document.head.insertAdjacentHTML('beforeend',`<style>.jqnav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.jqbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13.5px;cursor:pointer}.jqbtn:hover{border-color:var(--pri)}.jqbtn.on{background:var(--pri);color:#fff;border-color:var(--pri)}@media print{.jqnav{display:none}}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -7587,7 +7593,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L163';
+const APP_VER='L164';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;

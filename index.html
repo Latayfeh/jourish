@@ -2819,10 +2819,10 @@ A.qBack=()=>{
   if(page==='bank'&&ST.acc){ST.acc=null;return render()}
   if(history.length>1)history.back();else go('dash')};
 A.qGo=p=>{if(p==='stages')ST.sg='';go(p)};
-function qBar(){const b=(k,ic,l,on)=>`<button type="button" class="qbb ${on?'on':''}" onclick="${k}"><span>${ic}</span>${l}</button>`;
-  return `<nav class="qbar" aria-label="تنقّل سريع">${page==='dash'?'':b('A.qBack()','↩','رجوع')}${b("A.qGo('dash')",'🏠','الرئيسية',page==='dash')}${b("A.qGo('stages')",'🏗','مراحل البناء',page==='stages'&&!ST.sg)}</nav>`}
+function qBar(){const b=(k,ic,l,on)=>`<button type="button" class="jqbtn ${on?'on':''}" onclick="${k}"><span>${ic}</span>${l}</button>`;
+  return `<div class="jqnav" role="navigation" aria-label="تنقّل سريع">${page==='dash'?'':b('A.qBack()','↩','رجوع')}${b("A.qGo('dash')",'🏠','الرئيسية',page==='dash')}${b("A.qGo('stages')",'🏗','مراحل البناء',page==='stages'&&!ST.sg)}</div>`}
 {const _r=render;render=function(){const x=_r.apply(this,arguments);try{const pg=$('#page');if(S&&pg&&page!=='vault')pg.insertAdjacentHTML('afterbegin',qBar())}catch(e){}return x}}
-document.head.insertAdjacentHTML('beforeend',`<style>.qbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.qbb{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13.5px;cursor:pointer}.qbb:hover{border-color:var(--pri)}.qbb.on{background:var(--pri);color:#fff;border-color:var(--pri)}@media print{.qbar{display:none}}</style>`);
+document.head.insertAdjacentHTML('beforeend',`<style>.jqnav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.jqbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13.5px;cursor:pointer}.jqbtn:hover{border-color:var(--pri)}.jqbtn.on{background:var(--pri);color:#fff;border-color:var(--pri)}@media print{.jqnav{display:none}}</style>`);
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3112,7 +3112,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v71';
+const APP_VER='v72';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
