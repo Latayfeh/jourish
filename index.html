@@ -2644,7 +2644,7 @@ const sgIn=(s,d)=>!!(s&&s.from&&d&&d>=s.from&&d<=sgTo(s));
 /* القيد بيتبع أول مرحلة تاريخها بيغطيه */
 const sgOf=d=>SG().find(s=>!s.gen&&sgIn(s,d));
 const sgIds=s=>[s.id,...((s.parts)||[]).map(p=>p.id)];
-const sgRows=s=>{const ids=sgIds(s),o=[];(S.expenses||[]).forEach(e=>{if((e.sgSplit||[]).length){const a=sum(e.sgSplit.filter(x=>ids.includes(x.sg)),x=>x.amt);if(a)o.push({...e,amt:a,_sp:1})}else if(sgIn(s,e.date))o.push(e)});return o};
+const sgRows=s=>{const ids=sgIds(s),o=[];(S.expenses||[]).forEach(e=>{if((e.sgSplit||[]).length){const a=sum(e.sgSplit.filter(x=>ids.includes(x.sg)),x=>x.amt);if(a)o.push({...e,amt:a,_sp:1})}else{const vr=sgVR(e);if(vr){const a=sum(ids,id=>vr[id]||0);if(a)o.push({...e,amt:e.amt*a,_vr:1})}else if(sgIn(s,e.date))o.push(e)}});return o};
 const sgDays=s=>s.from?Math.max(1,Math.round((new Date(sgTo(s))-new Date(s.from))/864e5)+1):0;
 const sgDF=d=>d?d.split('-').reverse().join('/'):'—';
 function sgCard(s){const R_=sgRows(s),t=sum(R_,e=>e.amt),na=attsOf('stage',s.id).length,on=s.from&&!s.to;
@@ -2662,7 +2662,7 @@ function sgPage(s,par){const R_=sgRows(s),t=sum(R_,e=>e.amt),cs=sgCats(R_);
    (s.from||s.gen?`<div class="panel"><h3>📊 المصروف حسب البند (حسب تواريخ المرحلة)</h3>${cs.length?table([{l:'البند',f:x=>esc(x[0])},{l:'المبلغ ₪',n:1,f:x=>fmt(x[1])},{l:'النسبة',n:1,f:x=>t?Math.round(x[1]/t*100)+'%':''}],cs,{actions:false,foot:`<td>المجموع</td><td class="n">${fmt(t)}</td><td></td>`}):'<div class="mut">ما في مصاريف بهالفترة.</div>'}</div>`:'<div class="note">حط تاريخ البداية لتطلع مصاريف المرحلة.</div>')}`}
 R.stages=()=>{const s=ST.sg&&sgFind(ST.sg);
   if(s){const par=SG().find(x=>(x.parts||[]).includes(s));return sgPage(s,par)}
-  const L=SG(),none=(S.expenses||[]).filter(e=>e.date&&!(e.sgSplit||[]).length&&!sgOf(e.date)),nt=sum(none,e=>e.amt);
+  const L=SG(),none=(S.expenses||[]).filter(e=>e.date&&!(e.sgSplit||[]).length&&!sgVR(e)&&!sgOf(e.date)),nt=sum(none,e=>e.amt);
   return `<div class="note">🏗 مراحل البناء حسب <b>التواريخ</b>: كل مصروف بينحسب على المرحلة اللي تاريخه جوّا فترتها. هاي غير «مراحل الحسابات» (العامة/الأولى/الثانية) وما بتغيّر ولا قيد.</div>
   <div class="tool"><button class="btn" onclick="A.sgAdd()">＋ مرحلة</button></div>
   <section class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${L.map(sgCard).join('')}</section>
@@ -2823,6 +2823,31 @@ function qBar(){const b=(k,ic,l,on)=>`<button type="button" class="jqbtn ${on?'o
   return `<div class="jqnav" role="navigation" aria-label="تنقّل سريع">${page==='dash'?'':b('A.qBack()','↩','رجوع')}${b("A.qGo('dash')",'🏠','الرئيسية',page==='dash')}${b("A.qGo('stages')",'🏗','مراحل البناء',page==='stages'&&!ST.sg)}</div>`}
 {const _r=render;render=function(){const x=_r.apply(this,arguments);try{const pg=$('#page');if(S&&pg&&page!=='vault')pg.insertAdjacentHTML('afterbegin',qBar())}catch(e){}return x}}
 document.head.insertAdjacentHTML('beforeend',`<style>.jqnav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.jqbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13.5px;cursor:pointer}.jqbtn:hover{border-color:var(--pri)}.jqbtn.on{background:var(--pri);color:#fff;border-color:var(--pri)}@media print{.jqnav{display:none}}</style>`);
+/* ========= 👷 اتفاق الصنايعي حسب المراحل + توزيع دفعاته على المراحل بالنسبة ========= */
+const vcNz=t=>String(t||'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+const vcV=v=>v&&vcNz(v.name);
+const vcItems=v=>SGI().filter(x=>x.who&&vcNz(x.who)===vcV(v));
+const vcW=x=>sgiE(x)||sgiA(x);
+/* نسبة كل مرحلة من اتفاق المعلّم */
+function vcRatio(v){const L=vcItems(v),T=sum(L,vcW);if(!T)return null;const r={};L.forEach(x=>{r[x.sg]=(r[x.sg]||0)+vcW(x)/T});return r}
+let VC_C=null;
+function vcCache(){if(VC_C)return VC_C;const lv={};(S.vledger||[]).forEach(x=>{if(x.link)lv[x.link]=x.vendor});const R_={};S.vendors.forEach(v=>{const r=vcRatio(v);if(r)R_[v.id]=r});
+  VC_C={lv,R_};setTimeout(()=>{VC_C=null},0);return VC_C}
+/* المصروف تبع معلّم إله اتفاق بالمراحل؟ رجّع النسب */
+function sgVR(e){if(!e||!e.link)return null;const c=vcCache(),vid=c.lv[e.link];return vid?c.R_[vid]||null:null}
+A.vcAdd=async(vid,iid)=>{const v=S.vendors.find(x=>x.id===vid);if(!v)return;const x=iid?SGI().find(y=>y.id===iid):{};if(!x)return;
+  const r=await askForm((iid?'✏️ ':'＋ ')+'شغل '+v.name,[{k:'sg',l:'المرحلة / القسم',t:'select',o:sgAll().map(a=>({v:a.id,l:a.l})),v:x.sg||(SG()[0]||{}).id},
+    {k:'name',l:'الشغل',v:x.name,ph:'مثال: بناء الدور الأرضي، السور، البير، قصارة خارجية',req:1},{k:'unit',l:'الوحدة',v:x.unit||'',dl:SGI_U,ph:'متر مربع، مقطوعة…'},
+    {k:'qE',l:'الكمية / المساحة',t:'number',v:x.qE??''},{k:'pE',l:'سعر الوحدة ₪ (أو المبلغ الكامل إذا مقطوعة والكمية 1)',t:'number',v:x.pE??''},{k:'note',l:'ملاحظة',v:x.note||'',wide:1}],
+    {ok:iid?'حفظ':'إضافة',note:'المبلغ = الكمية × السعر. دفعات '+v.name+' بتتوزّع على المراحل حسب نسبة كل شغل من مجموع الاتفاق.'});if(!r)return;
+  const y=iid?x:{id:uid()};sgiSet(y,{...r,who:v.name,qA:y.qA??'',pA:y.pA??''});y.who=v.name;y.sg=r.sg;if(!iid)SGI().push(y);save();render();toast('✓ انحفظ')};
+function vcPanel(v){const L=vcItems(v),T=sum(L,vcW),rows=S.vledger.filter(x=>x.vendor===v.id),pd=sum(rows,x=>x.paid),r=vcRatio(v),sn=id=>(sgAll().find(a=>a.id===id)||{}).l||'—';
+  const bySg=r?Object.entries(r).sort((a,b)=>b[1]-a[1]):[];
+  return `<div class="panel" style="margin-top:14px"><h3>🏗 الاتفاق حسب المراحل <button class="btn sm" style="margin-inline-start:8px" onclick="A.vcAdd('${v.id}')">＋ شغل</button></h3>
+   ${L.length?table([{l:'المرحلة',f:x=>esc(sn(x.sg))},{l:'الشغل',f:x=>esc(x.name)},{l:'الكمية × السعر',f:x=>sgiQ(x.qE,x.pE,x.unit)},{l:'المبلغ ₪',n:1,f:x=>fmt(vcW(x))},{l:'النسبة',n:1,f:x=>T?Math.round(vcW(x)/T*100)+'%':''},{l:'',f:x=>`<button class="btn sec sm" onclick="A.vcAdd('${v.id}','${x.id}')">✏️</button> <button class="btn sec sm" onclick="A.sgiDel('${x.id}')">✕</button>`}],L,{actions:false,foot:`<td colspan="3">مجموع الاتفاق</td><td class="n">${fmt(T)}</td><td></td><td></td>`})+
+    `<div class="mut" style="margin-top:8px;font-size:12.5px">💡 دفعاته (${fmt(pd)} ₪) بتنحسب على المراحل بهالنسب: ${bySg.map(([id,p])=>esc(sn(id))+' '+Math.round(p*100)+'% ≈ '+fmt(pd*p,0)+' ₪').join(' · ')}</div>`
+    :`<div class="mut">سجّل شغل ${esc(v.name)} بكل مرحلة (مثلاً: الدور الأرضي 300 م² × السعر، السور مقطوعة، البير…). دفعاته بعدها بتتوزّع على المراحل حسب النسبة لحالها، بدل ما تقسّمها بإيدك.</div>`}</div>`}
+{const _v=R.vendors;R.vendors=function(){const h=_v.apply(this,arguments),v=S.vendors.find(x=>x.id===ST.vend);return v?h+vcPanel(v):h}}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3112,7 +3137,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v72';
+const APP_VER='v73';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
