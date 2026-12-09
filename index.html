@@ -2630,6 +2630,50 @@ A.cuFix=id=>{const e=S.expenses.find(x=>x.id===id);if(!e||e.link||!cuIs(e.src))r
 {const _h=hcRun;hcRun=function(){const R_=_h(),ig=new Set(hcIgn());
   (S.expenses||[]).filter(e=>cuIs(e.src)&&!e.link).forEach(e=>{const it={lv:'warn',g:'الأرصدة',k:'cx:'+e.id,msg:`مصروف مصدره <b>${esc(e.src)}</b> بس <b>ما انخصم من عهدته</b>: `+hcRow('expenses',e),act:`<button class="btn sm" type="button" onclick="A.cuFix('${e.id}')">➖ اخصمه من العهدة</button>`};R_.all.push(it);if(ig.has(it.k))R_.nIg++;else R_.list.push(it)});
   return R_}}
+/* ========= 🏗 مراحل البناء (حسب التواريخ) — منفصلة عن مراحل الحسابات ========= */
+const SG_DEF=()=>[
+ {id:'s1',name:'التأسيس',from:'2024-08-16',to:'',note:'',ev:[{d:'2024-10-01',t:'صبّ السقف'}],parts:[]},
+ {id:'s2',name:'الدور الثاني',from:'',to:'',note:'',ev:[],parts:[]},
+ {id:'s3',name:'الروف',from:'',to:'',note:'',ev:[],parts:[]},
+ {id:'s4',name:'التشطيب',from:'',to:'',note:'',ev:[],parts:['المحلات والطابق السفلي','الشقق (الدور الأول)','الروف','تشطيب عام'].map((n,i)=>({id:'s4'+i,name:n,from:'',to:'',note:''}))},
+ {id:'s5',name:'عام',from:'',to:'',note:'مصاريف ما إلها تاريخ مرحلة محدد',ev:[],parts:[],gen:1}];
+const SG=()=>{const c=cfgS();if(!c.stages)c.stages=SG_DEF();return c.stages};
+const sgFind=id=>{for(const s of SG()){if(s.id===id)return s;const p=(s.parts||[]).find(x=>x.id===id);if(p)return p}return null};
+const sgTo=s=>s.to||today();
+const sgIn=(s,d)=>!!(s&&s.from&&d&&d>=s.from&&d<=sgTo(s));
+/* القيد بيتبع أول مرحلة تاريخها بيغطيه */
+const sgOf=d=>SG().find(s=>!s.gen&&sgIn(s,d));
+const sgRows=s=>(S.expenses||[]).filter(e=>sgIn(s,e.date));
+const sgDays=s=>s.from?Math.max(1,Math.round((new Date(sgTo(s))-new Date(s.from))/864e5)+1):0;
+const sgDF=d=>d?d.split('-').reverse().join('/'):'—';
+function sgCard(s){const R_=sgRows(s),t=sum(R_,e=>e.amt),na=attsOf('stage',s.id).length,on=s.from&&!s.to;
+  return `<button type="button" class="kpi" style="text-align:right;align-items:stretch" onclick="ST.sg='${s.id}';render()"><small>${s.gen?'':on?'🟠 شغّالة':s.to?'✅ خلصت':s.from?'':'⏳ لسا ما بلّشت'}${s.gen?'📂 بدون تواريخ':''}</small><b style="font-size:17px">🏗 ${esc(s.name)}</b>
+   <span>${s.from?sgDF(s.from)+' ← '+(s.to?sgDF(s.to):'لهلأ')+' · '+sgDays(s)+' يوم':''}</span><span><b>${fmt(t,0)} ₪</b> · ${R_.length} قيد${na?' · 📎 '+na:''}</span>${(s.parts||[]).length?`<span class="mut">${s.parts.length} أقسام</span>`:''}</button>`}
+function sgCats(R_){const m={};R_.forEach(e=>{const k=norm(e.cat)||'بدون تصنيف';m[k]=(m[k]||0)+(+e.amt||0)});return Object.entries(m).sort((a,b)=>b[1]-a[1])}
+function sgPage(s,par){const R_=sgRows(s),t=sum(R_,e=>e.amt),cs=sgCats(R_);
+  return `<h2 style="margin:0 0 10px">🏗 ${esc(s.name)}${par?` <span class="mut" style="font-size:14px">· ${esc(par.name)}</span>`:''}</h2><div class="tool"><button class="btn sec" onclick="ST.sg='${par?par.id:''}';render()">↩ ${par?esc(par.name):'كل المراحل'}</button><button class="btn" onclick="A.sgEdit('${s.id}')">✏️ التفاصيل والتواريخ</button>${par?'':`<button class="btn sec" onclick="A.sgEv('${s.id}')">📌 حدث / إنجاز</button><button class="btn sec" onclick="A.sgPart('${s.id}')">＋ قسم</button>`}</div>
+  <div class="cards">${card('من',sgDF(s.from))}${card('إلى',s.to?sgDF(s.to):(s.from?'لهلأ':'—'))}${card('المدة',s.from?sgDays(s)+' يوم':'—')}${card('المصروف بهالفترة',fmt(t)+' ₪','r')}</div>
+  ${s.note?`<div class="panel"><h3>📝 ملاحظات</h3><div style="white-space:pre-wrap">${esc(s.note)}</div></div>`:''}
+  ${(s.ev||[]).length?`<div class="panel"><h3>📌 أحداث وإنجازات</h3>${[...s.ev].sort((a,b)=>(a.d||'').localeCompare(b.d||'')).map((e,i)=>`<div style="display:flex;gap:10px;padding:4px 0;border-top:1px dashed var(--line)"><b>${sgDF(e.d)}</b><span>${esc(e.t)}</span><span style="flex:1"></span><button class="btn sec sm" onclick="A.sgEvDel('${s.id}',${s.ev.indexOf(e)})">✕</button></div>`).join('')}</div>`:''}
+  ${(s.parts||[]).length?`<div class="panel"><h3>🧩 الأقسام</h3><section class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${s.parts.map(sgCard).join('')}</section></div>`:''}
+  <div class="panel">${attBoxHTML('stage',s.id)}<div class="mut" style="font-size:12px">صور وفيديوهات الشغل بتنرفع مشفّرة متل باقي المرفقات.</div></div>
+  ${s.gen?'<div class="note">هاي المرحلة بدون تواريخ، فما بتسحب مصاريف لحالها. تقسيم الفواتير عليها رح يجي بالخطوة الجاية.</div>':
+   (s.from?`<div class="panel"><h3>📊 المصروف حسب البند (حسب تواريخ المرحلة)</h3>${cs.length?table([{l:'البند',f:x=>esc(x[0])},{l:'المبلغ ₪',n:1,f:x=>fmt(x[1])},{l:'النسبة',n:1,f:x=>t?Math.round(x[1]/t*100)+'%':''}],cs,{actions:false,foot:`<td>المجموع</td><td class="n">${fmt(t)}</td><td></td>`}):'<div class="mut">ما في مصاريف بهالفترة.</div>'}</div>`:'<div class="note">حط تاريخ البداية لتطلع مصاريف المرحلة.</div>')}`}
+R.stages=()=>{const s=ST.sg&&sgFind(ST.sg);
+  if(s){const par=SG().find(x=>(x.parts||[]).includes(s));return sgPage(s,par)}
+  const L=SG(),none=(S.expenses||[]).filter(e=>e.date&&!sgOf(e.date)),nt=sum(none,e=>e.amt);
+  return `<div class="note">🏗 مراحل البناء حسب <b>التواريخ</b>: كل مصروف بينحسب على المرحلة اللي تاريخه جوّا فترتها. هاي غير «مراحل الحسابات» (العامة/الأولى/الثانية) وما بتغيّر ولا قيد.</div>
+  <div class="tool"><button class="btn" onclick="A.sgAdd()">＋ مرحلة</button></div>
+  <section class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${L.map(sgCard).join('')}</section>
+  ${none.length?`<div class="mut" style="margin-top:8px">📂 ${none.length} مصروف (${fmt(nt,0)} ₪) تاريخه برّا كل المراحل.</div>`:''}`};
+const sgFields=s=>[{k:'name',l:'الاسم',v:s.name,req:1},{k:'from',l:'من تاريخ',t:'date',v:s.from},{k:'to',l:'إلى تاريخ (فاضي = لسا شغّالة)',t:'date',v:s.to},{k:'note',l:'ملاحظات وتفاصيل',v:s.note,wide:1}];
+const sgChk=v=>v.from&&v.to&&v.to<v.from?'تاريخ النهاية قبل البداية':null;
+A.sgEdit=async id=>{const s=sgFind(id);if(!s)return;const r=await askForm('🏗 '+s.name,sgFields(s),{check:sgChk});if(!r)return;Object.assign(s,{name:r.name,from:r.from||'',to:r.to||'',note:r.note||''});save();render();toast('✓ انحفظ')};
+A.sgAdd=async()=>{const r=await askForm('🏗 مرحلة جديدة',sgFields({}),{ok:'إضافة',check:sgChk});if(!r)return;SG().splice(SG().findIndex(x=>x.gen)<0?SG().length:SG().findIndex(x=>x.gen),0,{id:'s'+uid(),name:r.name,from:r.from||'',to:r.to||'',note:r.note||'',ev:[],parts:[]});save();render()};
+A.sgPart=async id=>{const s=sgFind(id);if(!s)return;const r=await askForm('🧩 قسم جديد بـ'+s.name,sgFields({}),{ok:'إضافة',check:sgChk});if(!r)return;(s.parts=s.parts||[]).push({id:'s'+uid(),name:r.name,from:r.from||'',to:r.to||'',note:r.note||''});save();render()};
+A.sgEv=async id=>{const s=sgFind(id);if(!s)return;const r=await askForm('📌 حدث بـ'+s.name,[{k:'d',l:'التاريخ',t:'date',v:today(),req:1},{k:'t',l:'شو صار؟',ph:'مثال: صبّ السقف',req:1}],{ok:'إضافة'});if(!r)return;(s.ev=s.ev||[]).push({d:r.d,t:r.t});save();render()};
+A.sgEvDel=async(id,i)=>{const s=sgFind(id);if(!s||!s.ev[i])return;const e=s.ev.splice(i,1)[0];save();render();toast('انحذف الحدث',()=>{s.ev.splice(i,0,e);save();render()})};
+ATT_OK.push('stage');{const i=PAGES.findIndex(p=>p[0]==='budget');PAGES.splice(i+1,0,['stages','🏗 مراحل البناء']);const g=NAVG.find(x=>x[0]==='المشروع');if(g)g[1].push('stages')}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -2919,7 +2963,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v65';
+const APP_VER='v66';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
