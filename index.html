@@ -2674,6 +2674,33 @@ A.sgPart=async id=>{const s=sgFind(id);if(!s)return;const r=await askForm('🧩 
 A.sgEv=async id=>{const s=sgFind(id);if(!s)return;const r=await askForm('📌 حدث بـ'+s.name,[{k:'d',l:'التاريخ',t:'date',v:today(),req:1},{k:'t',l:'شو صار؟',ph:'مثال: صبّ السقف',req:1}],{ok:'إضافة'});if(!r)return;(s.ev=s.ev||[]).push({d:r.d,t:r.t});save();render()};
 A.sgEvDel=async(id,i)=>{const s=sgFind(id);if(!s||!s.ev[i])return;const e=s.ev.splice(i,1)[0];save();render();toast('انحذف الحدث',()=>{s.ev.splice(i,0,e);save();render()})};
 ATT_OK.push('stage');{const i=PAGES.findIndex(p=>p[0]==='budget');PAGES.splice(i+1,0,['stages','🏗 مراحل البناء']);const g=NAVG.find(x=>x[0]==='المشروع');if(g)g[1].push('stages')}
+/* ========= 📐 بنود المرحلة: تقديري مقابل فعلي (كمية × سعر) ========= */
+const SGI=()=>S.sgItems=S.sgItems||[];
+const sgiE=x=>(+x.qE||0)*(+x.pE||0),sgiA=x=>(+x.qA||0)*(+x.pA||0);
+const sgiOf=id=>{const s=sgFind(id);const ids=[id,...((s&&s.parts)||[]).map(p=>p.id)];return SGI().filter(x=>ids.includes(x.sg))};
+const sgiTot=id=>{const L=sgiOf(id);return{e:sum(L,sgiE),a:sum(L,sgiA),n:L.length}};
+const SGI_U=['ساعة','متر مربع','متر طولي','متر مكعب','طن','كيس','قطعة','يوم','نقلة','مقطوعة'];
+const sgiFields=(x,s)=>[...((s&&s.parts||[]).length?[{k:'sg',l:'القسم',t:'select',o:[{v:s.id,l:'كل '+s.name},...s.parts.map(p=>({v:p.id,l:p.name}))],v:x.sg||s.id}]:[]),
+ {k:'name',l:'البند',v:x.name,ph:'مثال: حفر بالباجر، بناء الطابق الأول',req:1},{k:'unit',l:'الوحدة',v:x.unit||'',dl:SGI_U,ph:'ساعة، متر مربع…'},
+ {k:'qE',l:'الكمية المقدّرة',t:'number',v:x.qE??''},{k:'pE',l:'سعر الوحدة المقدّر ₪',t:'number',v:x.pE??''},
+ {k:'qA',l:'الكمية الفعلية',t:'number',v:x.qA??''},{k:'pA',l:'سعر الوحدة الفعلي ₪',t:'number',v:x.pA??''},
+ {k:'who',l:'المعلّم / المورّد',v:x.who||'',dl:S.vendors.map(v=>v.name)},{k:'note',l:'ملاحظة',v:x.note||'',wide:1}];
+const sgiSet=(x,r)=>{['name','unit','who','note'].forEach(k=>x[k]=(r[k]||'').trim());['qE','pE','qA','pA'].forEach(k=>x[k]=r[k]===''||r[k]==null?'':num(r[k]));if(r.sg)x.sg=r.sg};
+A.sgiAdd=async id=>{const s=sgFind(id);if(!s)return;const r=await askForm('📐 بند جديد – '+s.name,sgiFields({},s),{ok:'إضافة',note:'المجموع = الكمية × سعر الوحدة. عبّي التقديري هلأ والفعلي لما يخلص الشغل.'});if(!r)return;
+  const x={id:uid(),sg:id};sgiSet(x,r);SGI().push(x);save();render();toast('✓ انضاف البند')};
+A.sgiEdit=async iid=>{const x=SGI().find(y=>y.id===iid);if(!x)return;const s=sgFind(ST.sg);const r=await askForm('📐 '+x.name,sgiFields(x,s&&(s.parts||[]).length?s:null));if(!r)return;sgiSet(x,r);save();render();toast('✓ انحفظ')};
+A.sgiDel=async iid=>{const L=SGI(),i=L.findIndex(y=>y.id===iid);if(i<0)return;if(!(await ask('حذف البند «'+L[i].name+'»؟',{title:'حذف بند',ok:'حذف',danger:true})))return;const [x]=L.splice(i,1);save();render();toast('انحذف البند',()=>{SGI().splice(i,0,x);save();render()})};
+const sgiQ=(q,p,u)=>q===''||q==null?'—':`${fmt(q)} ${esc(u||'')} × ${fmt(p||0)}`;
+function sgiPanel(s){const L=sgiOf(s.id),te=sum(L,sgiE),ta=sum(L,sgiA),pn=id=>{const p=(s.parts||[]).find(y=>y.id===id);return p?p.name:''};
+  const df=x=>{const e=sgiE(x),a=sgiA(x);if(!e||!a)return '';const d=a-e;return `<b style="color:${d>0?'#b42318':'#1e7b3c'}">${d>0?'+':''}${fmt(d)}</b>`};
+  return `<div class="panel"><h3>📐 البنود: تقديري مقابل فعلي <button class="btn sm" style="margin-inline-start:8px" onclick="A.sgiAdd('${s.id}')">＋ بند</button></h3>
+   ${L.length?`<div class="cards">${card('التقديري',fmt(te)+' ₪')}${card('الفعلي',fmt(ta)+' ₪',ta>te&&te?'r':'g')}${card('الفرق',(ta-te>0?'+':'')+fmt(ta-te)+' ₪',ta>te?'r':'g')}${te?card('نسبة الصرف',Math.round(ta/te*100)+'%',ta>te?'r':''):''}</div>`+
+   `<div class="tw"><table><thead><tr><th>البند</th>${(s.parts||[]).length?'<th>القسم</th>':''}<th>التقديري</th><th class="n">مجموع تقديري</th><th>الفعلي</th><th class="n">مجموع فعلي</th><th class="n">الفرق</th><th>المعلّم</th><th></th></tr></thead><tbody>`+
+   L.map(x=>`<tr><td><b>${esc(x.name)}</b>${x.note?`<div class="mut" style="font-size:11.5px">${esc(x.note)}</div>`:''}</td>${(s.parts||[]).length?`<td>${esc(pn(x.sg))}</td>`:''}<td>${sgiQ(x.qE,x.pE,x.unit)}</td><td class="n">${sgiE(x)?fmt(sgiE(x)):''}</td><td>${sgiQ(x.qA,x.pA,x.unit)}</td><td class="n">${sgiA(x)?fmt(sgiA(x)):''}</td><td class="n">${df(x)}</td><td>${esc(x.who||'')}</td><td style="white-space:nowrap"><button class="btn sec sm" onclick="A.sgiEdit('${x.id}')">✏️</button> <button class="btn sec sm" onclick="A.sgiDel('${x.id}')">✕</button></td></tr>`).join('')+
+   `</tbody><tfoot><tr><td colspan="${(s.parts||[]).length?3:2}">المجموع</td><td class="n">${fmt(te)}</td><td></td><td class="n">${fmt(ta)}</td><td class="n">${te&&ta?df({qE:1,pE:te,qA:1,pA:ta}):''}</td><td colspan="2"></td></tr></tfoot></table></div>`
+   :'<div class="mut">ما في بنود لسا. مثلاً: حفر بالباجر 10 ساعة × 130، أو بناء الطابق 250 متر مربع × سعر المتر.</div>'}</div>`}
+{const _p=sgPage;sgPage=function(s,par){const h=_p(s,par),k='<div class="panel">'+attBoxHTML('stage',s.id);const i=h.indexOf('<div class="panel">'+(attBoxHTML('stage',s.id)));return i<0?h+sgiPanel(s):h.slice(0,i)+sgiPanel(s)+h.slice(i)}}
+{const _c=sgCard;sgCard=function(s){const h=_c(s),t=sgiTot(s.id);if(!t.n)return h;return h.replace(/<\/button>$/,`<span style="font-size:12px">📐 تقديري ${fmt(t.e,0)} · فعلي <b style="color:${t.a>t.e&&t.e?'#b42318':'inherit'}">${fmt(t.a,0)}</b></span></button>`)}}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -2963,7 +2990,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v66';
+const APP_VER='v67';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
