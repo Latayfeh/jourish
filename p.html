@@ -2992,7 +2992,7 @@ const famShorts=()=>[...new Set(HER().fam.map(f=>f.short).filter(Boolean).concat
 /* حالة القطعة من النص: ممكن أكثر من حالة */
 const HER_ST=[['sold',/تم البيع\s*-?\s*نهائي|بيع نهائي/,'مباعة نهائياً','#e03131','⛔'],['mort',/مرهون/,'حصة مرهونة','#f08c00','🔒'],['ceded',/تنازل/,'تنازل','#9c36b5','🤝'],['swap',/تبديل|البدل|التبديل/,'تبديل','#1971c2','🔄'],['bought',/تم الشراء|تم شراء|البيع الى|شراء حصة/,'انشرت حصة','#0ca678','🛒']];
 function herStatus(l){const t=l.status||'',o=HER_ST.filter(s=>s[1].test(t)).map(s=>({k:s[0],l:s[2],c:s[3],i:s[4]}));return o.length?o:[{k:'ok',l:'على حاله',c:'#2b8a3e',i:'✅'}]}
-const herShares=l=>[l.s1,l.s2,l.s3,l.s4].map(x=>(x||'').trim()).filter(Boolean);
+const herShares=l=>[l.s1,l.s2,l.s3,l.s4,l.s5].map(x=>(x||'').trim()).filter(Boolean);
 const dunum=m=>fmt((+m||0)/1000,2)+' دونم';
 /* مجموع لكل شخص: المساحة والزيتون (القطعة بتنقسم على عدد الحصص) — المباعة نهائياً بتنحسب لحالها */
 function herPersonTotals(){const T={};HER().lands.forEach(l=>{const sh=herShares(l);if(!sh.length)return;const sold=herStatus(l).some(s=>s.k==='sold'),a=(+l.area||0)/sh.length,o=(+l.olive||0)/sh.length;
@@ -3049,7 +3049,7 @@ function herFam(){const h=HER(),F=h.fam.slice().sort((a,b)=>(a.order||0)-(b.orde
 const famList=()=>famShorts();
 A.herLand=id=>{const l=id?HER().lands.find(x=>x.id===id):null;
   openForm(l?'✏️ '+(l.loc||'قطعة'):'🗺 قطعة أرض جديدة',[{k:'no',l:'الرقم',t:'number'},{k:'loc',l:'الموقع',t:'text',req:1},{k:'area',l:'المساحة (م²)',t:'number'},{k:'olive',l:'عدد الزيتون',t:'number'},{k:'rows',l:'عدد الأسراب',t:'number'},
-   {k:'s1',l:'الحصة 1',t:'list',o:famList},{k:'s2',l:'الحصة 2',t:'list',o:famList},{k:'s3',l:'الحصة 3',t:'list',o:famList},{k:'s4',l:'الحصة 4',t:'list',o:famList},...[1,2,3,4].flatMap(i=>[{k:'x'+i,l:'الحصة '+i+' – وضعها هلأ',t:'select',o:()=>HER_XO},{k:'t'+i,l:'الحصة '+i+' – صارت لـ / تبديل مع / المنتفع',t:'list',o:famList}]),{k:'status',l:'الحالة والتفاصيل',t:'textarea',wide:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}],
+   {k:'s1',l:'الحصة 1',t:'list',o:famList},{k:'s2',l:'الحصة 2',t:'list',o:famList},{k:'s3',l:'الحصة 3',t:'list',o:famList},{k:'s4',l:'الحصة 4',t:'list',o:famList},{k:'s5',l:'الحصة 5',t:'list',o:famList},...[1,2,3,4,5].flatMap(i=>[{k:'x'+i,l:'الحصة '+i+' – وضعها هلأ',t:'select',o:()=>HER_XO},{k:'t'+i,l:'الحصة '+i+' – صارت لـ / تبديل مع / المنتفع',t:'list',o:famList}]),{k:'status',l:'الحالة والتفاصيل',t:'textarea',wide:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}],
    l||{no:(Math.max(0,...HER().lands.map(x=>+x.no||0))+1)},o=>{['no','area','olive','rows'].forEach(k=>o[k]=num(o[k]));if(l)Object.assign(l,o);else HER().lands.push({id:uid(),...o})});
   if(l)setTimeout(()=>{const f=$('#fft');if(f)f.insertAdjacentHTML('beforeend',`<button class="btn sec sm" type="button" onclick="A.herAtt('herLand','${l.id}','${esc((l.loc||'').replace(/'/g,''))}')">📎 مرفقات</button><button class="btn red sm" type="button" onclick="A.herDel('lands','${l.id}')">حذف</button>`)},30)};
 A.herDeed=id=>{const d=id?HER().deeds.find(x=>x.id===id):null,holders=[...new Set([...famShorts().filter(n=>n!=='الوالدة'),...HER().deeds.map(x=>x.holder).filter(Boolean)])];
@@ -3136,7 +3136,7 @@ const HER_X={ok:['على حاله','✅'],sold:['مباعة','⛔'],bought:['ا�
 const HER_XO=[{v:'',l:'— حسب حالة القطعة'},...Object.keys(HER_X).map(k=>({v:k,l:HER_X[k][1]+' '+HER_X[k][0]}))];
 const herV=()=>ST.herV==='base'?'base':'cur';
 /* كل حصة: صاحبها الأصلي، وضعها، ولمين صارت. إذا الوضع مش محدد: القطعة المباعة نهائياً = مباعة، غير هيك على حاله */
-function herSlots(l){const landSold=herStatus(l).some(x=>x.k==='sold'),inf=herInfer(l);return [1,2,3,4].map(i=>{const n=(l['s'+i]||'').trim();if(!n)return null;const g=inf[i]||{},man=!!l['x'+i],st=l['x'+i]||g.st||(landSold?'sold':'ok'),to=((man?l['t'+i]:g.to)||l['t'+i]||'').trim();
+function herSlots(l){const landSold=herStatus(l).some(x=>x.k==='sold'),inf=herInfer(l);return [1,2,3,4,5].map(i=>{const n=(l['s'+i]||'').trim();if(!n)return null;const g=inf[i]||{},man=!!l['x'+i],st=l['x'+i]||g.st||(landSold?'sold':'ok'),to=((man?l['t'+i]:g.to)||l['t'+i]||'').trim();
   return{i,n,st,to,auto:!man&&!!g.st,now:st==='sold'?'':(st==='swap'||st==='ceded'||st==='bought')&&to?to:n}}).filter(Boolean)}
 const herInv=(l,P)=>herSlots(l).some(x=>x.n===P||(herV()==='cur'&&x.now===P));
 /* مجاميع كل شخص حسب العرض: الأساسية = الحصص الأصلية كلها؛ الحالي = اللي بيملكه هلأ (بعد البيع والتبديل والتنازل) */
@@ -3183,12 +3183,12 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 
 /* ===== L119: قراءة الملاحظات + المالك الفعلي ===== */
 const hNz=t=>String(t||'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
-function herKnown(){const N=new Set(famShorts());HER().lands.forEach(l=>[1,2,3,4].forEach(i=>{['s','t'].forEach(k=>{const v=(l[k+i]||'').trim();if(v)N.add(v)})}));(HER().extra||[]).forEach(x=>{if(x.owner)N.add(x.owner)});return [...N].sort((a,b)=>b.length-a.length)}
+function herKnown(){const N=new Set(famShorts());HER().lands.forEach(l=>[1,2,3,4,5].forEach(i=>{['s','t'].forEach(k=>{const v=(l[k+i]||'').trim();if(v)N.add(v)})}));(HER().extra||[]).forEach(x=>{if(x.owner)N.add(x.owner)});return [...N].sort((a,b)=>b.length-a.length)}
 /* أسماء مذكورة بجملة مع مكانها */
 function herFind(c,names){const out=[],used=[];names.forEach(n=>{const z=hNz(n);if(!z)return;const re=new RegExp('(^|[^\u0621-\u064A])[لوب]?('+z.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')(?=$|[^\u0621-\u064A])','g');let m;
   while((m=re.exec(c))){const at=m.index+m[1].length;if(!used.some(u=>at<u[1]&&at+z.length>u[0])){used.push([at,at+z.length]);out.push({n,at})}}});return out.sort((a,b)=>a.at-b.at)}
 /* بيرجع لكل رقم حصة {st,to} من نص «الحالة والتفاصيل» */
-function herInfer(l){const R_={},sl=[1,2,3,4].map(i=>({i,n:(l['s'+i]||'').trim()})).filter(x=>x.n),hold=[...new Set(sl.map(x=>x.n))],txt=hNz(l.status);if(!txt||!sl.length)return R_;
+function herInfer(l){const R_={},sl=[1,2,3,4,5].map(i=>({i,n:(l['s'+i]||'').trim()})).filter(x=>x.n),hold=[...new Set(sl.map(x=>x.n))],txt=hNz(l.status);if(!txt||!sl.length)return R_;
   const names=herKnown(),set=(n,st,to)=>sl.filter(x=>x.n===n&&!R_[x.i]).forEach(x=>{R_[x.i]={st,to}});
   txt.split(/\+|،|,|؛|\n|\.(?!\d)| و(?=(?:تم|تبديل|حصه|حصة|شراء|تنازل)\b)/).map(c=>(c||'').trim()).filter(Boolean).forEach(c=>{const F=herFind(c,names),H=F.filter(f=>hold.includes(f.n)),hs=c.search(/حص[ةه]/);
     const after=k=>{const i=c.search(k);if(i<0)return null;const m=c.slice(i).match(k);return F.find(f=>f.at>=i+m[0].length)||null};
@@ -6220,8 +6220,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>.lgo{display:inline-grid;pl
    الورقة بتنحمّل من ملف JSON على جهازك وبتنحفظ ببياناتك المشفّرة (HER().ref)، مش بالكود. */
 const HREF_F=[['loc','الموقع'],['area','المساحة'],['olive','الزيتون'],['rows','الأسراب']];
 const herBy=()=>ST.herBy==='person'?'person':'land';
-const hSh=o=>[1,2,3,4].map(i=>(o['s'+i]||'').trim()).filter(Boolean);
-function herRefNorm(d){const L=(d&&Array.isArray(d.lands)?d.lands:Array.isArray(d)?d:[]).map(r=>{const s=Array.isArray(r.s)?r.s:[r.s1,r.s2,r.s3,r.s4];
+const hSh=o=>[1,2,3,4,5].map(i=>(o['s'+i]||'').trim()).filter(Boolean);
+function herRefNorm(d){const L=(d&&Array.isArray(d.lands)?d.lands:Array.isArray(d)?d:[]).map(r=>{const s=Array.isArray(r.s)?r.s:[r.s1,r.s2,r.s3,r.s4,r.s5];
   return{no:+r.no||0,loc:String(r.loc||'').trim(),area:num(r.area),olive:num(r.olive),rows:num(r.rows),s:s.map(x=>String(x||'').trim()).filter(Boolean).slice(0,4),note:String(r.note||''),cur:(Array.isArray(r.cur)?r.cur:[]).map(c=>({n:String(c.n||'').trim(),x:String(c.x||''),t:String(c.t||'').trim(),w:+c.w||0})).filter(c=>c.n&&HER_X[c.x])}}).filter(r=>r.no||r.loc);
   if(!L.length)throw new Error('empty');return{v:+(d&&d.v)||1,at:today(),title:(d&&d.title)||'القسمة الأصلية',lands:L}}
 function herCmp(ref){const A_=HER().lands,used=new Set(),rows=[];
@@ -6234,7 +6234,7 @@ function herCmp(ref){const A_=HER().lands,used=new Set(),rows=[];
     (r.cur||[]).forEach(c=>{const m=hcCurM(l,c);if(m)d.push({k:'cur',c,lb:'الحالي · حصة '+c.n,app:m.app,ref:m.ref,on:true})});
     rows.push({r,l,d})});
   return{rows,extra:A_.filter(l=>!used.has(l.id)),bad:rows.filter(x=>x.miss||x.d.length)}}
-const hcSlot=(l,n)=>[1,2,3,4].find(i=>(l['s'+i]||'').trim()&&hNz(l['s'+i])===hNz(n));
+const hcSlot=(l,n)=>[1,2,3,4,5].find(i=>(l['s'+i]||'').trim()&&hNz(l['s'+i])===hNz(n));
 const hcXT=(x,t)=>x?(HER_X[x]||['',''])[1]+' '+(HER_X[x]||[x])[0]+(t?' '+t:''):'✅ على حاله';
 function hcCurM(l,c){const i=hcSlot(l,c.n),ax=i?(l['x'+i]||''):'',at=i?(l['t'+i]||''):'',wl=i&&l['w'+i]?HER().lands.find(y=>y.id===l['w'+i]):null;
   const ok=i&&ax===c.x&&(c.x==='use'?!!at:hNz(at)===hNz(c.t))&&(!c.w||(wl&&+wl.no===c.w));
@@ -6244,9 +6244,9 @@ function hcCurDo(l,c,C){const i=hcSlot(l,c.n);if(!i)return 0;l['x'+i]=c.x;if(!l[
 function herCmpApply(C){let n=0;C.rows.forEach(x=>{
   if(x.miss){if(!x.on)return;const o={id:uid(),no:x.r.no,loc:x.r.loc,area:x.r.area,olive:x.r.olive,rows:x.r.rows,note:x.r.note||''};x.r.s.forEach((v,i)=>o['s'+(i+1)]=v);HER().lands.push(o);x.l=o;x.made=1;n++;return}
   x.d.filter(d=>d.on).forEach(d=>{const l=x.l;
-    if(d.k==='order'){const old=[1,2,3,4].map(i=>({s:l['s'+i]||'',x:l['x'+i]||'',t:l['t'+i]||''})),take=new Set();[1,2,3,4].forEach(i=>{l['s'+i]='';l['x'+i]='';l['t'+i]=''});
+    if(d.k==='order'){const old=[1,2,3,4,5].map(i=>({s:l['s'+i]||'',x:l['x'+i]||'',t:l['t'+i]||''})),take=new Set();[1,2,3,4,5].forEach(i=>{l['s'+i]='';l['x'+i]='';l['t'+i]=''});
       x.r.s.forEach((v,j)=>{const k=old.findIndex((o,i)=>!take.has(i)&&o.s&&hNz(o.s)===hNz(v));if(k<0)return;take.add(k);l['s'+(j+1)]=old[k].s;l['x'+(j+1)]=old[k].x;l['t'+(j+1)]=old[k].t})}
-    else if(d.k==='s')[1,2,3,4].forEach(i=>l['s'+i]=x.r.s[i-1]||'');
+    else if(d.k==='s')[1,2,3,4,5].forEach(i=>l['s'+i]=x.r.s[i-1]||'');
     else if(d.k==='cur')return;
     else l[d.k]=x.r[d.k];n++})});
   C.rows.forEach(x=>{if(!x.l)return;(x.made?(x.r.cur||[]):x.d.filter(d=>d.on&&d.k==='cur').map(d=>d.c)).forEach(c=>n+=hcCurDo(x.l,c,C))});return n}
@@ -6340,15 +6340,15 @@ function herLandDlg(){const {id,v}=UI.hl,LK=herV()==='cur'&&!UI.hl.unl,fi=(k,lb,
   dlg(`<form id="hlf" class="hlf" novalidate><div class="dhd"><h3>${id?'✏️ '+esc(v.loc||'قطعة'):'🗺 قطعة أرض جديدة'} <small class="hlvw">${herV()==='cur'?'📍 الوضع الحالي':'📜 القسمة الأساسية'}</small></h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
    <datalist id="hl_fam">${famList().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
    <section class="hlsec"><h4><i>1</i> بيانات القطعة</h4><div class="hlg5">${fi('loc','اسم القطعة / الموقع','text','wide')}${fi('no','الرقم','number','sm')}${fi('area','المساحة م²','number')}${fi('olive','الزيتون','number')}${fi('rows','الأسراب','number')}</div></section>
-   <section class="hlsec ${LK?'hllock':''}" id="hl_base"><h4><i>2</i> القسمة الأصلية <small>زي ما انقسمت أول مرة</small>${LK?'<button type="button" class="btn sec sm hlunl" onclick="A.hlUnlock()">🔓 تعديل الأساسي</button>':''}</h4>${LK?'<div class="hlhint hllk">🔒 انت فاتح على «📍 الوضع الحالي»، فالقسمة الأصلية مقفولة وما بتتغيّر. اللي بتغيّره بالخطوة 3 بيغيّر الحالي بس.</div>':''}<div class="hlg4">${[1,2,3,4].map(i=>`<label>الحصة ${i}<input list="hl_fam" data-k="s${i}" value="${esc(v['s'+i]||'')}" placeholder="—" ${LK?'readonly tabindex="-1"':''}></label>`).join('')}</div><div class="hlhint" id="hl_each"></div></section>
+   <section class="hlsec ${LK?'hllock':''}" id="hl_base"><h4><i>2</i> القسمة الأصلية <small>زي ما انقسمت أول مرة</small>${LK?'<button type="button" class="btn sec sm hlunl" onclick="A.hlUnlock()">🔓 تعديل الأساسي</button>':''}</h4>${LK?'<div class="hlhint hllk">🔒 انت فاتح على «📍 الوضع الحالي»، فالقسمة الأصلية مقفولة وما بتتغيّر. اللي بتغيّره بالخطوة 3 بيغيّر الحالي بس.</div>':''}<div class="hlg4">${[1,2,3,4,5].map(i=>`<label>الحصة ${i}<input list="hl_fam" data-k="s${i}" value="${esc(v['s'+i]||'')}" placeholder="—" ${LK?'readonly tabindex="-1"':''}></label>`).join('')}</div><div class="hlhint" id="hl_each"></div></section>
    <section class="hlsec"><h4><i>3</i> وضع كل حصة هلأ <small>اضغط على الحالة المناسبة</small></h4><div id="hl_st"></div><div class="hlprev" id="hl_prev"></div></section>
    <section class="hlsec"><h4><i>4</i> الحالة والتفاصيل</h4><textarea data-k="status" rows="3" placeholder="مثلاً: تم التبديل مع… / للانتفاع وبعدها صدقة جارية…">${esc(v.status||'')}</textarea><details ${v.note?'open':''}><summary>ملاحظات إضافية</summary><textarea data-k="note" rows="2">${esc(v.note||'')}</textarea></details></section>
    <div class="dft"><button class="btn" type="submit" id="hl_save">حفظ</button>${id?`<button class="btn sec" type="button" onclick="A.herAtt('herLand','${id}','${esc((v.loc||'').replace(/'/g,''))}')">📎 مرفقات</button><button class="btn red" type="button" onclick="A.herDel('lands','${id}')">حذف</button>`:''}<button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div></form>`);
   document.querySelectorAll('#hlf [data-k]').forEach(e=>e.addEventListener('input',()=>{UI.hl.v[e.dataset.k]=e.value;if(/^s\d$/.test(e.dataset.k))clearTimeout(UI.hlT),UI.hlT=setTimeout(herLandSt,350);else herLandPrev()}));
   $('#hlf').onsubmit=ev=>{ev.preventDefault();herLandSave()};herLandSt()}
-function herLandSt(){const U=UI.hl,box=$('#hl_st');if(!U||!box)return;const v=U.v,sl=[1,2,3,4].filter(i=>(v['s'+i]||'').trim());
+function herLandSt(){const U=UI.hl,box=$('#hl_st');if(!U||!box)return;const v=U.v,sl=[1,2,3,4,5].filter(i=>(v['s'+i]||'').trim());
   box.innerHTML=sl.length?sl.map(i=>{const st=v['x'+i]||'',to=v['t'+i]||'',need=HL_TO[st],me=v['s'+i].trim();
-    const others=st==='swap'&&to.trim()?HER().lands.filter(x=>x.id!==U.id&&[1,2,3,4].some(j=>hNz(x['s'+j])===hNz(to))).sort((a,b)=>(a.no||0)-(b.no||0)):[];
+    const others=st==='swap'&&to.trim()?HER().lands.filter(x=>x.id!==U.id&&[1,2,3,4,5].some(j=>hNz(x['s'+j])===hNz(to))).sort((a,b)=>(a.no||0)-(b.no||0)):[];
     return `<div class="hlrow ${st?'set':''}"><div class="hlwho"><i>${i}</i>${herPill(me)}</div><div class="hlch">${HL_OPT.map(o=>`<button type="button" data-x="${o[0]}" class="${st===o[0]?'on':''}" onclick="UI.hl.v.x${i}='${o[0]}';if(!HL_TO['${o[0]}']){UI.hl.v.t${i}='';UI.hl.v.w${i}=''}herLandSt()">${o[1]} ${o[2]}</button>`).join('')}</div>
      ${need?`<div class="hlto"><label>${need}<input list="hl_fam" id="hl_t${i}" value="${esc(to)}" oninput="UI.hl.v.t${i}=this.value;herLandPrev()" onchange="herLandSt()"></label>
       ${st==='swap'?`<label>مقابل حصة ${esc(to||'…')} بأي قطعة؟<select id="hl_w${i}" onchange="UI.hl.v.w${i}=this.value"><option value="">— مش محدد</option>${others.map(x=>`<option value="${x.id}" ${v['w'+i]===x.id?'selected':''}>${x.no?x.no+' · ':''}${esc(x.loc||'')}</option>`).join('')}</select></label><small class="hlsm">💡 إذا اخترت القطعة، التبديل بيتسجّل فيها كمان لحاله: حصة ${esc(to||'…')} هناك بتصير لـ${esc(me)}.</small>`:''}</div>`:''}</div>`}).join('')
@@ -6360,15 +6360,15 @@ A.hlUnlock=()=>{UI.hl.unl=1;herLandDlg();setTimeout(()=>{const e=$('#hlf [data-k
 const hlNum=x=>{const s=String(x??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/٫/g,'.').replace(/[,،٬\s]/g,'');const n=parseFloat(s);return isNaN(n)?0:n};
 function herLandSave(){const U=UI.hl;if(!U)return;const v=U.v;if(!String(v.loc||'').trim())return toast('اكتب اسم القطعة');
   ['no','area','olive','rows'].forEach(k=>v[k]=hlNum(v[k]));
-  [1,2,3,4].forEach(i=>{v['s'+i]=String(v['s'+i]||'').trim();if(!v['s'+i]){v['x'+i]='';v['t'+i]='';v['w'+i]='';return}v['t'+i]=String(v['t'+i]||'').trim();if(v['x'+i]!=='swap')v['w'+i]=''});
+  [1,2,3,4,5].forEach(i=>{v['s'+i]=String(v['s'+i]||'').trim();if(!v['s'+i]){v['x'+i]='';v['t'+i]='';v['w'+i]='';return}v['t'+i]=String(v['t'+i]||'').trim();if(v['x'+i]!=='swap')v['w'+i]=''});
   const L=HER().lands,snap=JSON.stringify(L);let l=U.id&&L.find(x=>x.id===U.id);const l0=l?{...l}:{};
-  [1,2,3,4].forEach(i=>{const x=v['x'+i]||'';if(!x||x==='ok'){v['d'+i]='';return}const ch=['x','t','w'].some(k=>String(l0[k+i]||'')!==String(v[k+i]||''));if(!v['d'+i]||(ch&&v['d'+i]===l0['d'+i]&&!$('#hl_d'+i)))v['d'+i]=today()});if(l)Object.assign(l,v);else{l={id:uid(),...v};L.push(l)}
-  let mir=0;[1,2,3,4].forEach(i=>{if(l['x'+i]!=='swap'||!l['w'+i]||!l['t'+i])return;const o=L.find(x=>x.id===l['w'+i]);if(!o)return;
-    const j=[1,2,3,4].find(j=>hNz(o['s'+j])===hNz(l['t'+i])&&(!o['x'+j]||o['x'+j]==='ok'||(o['x'+j]==='swap'&&o['w'+j]===l.id)));if(!j)return;o['x'+j]='swap';o['t'+j]=l['s'+i];o['w'+j]=l.id;o['d'+j]=l['d'+i]||today();mir++});
+  [1,2,3,4,5].forEach(i=>{const x=v['x'+i]||'';if(!x||x==='ok'){v['d'+i]='';return}const ch=['x','t','w'].some(k=>String(l0[k+i]||'')!==String(v[k+i]||''));if(!v['d'+i]||(ch&&v['d'+i]===l0['d'+i]&&!$('#hl_d'+i)))v['d'+i]=today()});if(l)Object.assign(l,v);else{l={id:uid(),...v};L.push(l)}
+  let mir=0;[1,2,3,4,5].forEach(i=>{if(l['x'+i]!=='swap'||!l['w'+i]||!l['t'+i])return;const o=L.find(x=>x.id===l['w'+i]);if(!o)return;
+    const j=[1,2,3,4,5].find(j=>hNz(o['s'+j])===hNz(l['t'+i])&&(!o['x'+j]||o['x'+j]==='ok'||(o['x'+j]==='swap'&&o['w'+j]===l.id)));if(!j)return;o['x'+j]='swap';o['t'+j]=l['s'+i];o['w'+j]=l.id;o['d'+j]=l['d'+i]||today();mir++});
   UI.hl=null;dlgClose();save();render();toast('✓ انحفظت القطعة'+(mir?' وانسجّل التبديل بالقطعة المقابلة كمان':''),()=>{HER().lands=JSON.parse(snap);save();render()})}
 document.head.insertAdjacentHTML('beforeend',`<style>
 .hlf{max-width:760px}.hlsec{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px;background:var(--card)}.hlsec h4{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:8px}.hlsec h4 i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--pri);color:#fff;font-size:12px}.hlsec h4 small{color:var(--mut);font-weight:400;font-size:12px}
-.hlg5{display:grid;grid-template-columns:minmax(0,2fr) 56px minmax(0,1.3fr) minmax(0,.9fr) minmax(0,.9fr);gap:8px}.hlg5 input[inputmode]{padding-inline:6px;text-align:center}.hlg5 .wide input{font-weight:600}.hlg4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.hlf label{font-size:12.5px;display:flex;flex-direction:column;gap:3px}.hlhint{font-size:12px;color:var(--mut);margin-top:6px}
+.hlg5{display:grid;grid-template-columns:minmax(0,2fr) 56px minmax(0,1.3fr) minmax(0,.9fr) minmax(0,.9fr);gap:8px}.hlg5 input[inputmode]{padding-inline:6px;text-align:center}.hlg5 .wide input{font-weight:600}.hlg4{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.hlf label{font-size:12.5px;display:flex;flex-direction:column;gap:3px}.hlhint{font-size:12px;color:var(--mut);margin-top:6px}
 .hlrow{border:1px dashed var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}.hlrow.set{border-style:solid;background:color-mix(in srgb,var(--pri) 3%,transparent)}.hlwho{display:flex;align-items:center;gap:8px;margin-bottom:6px}.hlwho i{font-style:normal;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;background:var(--sunk);font-size:11.5px;font-weight:800}
 .hlch{display:flex;flex-wrap:wrap;gap:5px}.hlch button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink)}.hlch button:hover{border-color:var(--pri)}.hlch button.on{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:700}
 .hlto{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}.hlsm{grid-column:1/-1;font-size:11.5px;color:#1971c2}
@@ -6395,13 +6395,13 @@ herOwnH=function(l){const S_=herSlots(l),tot=S_.length,O={};S_.forEach(x=>{if(x.
   return `<div class="hown"><span class="hownl">📍 هلأ:</span>${own.map(o=>{const m=O[o].filter(x=>x.st==='mort').length;return `<div class="howr">${herPill(o)}<b class="howf">${O[o].length===tot?'كاملة':O[o].length+' من '+tot}</b>${m?`<span class="howm">🔒</span>`:''}</div>`}).join('')||'<span class="mut">ما ضل إشي للعيلة</span>'}</div>
    ${ch.length?`<div class="hchg"><div class="hchh">🗓 التحديثات على القطعة</div>${ch.join('')}</div>`:`<div class="hchg ok">✅ على حالها زي القسمة الأصلية (${S_.map(x=>esc(x.n)).join(' + ')})</div>`}`};
 /* تاريخ لكل تحديث بشاشة القطعة */
-{const o=herLandSt;herLandSt=function(){o();const U=UI.hl,box=$('#hl_st');if(!U||!box)return;const v=U.v,sl=[1,2,3,4].filter(i=>(v['s'+i]||'').trim());
+{const o=herLandSt;herLandSt=function(){o();const U=UI.hl,box=$('#hl_st');if(!U||!box)return;const v=U.v,sl=[1,2,3,4,5].filter(i=>(v['s'+i]||'').trim());
   box.querySelectorAll('.hlrow').forEach((r,k)=>{const i=sl[k],st=v['x'+i]||'';if(!i||!st||st==='ok')return;
     r.insertAdjacentHTML('beforeend',`<label class="hldt">📅 تاريخ التحديث<input type="date" id="hl_d${i}" value="${esc(v['d'+i]||'')}" oninput="UI.hl.v.d${i}=this.value"><small class="hlsm">إذا تركته فاضي بيتسجّل تاريخ اليوم</small></label>`)})}}
 document.head.insertAdjacentHTML('beforeend',`<style>.hownl{font-size:12px;color:var(--mut);align-self:center}.hchg{border:1px solid color-mix(in srgb,var(--pri) 30%,var(--line));background:color-mix(in srgb,var(--pri) 6%,var(--card));border-radius:12px;padding:7px 10px;margin:4px 0 6px;font-size:12.5px;line-height:1.8}.hchg.ok{border-color:color-mix(in srgb,#2b8a3e 35%,var(--line));background:color-mix(in srgb,#2b8a3e 6%,var(--card));color:#2b8a3e}.hchh{font-weight:700;font-size:12px;color:var(--pri);margin-bottom:2px}.hchl+.hchl{border-top:1px dashed var(--line);padding-top:3px;margin-top:3px}.hchd{display:inline-block;font-size:11px;color:var(--mut);background:var(--bg);border-radius:999px;padding:0 7px;margin-inline-start:4px}.hldt{display:flex;flex-direction:column;gap:3px;font-size:12px;margin-top:6px;max-width:240px}</style>`);
 /* شارة القطعة بالحالي من وضع الحصص نفسه (مش بس من نص الحالة) */
 {const o=herStatus,M={swap:['تبديل','#1971c2','🔄'],bought:['انشرت حصة','#0ca678','🛒'],ceded:['تنازل','#9c36b5','🤝'],mort:['حصة مرهونة','#f08c00','🔒'],sold:['حصة انباعت','#e03131','⛔'],use:['انتفاع','#2b8a3e','🌿'],waqf:['صدقة جارية','#5f3dc4','🕌']};
- herStatus=function(l){const r=o(l);if(herV()!=='cur'||r[0].k!=='ok')return r;const ks=[...new Set([1,2,3,4].map(i=>(l['s'+i]||'').trim()&&l['x'+i]).filter(k=>M[k]))];
+ herStatus=function(l){const r=o(l);if(herV()!=='cur'||r[0].k!=='ok')return r;const ks=[...new Set([1,2,3,4,5].map(i=>(l['s'+i]||'').trim()&&l['x'+i]).filter(k=>M[k]))];
   return ks.length?ks.map(k=>({k:k==='sold'?'soldp':k,l:M[k][0],c:M[k][1],i:M[k][2]})):r}}
 
 /* ========= 📋 L131: تفصيل الحصص حسب الأشخاص (من الوضع الحالي أو الأساسي) بترتيب بتحدده انت + أسطر يدوية تحت كل شخص ========= */
@@ -6524,13 +6524,13 @@ document.head.insertAdjacentHTML('beforeend','<style>.shdiag{font-size:11px;line
 /* ========= ✏️ L135: تغيير اسم شخص بكل قسم الإرث (القطع، الحصص الإضافية، الترتيب، الورقة الأصلية، الملاحظات) مع تراجع ========= */
 const herRenRe=n=>new RegExp('(^|[\\s،,.؛:()\\-+/«»"])'+String(n).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[\\s،,.؛:()\\-+/«»"])','g');
 function herRenPlan(a,b,txt){const h=HER(),eq=x=>hNz(x||'')===hNz(a),C={s:0,t:0,ex:0,ord:0,ref:0,txt:0};
-  h.lands.forEach(l=>{[1,2,3,4].forEach(i=>{if(eq(l['s'+i]))C.s++;if(eq(l['t'+i]))C.t++});if(txt)['status','note'].forEach(k=>{if(l[k]&&herRenRe(a).test(l[k]))C.txt++})});
+  h.lands.forEach(l=>{[1,2,3,4,5].forEach(i=>{if(eq(l['s'+i]))C.s++;if(eq(l['t'+i]))C.t++});if(txt)['status','note'].forEach(k=>{if(l[k]&&herRenRe(a).test(l[k]))C.txt++})});
   (h.extra||[]).forEach(x=>{if(eq(x.owner))C.ex++;(x.partners||[]).forEach(p=>{if(eq(p))C.ex++})});
   (h.pOrder||[]).forEach(p=>{if(eq(p))C.ord++});
   if(h.ref)h.ref.lands.forEach(r=>{(r.s||[]).forEach(p=>{if(eq(p))C.ref++});(r.cur||[]).forEach(c=>{if(eq(c.n))C.ref++;if(eq(c.t))C.ref++})});
   return C}
 function herRenDo(a,b,txt){const h=HER(),eq=x=>hNz(x||'')===hNz(a),rx=herRenRe(a);let n=0;const S_=v=>{n++;return b};
-  h.lands.forEach(l=>{[1,2,3,4].forEach(i=>{if(eq(l['s'+i]))l['s'+i]=S_();if(eq(l['t'+i]))l['t'+i]=S_()});if(txt)['status','note'].forEach(k=>{if(l[k]&&herRenRe(a).test(l[k])){l[k]=l[k].replace(rx,(m,p)=>p+b);n++}})});
+  h.lands.forEach(l=>{[1,2,3,4,5].forEach(i=>{if(eq(l['s'+i]))l['s'+i]=S_();if(eq(l['t'+i]))l['t'+i]=S_()});if(txt)['status','note'].forEach(k=>{if(l[k]&&herRenRe(a).test(l[k])){l[k]=l[k].replace(rx,(m,p)=>p+b);n++}})});
   (h.extra||[]).forEach(x=>{if(eq(x.owner))x.owner=S_();if(x.partners)x.partners=x.partners.map(p=>eq(p)?S_():p)});
   if(h.pOrder)h.pOrder=h.pOrder.map(p=>eq(p)?S_():p);
   if(h.ref)h.ref.lands.forEach(r=>{r.s=(r.s||[]).map(p=>eq(p)?S_():p);(r.cur||[]).forEach(c=>{if(eq(c.n))c.n=S_();if(eq(c.t))c.t=S_()})});
@@ -7580,7 +7580,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L160';
+const APP_VER='L161';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
