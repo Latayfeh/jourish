@@ -2719,6 +2719,21 @@ function sgSpPanel(s){const L=sgSpOf(s),ids=sgIds(s);
    (L.length?table([{l:'التاريخ',f:dateF},{l:'الفاتورة',f:e=>esc(e.desc||'')},{l:'المبلغ الكامل',n:1,f:e=>fmt(e.amt)},{l:'حصّة هالمرحلة ₪',n:1,f:e=>`<b>${fmt(sum(e.sgSplit.filter(x=>ids.includes(x.sg)),x=>x.amt))}</b>`},{l:'',f:e=>`<button class="btn sec sm" onclick="A.sgSplit('${e.id}','${s.id}')">✏️ التقسيم</button>`}],L,{actions:false})
     :'<div class="mut">فاتورة مواد (حديد، باطون…) بتخدم أكثر من مرحلة؟ قسّمها هون، وكل مرحلة بتاخد حصّتها بس.</div>')+'</div>'}
 {const _p=sgPage;sgPage=function(s,par){return _p(s,par)+sgSpPanel(s)}}
+/* ========= 🖨 تقرير مرحلة البناء + تنبيه تجاوز التقدير ========= */
+A.sgRep=id=>{const s=sgFind(id);if(!s)return;const par=SG().find(x=>(x.parts||[]).includes(s)),R_=sgRows(s),t=sum(R_,e=>e.amt),cs=sgCats(R_),L=sgiOf(s.id),te=sum(L,sgiE),ta=sum(L,sgiA),sp=sgSpOf(s),ids=sgIds(s);
+  const ev=[...(s.ev||[])].sort((a,b)=>(a.d||'').localeCompare(b.d||''));
+  const body=kp([['من',sgDF(s.from)],['إلى',s.to?sgDF(s.to):(s.from?'لهلأ':'—')],['المدة',s.from?sgDays(s)+' يوم':'—'],['المصروف ₪',fmt(t)]].concat(L.length?[['التقديري ₪',fmt(te)],['الفعلي ₪',fmt(ta)],['الفرق ₪',(ta-te>0?'+':'')+fmt(ta-te)]]:[]))+
+   (s.note?`<h2>📝 ملاحظات</h2><p style="white-space:pre-wrap">${esc(s.note)}</p>`:'')+
+   (ev.length?'<h2>📌 الأحداث والإنجازات</h2>'+rt([{l:'التاريخ',f:e=>sgDF(e.d)},{l:'الحدث',f:e=>esc(e.t)}],ev):'')+
+   ((s.parts||[]).length?'<h2>🧩 الأقسام</h2>'+rt([{l:'القسم',f:p=>esc(p.name)},{l:'من',f:p=>sgDF(p.from)},{l:'إلى',f:p=>p.to?sgDF(p.to):(p.from?'لهلأ':'—')},{l:'المصروف ₪',n:1,f:p=>fmt(sum(sgRows(p),e=>e.amt))},{l:'تقديري ₪',n:1,f:p=>fmt(sgiTot(p.id).e)},{l:'فعلي ₪',n:1,f:p=>fmt(sgiTot(p.id).a)}],s.parts):'')+
+   (L.length?'<h2>📐 البنود: تقديري مقابل فعلي</h2>'+rt([{l:'البند',f:x=>esc(x.name)+(x.who?' · '+esc(x.who):'')},{l:'التقديري',f:x=>sgiQ(x.qE,x.pE,x.unit)},{l:'مجموع تقديري',n:1,f:x=>sgiE(x)?fmt(sgiE(x)):''},{l:'الفعلي',f:x=>sgiQ(x.qA,x.pA,x.unit)},{l:'مجموع فعلي',n:1,f:x=>sgiA(x)?fmt(sgiA(x)):''},{l:'الفرق',n:1,f:x=>sgiE(x)&&sgiA(x)?fmt(sgiA(x)-sgiE(x)):''}],L,`<td colspan="2">المجموع</td><td class="n">${fmt(te)}</td><td></td><td class="n">${fmt(ta)}</td><td class="n">${fmt(ta-te)}</td>`):'')+
+   (cs.length?'<h2>📊 المصروف حسب البند</h2>'+rt([{l:'البند',f:x=>esc(x[0])},{l:'المبلغ ₪',n:1,f:x=>fmt(x[1])},{l:'النسبة',n:1,f:x=>t?Math.round(x[1]/t*100)+'%':''}],cs,`<td>المجموع</td><td class="n">${fmt(t)}</td><td></td>`):'')+
+   (sp.length?'<h2>✂️ فواتير مقسّمة</h2>'+rt([{l:'التاريخ',f:e=>sgDF(e.date)},{l:'الفاتورة',f:e=>esc(e.desc||'')},{l:'المبلغ الكامل',n:1,f:e=>fmt(e.amt)},{l:'حصّة المرحلة ₪',n:1,f:e=>fmt(sum(e.sgSplit.filter(x=>ids.includes(x.sg)),x=>x.amt))}],sp):'')+
+   (R_.length?'<h2>🧾 تفاصيل المصاريف</h2>'+rt([{l:'التاريخ',f:e=>sgDF(e.date)},{l:'التفاصيل',f:e=>esc(e.desc||'')+(e._sp?' ✂️':'')},{l:'البند',f:e=>esc(e.cat||'')},{l:'المبلغ ₪',n:1,f:e=>fmt(e.amt)}],byDate(R_),`<td colspan="3">المجموع</td><td class="n">${fmt(t)}</td>`):'');
+  repWin('تقرير مرحلة: '+(par?par.name+' ← ':'')+s.name,s.from?sgDF(s.from)+' – '+(s.to?sgDF(s.to):sgDF(today())):'',body)};
+{const _p=sgPage;sgPage=function(s,par){return _p(s,par).replace(`onclick="A.sgEdit('${s.id}')">`,`onclick="A.sgRep('${s.id}')">🖨 تقرير المرحلة</button><button class="btn sec" onclick="A.sgEdit('${s.id}')">`)}}
+/* تنبيه: الفعلي تعدّى التقديري */
+{const _g=getAlerts;getAlerts=function(){const al=_g();try{SG().flatMap(s=>[s,...(s.parts||[])]).forEach(s=>{const own=SGI().filter(x=>x.sg===s.id),e=sum(own,sgiE),a=sum(own,sgiA);if(e&&a>e)al.push({lvl:'bad',msg:`🏗 ${s.name}: البنود تعدّت التقدير بـ ${fmt(a-e)} ₪`,act:`ST.sg='${s.id}';go('stages')`})})}catch(x){}return al}}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3008,7 +3023,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v68';
+const APP_VER='v69';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
