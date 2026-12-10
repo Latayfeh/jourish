@@ -2513,7 +2513,7 @@ R.ss=()=>{const L=SSL();
      </div>
      <div class="sumlist" style="margin-top:10px"><div><span>📅 مدة الاشتراك</span><b>${s.yrs?fmt(s.yrs,1)+' سنة':'—'}</b></div><div><span>🧾 آخر دفعة</span><b>${s.last?esc(s.last.date)+' · '+fmt(s.last.to.amt):'—'}</b></div><div><span>🎯 التقاعد المتوقع</span><b>${esc(r.retire||'—')}</b></div><div><span>💰 الراتب التقاعدي المتوقع</span><b>${r.pension?fmt(r.pension)+' '+cur:'—'}</b></div></div>
      ${r.note?`<div class="note">${esc(r.note)}</div>`:''}
-     ${rows.length?`<details class="more" style="margin-top:10px" open><summary>📈 الأجر الخاضع والمدفوع لكل سنة</summary>${table([{l:'السنة',f:x=>x.y},{l:'الأجر الخاضع',n:1,f:x=>fmt(x.w)},{l:'الزيادة',n:1,f:x=>x.g==null?'':fmt(x.g,1)+'%'},{l:'المطلوب بالسنة ≈',n:1,f:x=>fmt(x.exp)},{l:'المدفوع فعلاً',n:1,f:x=>x.paid?fmt(x.paid):'<span class="mut">—</span>'}],rows)}</details>`:''}
+     ${rows.length?`<details class="more" style="margin-top:10px" open><summary>📈 الأجر الخاضع والمدفوع لكل سنة</summary>${table([{l:'السنة',f:x=>x.y},{l:'الأجر الخاضع',n:1,f:x=>fmt(x.w)},{l:'الزيادة',n:1,f:x=>x.g==null?'':fmt(x.g,1)+'%'},{l:'المستحق الشهري',n:1,f:x=>fmt(x.w*(+r.rate||0)/100)},{l:'المطلوب بالسنة ≈',n:1,f:x=>fmt(x.exp)},{l:'المدفوع فعلاً',n:1,f:x=>x.paid?fmt(x.paid):'<span class="mut">—</span>'}],rows)}</details>`:''}
      <details class="more" style="margin-top:10px"><summary>🧾 الدفعات (${s.P.length})</summary>${table(txCols(),s.P.slice().reverse(),{tab:'tx'})}</details>
      ${attBoxHTML('ss',r.id)}</section>`};
   return sumBox({l:'الضمان والتقاعد',v:L.length,s:'اشتراكاتك بالضمان وصناديق التقاعد والتأمين'},L.map(r=>({l:r.name,v:fmt(ssStats(r).paid,0)+' '+(r.cur||'JOD')})))+
@@ -2556,7 +2556,7 @@ function ssPanel(r){const cur=r.cur||'JOD',y=+today().slice(0,4),w=ssWageOf(r,y)
    ${g?'':`<div class="note">حط «رصيد الحساب حسب آخر كشف» و«تاريخ تسوية هالرصيد» من ✏️ البيانات عشان يشتغل الكشف.</div>`}
    <div class="ssg">${box('الأجر '+y,fmt(w),cur,'💵')}${box('اقتطاع شهري',fmt(mo),cur+' · '+(+r.rate||0)+'%','🥧')}${box('الرصيد اليوم',g?`<span class="${g.bal<0?'neg':'pos'}">${fmt(g.bal)}</span>`:'—',g?(g.bal<0?'عليك':'إلك'):'',  '💰')}${box('عدد الاشتراكات',fmt(s.months,0),'شهر','🔢')}</div>
    ${ro?`<div class="note" style="border-color:${ro.now?'#e05a5a':'#e6a23c'}">${ro.now?'⚠ <b>الرصيد خلص</b> — لازم تحوّل للضمان.':'⏳ الرصيد بيكفي لغاية <b>'+esc(ro.m)+'</b> تقريباً، بعدها بيصير بالسالب.'}</div>`:''}
-   ${g?`<details class="more" open><summary>📅 الحركات الشهرية (آخر 12)</summary>${table([{l:'التاريخ',f:x=>esc(x.d)},{l:'البيان',f:x=>esc(x.s)},{l:'تحويل',n:1,f:x=>x.k==='p'?fmt(x.a):''},{l:'اقتطاع',n:1,f:x=>x.k==='m'?fmt(x.a):''},{l:'الرصيد',n:1,f:x=>`<span class="${x.b<0?'neg':''}">${fmt(x.b)}</span>`}],g.L.slice(-12).reverse())}</details>`:''}
+   ${g?`<details class="more" open><summary>📅 الحركات الشهرية (آخر 12)</summary>${table([{l:'التاريخ',f:x=>esc(x.d)},{l:'البيان',f:x=>esc(x.s)},{l:'تحويل',n:1,f:x=>x.k==='p'?fmt(x.a):''},{l:'المستحق الشهري',n:1,f:x=>x.k==='m'?fmt(x.a):''},{l:'الرصيد',n:1,f:x=>`<span class="${x.b<0?'neg':''}">${fmt(x.b)}</span>`}],g.L.slice(-12).reverse())}</details>`:''}
    <div class="tool"><button class="btn sm" onclick="A.ssPay('${r.id}')">💸 حوّلت للضمان</button><button class="btn sec sm" onclick="A.repSSacc('${r.id}')">🖨 كشف الحساب</button></div></section>`}
 {const o=R.ss;R.ss=(...a)=>{let h=o(...a);SSL().forEach(r=>{const k=`onclick="A.repSS('${r.id}')">🖨 تقرير</button></div></div>`;const i=h.indexOf(k);if(i<0)return;const j=h.indexOf('</div>',h.indexOf('<div class="kpis"',i));
   const e=h.indexOf('<div class="sumlist"',i);h=h.slice(0,e)+ssPanel(r)+h.slice(e)});return h}}
@@ -2566,6 +2566,14 @@ A.repSSacc=id=>{const r=ssGet(id),g=ssLedger(r);if(!g)return info('حط رصيد
   if(ro.now)al.unshift({lvl:'bad',msg:`🏛 رصيد ${r.name} خلص (${fmt(ssLedger(r).bal)} ${r.cur||'JOD'}) — لازم تحوّل`,act:"go('ss')"});
   else if(ro.m<=new Date(Date.now()+40*864e5).toISOString().slice(0,7))al.push({lvl:'',msg:`🏛 رصيد ${r.name} بيخلص ${ro.m}`,act:"go('ss')"})})}catch(e){}return al}}
 document.head.insertAdjacentHTML('beforeend','<style>.ssg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}.sskp{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;display:flex;flex-direction:column;gap:2px}.sskp b{font-size:20px}</style>');
+/* 📆 L179: المتوقع دفعه لكل سنة لغاية شهر الانتهاء (افتراضي 2028-11)، مع المستحق الشهري */
+function ssProj(r){const end=r.endM||'2028-11',t=today().slice(0,7),y0=+t.slice(0,4),ye=+end.slice(0,4),L=[];
+  for(let y=y0;y<=ye;y++){const m1=y===y0?+t.slice(5,7):1,m2=y===ye?+end.slice(5,7):12;if(m2<m1)continue;const mo=ssMoDed(r,y),n=m2-m1+1;L.push({y,w:ssWageOf(r,y),mo,n,tot:mo*n,from:y+'-'+String(m1).padStart(2,'0'),to:y+'-'+String(m2).padStart(2,'0')})}return L}
+SS_FIELDS.push({k:'endM',l:'آخر شهر اشتراك متوقع (سنة-شهر)',t:'text',d:'2028-11'});
+{const o=ssPanel;ssPanel=function(r){const h=o.apply(this,arguments),P=ssProj(r),cur=r.cur||'JOD';if(!P.length)return h;
+  const tb=`<details class="more ssproj" open><summary>📆 المتوقع دفعه لغاية ${esc(r.endM||'2028-11')}</summary>${table([{l:'السنة',f:x=>x.y},{l:'الأشهر',f:x=>esc(x.from.slice(5))+' ← '+esc(x.to.slice(5))+' ('+x.n+')'},{l:'الأجر',n:1,f:x=>fmt(x.w)},{l:'المستحق الشهري',n:1,f:x=>fmt(x.mo)},{l:'المتوقع بالسنة',n:1,f:x=>fmt(x.tot)}],P)}<div class="sumlist"><div><span>المجموع المتوقع لغاية ${esc(r.endM||'2028-11')}</span><b>${fmt(sum(P,x=>x.tot))} ${cur}</b></div>${(()=>{const g=ssLedger(r);return g?`<div><span>بعد خصم رصيدك الحالي</span><b>${fmt(Math.max(0,sum(P,x=>x.tot)-Math.max(0,g.bal)))} ${cur}</b></div>`:''})()}</div><div class="mut" style="font-size:12px">الأجر بيزيد ${ssInc(r)}% كل سنة ما إلها أجر مدخّل. السنة الحالية من هالشهر.</div></details>`;
+  return h.replace('<div class="tool"><button class="btn sm" onclick="A.ssPay',tb+'<div class="tool"><button class="btn sm" onclick="A.ssPay')}}
+{const o=A.repSSacc;A.repSSacc=id=>{o(id);const r=ssGet(id),P=ssProj(r),p=$('#paper');if(!p||!P.length)return;p.insertAdjacentHTML('beforeend','<h3 style="margin:14px 0 6px">📆 المتوقع لغاية '+esc(r.endM||'2028-11')+'</h3>'+rt([{l:'السنة',k:'y'},{l:'الأشهر',f:x=>x.n},{l:'المستحق الشهري',f:x=>fmt(x.mo)},{l:'المتوقع بالسنة',f:x=>fmt(x.tot)}],P)+'<div><b>المجموع: '+fmt(sum(P,x=>x.tot))+'</b></div>')}}
 
 /* ========= ✈️ السفرات =========
    كل سفرة: الوجهة، التواريخ، مين سافر، الهدف، الميزانية، أسعار صرف خاصة فيها.
@@ -7542,6 +7550,44 @@ A.repInv=()=>{const dp=[...S.deposits].filter(d=>inC(d.country)).sort((a,b)=>(a.
 RP_T.push(['inv','📈','الودائع والأسهم','كل وديعة وكل سهم وقيمتها']);
 {const o=A.runReport;A.runReport=async(...a)=>ST.rp&&ST.rp.type==='inv'?A.repInv():o(...a)}
 
+/* ========= 🤝 L179: عُهد خارجية (أمين عهدة غيرك بيصرف عن العيلة) =========
+   S.custx=[{id,name,for,country,cur,src,splitUntil,shares:{اسم:حصة},rows:[{id,d,s,t:'in'|'out',a,who,hist}]}]
+   الدفعات القديمة (hist) سجل بس — ما بتلمس حساباتك. المصروف لغاية splitUntil بالتساوي على اللي دفعوا، وبعدها حسب الحصص. */
+const CXL=()=>(S.custx=S.custx||[]);
+const cxGet=id=>CXL().find(x=>x.id===id);
+function cxSum(c){const R=c.rows||[],inn=sum(R.filter(r=>r.t==='in'),r=>r.a),out=sum(R.filter(r=>r.t==='out'),r=>r.a);
+  const who=[...new Set(R.filter(r=>r.t==='in'&&r.who).map(r=>r.who))],P={};who.forEach(w=>P[w]={paid:0,share:0});
+  R.filter(r=>r.t==='in'&&r.who).forEach(r=>P[r.who].paid+=r.a);
+  const sh=c.shares||{},tsh=sum(who,w=>+sh[w]||0);
+  R.filter(r=>r.t==='out').forEach(r=>{const eq=!c.splitUntil||r.d<=c.splitUntil||!tsh;who.forEach(w=>P[w].share+=eq?r.a/who.length:r.a*(+sh[w]||0)/tsh)});
+  return{inn,out,bal:inn-out,P,who}}
+function cxCard(c){const s=cxSum(c),cur=c.cur||'ILS';return `<section class="panel amc cxc"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:200px"><h3 style="margin:0 0 4px">🤝 ${esc(c.name)} <small class="mut" style="font-weight:400">· عهدة خارجية</small></h3><div class="mut" style="font-size:12.5px">${esc(c.for||'')}${c.src?' · المصدر: '+esc(c.src):''}</div></div>
+  <div style="text-align:left"><b class="${s.bal<0?'neg':''}">${fmt(s.bal)}</b> ${cur} <span class="mut">${s.bal<0?'دافعة من جيبها':'باقي عندها'}</span><br><small class="mut">≈ ${fmt(s.bal*rateAED(cur,today()))} د</small></div></div>
+  <div class="sumlist" style="margin-top:8px"><div><span>📥 استلمت</span><b>${fmt(s.inn)}</b></div><div><span>📤 صرفت</span><b>${fmt(s.out)}</b></div></div>
+  ${s.who.length?`<details class="more" style="margin-top:8px"><summary>👥 حصة كل واحد</summary>${table([{l:'الاسم',f:x=>esc(x.w)},{l:'دفع',n:1,f:x=>fmt(x.paid)},{l:'حصته من المصروف',n:1,f:x=>fmt(x.share)},{l:'إله من الباقي',n:1,f:x=>`<span class="${x.paid-x.share<0?'neg':''}">${fmt(x.paid-x.share)}</span>`}],s.who.map(w=>({w,...s.P[w]})))}<div class="mut" style="font-size:12px">لغاية ${esc(c.splitUntil||'—')} بالتساوي، وبعدها حسب الحصص${Object.keys(c.shares||{}).length?'':' (لسا ما انحطت، فبالتساوي)'}. الدفعات القديمة سجل بس، ما بتلمس حساباتك.</div></details>`:''}
+  <details class="more" style="margin-top:8px"><summary>🧾 الحركات (${(c.rows||[]).length})</summary>${table([{l:'التاريخ',f:r=>esc(r.d)},{l:'البيان',f:r=>esc(r.s)+(r.hist?' <small class="mut">· سجل</small>':'')},{l:'استلام',n:1,f:r=>r.t==='in'?fmt(r.a):''},{l:'صرف',n:1,f:r=>r.t==='out'?fmt(r.a):''},{l:'',f:r=>`<button class="btn sec sm" type="button" onclick="A.cxDelRow('${c.id}','${r.id}')" aria-label="حذف">✕</button>`}],(c.rows||[]).slice().reverse())}</details>
+  <div class="tool" style="margin:10px 0 0"><button class="btn sm" type="button" onclick="A.cxAdd('${c.id}')">＋ حركة</button><button class="btn sec sm" type="button" onclick="A.cxShares('${c.id}')">⚖️ الحصص</button><button class="btn sec sm" type="button" onclick="A.repCx('${c.id}')">📄 كشف</button><button class="btn sec sm" type="button" onclick="A.cxDel('${c.id}')">🗑</button></div></section>`}
+A.cxAdd=async id=>{const c=cxGet(id);const r=await askForm('＋ حركة على عهدة '+c.name,[{k:'t',l:'النوع',t:'select',o:[{v:'out',l:'صرف'},{v:'in',l:'استلام (تحويل فعلي)'}]},{k:'d',l:'التاريخ',t:'date',v:today(),req:1},{k:'s',l:'البيان',t:'text',req:1},{k:'a',l:'المبلغ ('+(c.cur||'ILS')+')',t:'number',req:1},{k:'who',l:'من مين (للاستلام)',t:'text'}],{ok:'حفظ'});if(!r)return;
+  c.rows.push({id:uid(),d:r.d,s:r.s,t:r.t,a:+r.a,who:r.t==='in'?(r.who||''):''});c.rows.sort((a,b)=>a.d.localeCompare(b.d));save();render();toast('✓ انضافت')};
+A.cxDelRow=async(id,rid)=>{const c=cxGet(id),i=c.rows.findIndex(r=>r.id===rid);if(i<0)return;if(!(await ask('حذف هالحركة؟',{title:'حذف',ok:'حذف'})))return;const x=c.rows.splice(i,1)[0];save();render();toast('انحذفت',()=>{c.rows.splice(i,0,x);save();render()})};
+A.cxDel=async id=>{const i=CXL().findIndex(x=>x.id===id);if(i<0)return;if(!(await ask('حذف العهدة كلها مع حركاتها؟',{title:'حذف عهدة',ok:'حذف'})))return;const x=CXL().splice(i,1)[0];save();render();toast('انحذفت',()=>{CXL().splice(i,0,x);save();render()})};
+A.cxShares=async id=>{const c=cxGet(id),s=cxSum(c);if(!s.who.length)return info('ما في أسماء دافعين بالعهدة.');const r=await askForm('⚖️ الحصص بعد '+(c.splitUntil||''),s.who.map((w,i)=>({k:'s'+i,l:w,t:'number',v:(c.shares||{})[w]??''})),{ok:'حفظ',note:'حصة كل واحد بالأرض (أي أرقام، مثلاً 4/3/3/2). المصروف قبل '+(c.splitUntil||'')+' بيضل بالتساوي.'});if(!r)return;
+  c.shares={};s.who.forEach((w,i)=>{if(+r['s'+i]>0)c.shares[w]=+r['s'+i]});save();render();toast('✓ انحفظت الحصص')};
+A.repCx=id=>{const c=cxGet(id),s=cxSum(c);let b=0;repWin('كشف عهدة: '+c.name,(c.for||'')+' · '+(c.cur||'ILS'),rt([{l:'التاريخ',k:'d'},{l:'البيان',f:r=>esc(r.s)+(r.hist?' (سجل)':'')},{l:'استلام',f:r=>r.t==='in'?fmt(r.a):''},{l:'صرف',f:r=>r.t==='out'?fmt(r.a):''},{l:'الرصيد',f:r=>fmt(r.b)}],(c.rows||[]).map(r=>({...r,b:b+=r.t==='in'?r.a:-r.a})))
+  +`<h3 style="margin:12px 0 6px">الباقي: ${fmt(s.bal)} ${c.cur||'ILS'}</h3>`+(s.who.length?rt([{l:'الاسم',f:x=>esc(x.w)},{l:'دفع',f:x=>fmt(x.paid)},{l:'حصته',f:x=>fmt(x.share)},{l:'إله',f:x=>fmt(x.paid-x.share)}],s.who.map(w=>({w,...s.P[w]}))):''))};
+/* 📥 استيراد عهدة من ملف (JSON) */
+A.cxImport=()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{const f=i.files[0];if(!f)return;let o;try{o=JSON.parse(await f.text())}catch(e){return info('الملف مش مقروء.')}
+  if(!o||o.kind!=='custx'||!Array.isArray(o.rows))return info('هالملف مش ملف عهدة.');const R=o.rows.filter(r=>r&&r.d&&(r.t==='in'||r.t==='out')&&+r.a>0),inn=sum(R.filter(r=>r.t==='in'),r=>+r.a),out=sum(R.filter(r=>r.t==='out'),r=>+r.a);
+  const ex=CXL().find(x=>x.name===o.name&&x.for===o.for);
+  if(!(await ask(`${ex?'⚠ في عهدة بنفس الاسم، رح تتبدّل حركاتها.\n':''}عهدة: ${o.name}\n${o.for||''}\n${R.length} حركة · استلام ${fmt(inn)} · صرف ${fmt(out)} · الباقي ${fmt(inn-out)} ${o.cur||'ILS'}\nالدفعات القديمة بتنسجل سجل بس، وما بتلمس حساباتك.`,{title:'📥 استيراد عهدة',ok:'استورد'})))return;
+  const c=ex||{id:uid()};Object.assign(c,{name:o.name,for:o.for||'',country:o.country||'',cur:o.cur||'ILS',src:o.src||'',splitUntil:o.splitUntil||'',shares:c.shares||o.shares||{},rows:R.map(r=>({id:uid(),d:r.d,s:r.s||'',t:r.t,a:+r.a,who:r.who||'',hist:r.hist?1:0})).sort((a,b)=>a.d.localeCompare(b.d))});
+  if(!ex)CXL().push(c);save();render();toast('✓ انضافت عهدة '+c.name)};i.click()};
+/* تدخل مع العُهد: بالقائمة الموحّدة، وبصفحة العُهد تحت دولتها */
+{const o=cuAll;cuAll=function(){const L=o.apply(this,arguments),d=today();CXL().forEach(c=>{const v=cxSum(c).bal;if(Math.abs(v)<0.005)return;L.push({n:c.name,src:'عهدة خارجية',ctry:c.country||'',cur:c.cur||'ILS',v,aed:v*rateAED(c.cur||'ILS',d)})});return L}}
+{const o=R.amana;R.amana=(...a)=>{let h=o(...a);const G={};CXL().forEach(c=>(G[c.country||'']=G[c.country||'']||[]).push(cxCard(c)));
+  Object.keys(G).forEach(c=>{const re=new RegExp('(<div class="amcty" data-c="'+c+'"><h3 class="amch">[\\s\\S]*?</h3>)');if(re.test(h))h=h.replace(re,'$1'+G[c].join(''));else{const blk=`<div class="amcty" data-c="${esc(c)}"><h3 class="amch">${c?esc(ctry(c)):'🌍 بدون دولة'}</h3>${G[c].join('')}</div>`;const i=h.indexOf('<div class="amcty"');h=i<0?h+blk:h.slice(0,i)+blk+h.slice(i)}});
+  const t=h.indexOf('<section class="panel cuall">');const btn=`<div class="tool"><button class="btn sec" type="button" onclick="A.cxImport()">📥 استيراد عهدة خارجية من ملف</button></div>`;return t<0?btn+h:h.slice(0,t)+btn+h.slice(t)}}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -7859,7 +7905,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L178';
+const APP_VER='L179';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
