@@ -7276,6 +7276,50 @@ function qBar(){const b=(k,ic,l,on)=>`<button type="button" class="jqbtn ${on?'o
 {const _r=render;render=function(){const x=_r.apply(this,arguments);try{const pg=$('#page');if(S&&pg&&!pg.querySelector('.jqnav'))pg.insertAdjacentHTML('afterbegin',qBar())}catch(e){}return x}}
 document.head.insertAdjacentHTML('beforeend',`<style>.jqnav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.jqbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13.5px;cursor:pointer}.jqbtn:hover{border-color:var(--pri)}.jqbtn.on{background:var(--pri);color:#fff;border-color:var(--pri)}@media print{.jqnav{display:none}}</style>`);
 
+/* ========= 🧩 L166: تقرير التكرار — الهيكلة المرحلة 2 =========
+   شاشة وحدة بتجمع كل أنواع التكرار بين الموقعين وجوّا الموقع. التقرير بيقرأ بس وما بيغيّر أي شي.
+   جنب كل بند زر بيفتح الأداة اللي بتصلّحه، وكل أداة بتعرض معاينة وبتطلب موافقتك قبل أي تغيير. */
+const dpN=s=>nz(String(s||'')).replace(/\s+/g,' ').trim();
+function dpPeopleIdx(){const m=new Map();S.people.filter(p=>p.kind!=='item').forEach(p=>[p.name,p.full,p.short].filter(Boolean).forEach(n=>{const k=dpN(n);if(k&&!m.has(k))m.set(k,p)}));return m}
+function dpRun(){const out=[],H=LK().hababil,nm=H?hbNames():{cust:[],ven:[],acc:[]},PI=dpPeopleIdx();
+  /* 1) بنوك الحبايل مقابل الحسابات البنكية */
+  {const acc=nm.acc||[],map=(H&&H.bankMap)||{},moved=Object.keys(map).length;
+   out.push(!H?{k:'bank',ic:'🏦',t:'بنوك الحبايل والحسابات البنكية',lv:'info',s:'الحبايل مش مربوطة بالموقع الرسمي، فما بقدر أقارن.',L:[]}
+    :!acc.length?{k:'bank',ic:'🏦',t:'بنوك الحبايل والحسابات البنكية',lv:'ok',s:moved?`بنوك الحبايل منقولة للحسابات البنكية (${moved} حساب مربوط)، والحبايل بتقرأ أرصدتها من هون.`:'ما في حسابات بنكية بالحبايل.',L:[]}
+    :{k:'bank',ic:'🏦',t:'بنوك الحبايل والحسابات البنكية',lv:'warn',s:`${acc.length} حساب بنكي مسجّل بالحبايل لحاله، ومكرّر مع الحسابات البنكية هون.`,L:acc.map(a=>`${a.name} (${a.cur})`),
+      act:`<button class="btn sm" onclick="A.hbBank()">🏛 انقلها للحسابات البنكية</button>`,note:'بتطلعلك معاينة: كل حساب بالحبايل قدامه الحساب اللي رح ينربط فيه، والحركات المكرّرة ما بتنضاف. ما بيتغيّر شي إلا لما توافق.'})}
+  /* 2) حسابات مكرّرة جوّا الموقع الرسمي */
+  {const g={};S.accounts.filter(a=>!a.arch&&!a.closed).forEach(a=>{const k=[a.country,dpN(a.bank),dpN(a.name),a.cur].join('|');(g[k]=g[k]||[]).push(a)});const D=Object.values(g).filter(x=>x.length>1);
+   out.push({k:'acc',ic:'🏦',t:'حسابات بنكية مكرّرة',lv:D.length?'warn':'ok',s:D.length?`${D.length} حساب مسجّل أكثر من مرة بنفس البنك والاسم والعملة.`:'ولا حساب مكرّر.',L:D.map(x=>`${accFull(x[0])} × ${x.length}`),act:D.length?`<button class="btn sm sec" onclick="go('accounts')">🏦 افتح الحسابات</button>`:''})}
+  /* 3) الصنايعية والموردين بالحبايل مقابل جهات التعامل */
+  {const V=(nm.ven||[]).filter(v=>v&&v.name),inP=V.filter(v=>PI.has(dpN(v.name))),only=V.filter(v=>!PI.has(dpN(v.name)));
+   out.push({k:'ven',ic:'👷',t:'الصنايعية والموردين',lv:!V.length?'info':only.length?'warn':'ok',s:!V.length?'ما في صنايعية بالحبايل أو الحبايل مش مربوطة.':`${V.length} بالحبايل: ${inP.length} موجودين كمان بجهات التعامل (تكرار)، و${only.length} موجودين بالحبايل بس.`,
+     L:[...inP.map(v=>'⇄ '+v.name),...only.map(v=>'• '+v.name)],note:'⇄ = نفس الاسم بالموقعين · • = بالحبايل بس. التوحيد بقائمة وحدة بيصير بالمرحلة 4 لما تنتقل الحبايل جوّا الأملاك، فما في داعي تضيفهم بإيدك هلأ.'})}
+  /* 4) أمناء العُهد بالحبايل مقابل الأمانات والعُهد */
+  {const C=(nm.cust||[]).map(c=>typeof c==='string'?c:(c&&c.name)||'').filter(Boolean),both=C.filter(c=>{const p=PI.get(dpN(c));return p&&(/أمانة|عهدة/.test(p.tag||'')||S.tx.some(t=>[t.frm,t.to].some(s=>s&&s.kind==='party'&&s.id===p.id)))});
+   out.push({k:'cust',ic:'💼',t:'العُهد',lv:!C.length?'info':both.length?'warn':'ok',s:!C.length?'ما في أمناء عهدة بالحبايل.':`${C.length} أمين عهدة بالحبايل، منهم ${both.length} إلهم حساب كمان بالأمانات هون.`,L:C.map(c=>(both.includes(c)?'⇄ ':'• ')+c),note:'العُهد رح تصير بمكان واحد مقسوم حسب الدولة بالمرحلة 3. لحد وقتها كل عهدة بتضل بمكانها.'})}
+  /* 5) حركات مكرّرة بالدفتر */
+  {const g={};S.tx.forEach(t=>{const k=[t.date,t.type,Math.round((+t.aed||0)*100),dpN(t.desc)].join('|');(g[k]=g[k]||[]).push(t)});const D=Object.values(g).filter(x=>x.length>1&&!x.every(t=>t.dupOk));UI.dpTx=D;
+   out.push({k:'tx',ic:'📒',t:'حركات مكرّرة بدفتر الحركات',lv:D.length?'warn':'ok',s:D.length?`${D.length} مجموعة حركات بنفس التاريخ والنوع والمبلغ والوصف.`:'ولا حركة مكرّرة.',L:D.slice(0,30).map(x=>`${x[0].date} · ${x[0].desc||tyL(x[0].type)} · ${fmt(x[0].aed)} د × ${x.length}`),act:D.length?`<button class="btn sm" onclick="A.dpTx()">🔍 راجعها وحدة وحدة</button>`:''})}
+  /* 6) الأشخاص */
+  out.push({k:'ppl',ic:'👥',t:'أسماء أشخاص متشابهة',lv:'info',s:'الفحص ثقيل شوي، فبيشتغل بس لما تضغط الزر. بيعرض كل شخصين أسماؤهم متشابهة، وإنت بتقرر.',L:[],act:`<button class="btn sm sec" onclick="A.dupReview()">🔁 افتح مراجعة التكرار</button>`});
+  /* 7) صفحات مكرّرة بين الموقعين (معلومة ثابتة من خطة الهيكلة) */
+  out.push({k:'pg',ic:'🗂',t:'صفحات مكرّرة بين الموقعين',lv:'info',s:'هاي بتنحل بالمراحل الجاية حسب الخطة، وما بتحتاج منك شي هلأ.',L:['الإيجارات: بالحبايل وبالعقارات والإيجارات ← مكان واحد (المرحلة 3)','العُهد: بالحبايل وبالأمانات ← مكان واحد حسب الدولة (المرحلة 3)','التقارير الشهرية وفحص البيانات: بالموقعين ← نسخة وحدة (المرحلة 5)']});
+  return out}
+R.dups=()=>{const L=dpRun(),c=lv=>L.filter(x=>x.lv===lv).length,col={ok:'#22a565',warn:'#e6a23c',info:'#8a94a6'},icn={ok:'✓',warn:'⚠',info:'ℹ'};
+  return `<section class="panel"><h3>🧩 تقرير التكرار</h3><div class="mut" style="font-size:13px;line-height:1.8">التقرير بيقرأ بس وما بيغيّر أي شي. جنب كل بند فيه تكرار زر بيفتح الأداة اللي بتصلّحه، وكل أداة بتعرض معاينة وبتطلب موافقتك.</div>
+   <div class="tool" style="margin-top:8px"><span class="pill" style="background:#22a56522">✓ سليم ${c('ok')}</span><span class="pill" style="background:#e6a23c22">⚠ بحاجة مراجعة ${c('warn')}</span><span class="pill">ℹ معلومة ${c('info')}</span></div></section>`+
+   L.map(x=>`<section class="panel dpb" data-k="${x.k}" style="border-inline-start:4px solid ${col[x.lv]}"><h3>${x.ic} ${esc(x.t)} <small style="color:${col[x.lv]}">${icn[x.lv]}</small></h3><div style="font-size:14px">${esc(x.s)}</div>
+    ${x.L.length?`<details style="margin-top:6px"${x.lv==='warn'&&x.L.length<=8?' open':''}><summary class="mut" style="cursor:pointer;font-size:13px">التفاصيل (${x.L.length})</summary><ul style="margin:6px 0;font-size:13px;line-height:1.9">${x.L.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></details>`:''}
+    ${x.note?`<div class="note" style="margin-top:6px;font-size:12.5px">${esc(x.note)}</div>`:''}${x.act?`<div class="tool" style="margin:8px 0 0">${x.act}</div>`:''}</section>`).join('')};
+/* مراجعة الحركات المكرّرة: بتفتح كل حركة، أو «مش تكرار» بتعلّمها فما ترجع تطلع. الحذف بيكون من الحركة نفسها بس */
+A.dpTx=()=>{const D=UI.dpTx||[];if(!D.length)return;
+  dlg(`<div class="dhd"><h3>📒 حركات مكرّرة</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div><div class="note">افتح كل حركة وقارن. إذا وحدة منهم زيادة، احذفها من شاشة الحركة نفسها. إذا الحركات صحيحة (مثلاً دفعتين حقيقيتين بنفس اليوم)، اضغط «مش تكرار».</div>
+   <div style="max-height:60vh;overflow:auto">${D.map((g,i)=>`<div class="dupr" style="padding:8px 0;border-bottom:1px solid var(--line)"><div><b>${esc(g[0].date)}</b> · ${esc(g[0].desc||tyL(g[0].type))} · ${fmt(g[0].aed)} د <small class="mut">× ${g.length}</small></div>
+    <div class="dupb">${g.map((t,j)=>`<button class="btn sec sm" type="button" onclick="dlgClose();openEntry(S.tx.find(x=>x.id==='${t.id}'))">✏️ ${j+1}</button>`).join('')}<button class="btn sec sm" type="button" onclick="A.dpTxOk(${i})">✋ مش تكرار</button></div></div>`).join('')}</div>`)};
+A.dpTxOk=i=>{const g=(UI.dpTx||[])[i];if(!g)return;g.forEach(t=>t.dupOk=1);save();dlgClose();render();toast('✓ تعلّمت: مش تكرار')};
+{const i=PAGES.findIndex(p=>p[0]==='health');PAGES.splice(i<0?PAGES.length:i+1,0,['dups','🧩 تقرير التكرار'])}
+
 /* ========= 🧭 L165: الهيكلة الجديدة — المرحلة 1 (القائمة والمسميات والرموز) =========
    المرجع: «الهيكل التنظيمي والمسميات.md». ما بيمس البيانات:
    - مسميات وأيقونات موحّدة (ولا أيقونة مكرّرة) ومجموعات جديدة.
@@ -7288,13 +7332,13 @@ const ST_NAMES={dash:'🏠 الرئيسية',entry:'＋ إدخال سريع',
   family:'🧑‍🤝‍🧑 أفراد العائلة',reg:'🆔 سجل الأفراد',tree:'🌲 شجرة العائلة',amana:'💼 الأمانات والعُهد',occ:'🎉 المناسبات والواجبات',diwan:'🫖 ديوان العائلة',mort:'🕊 سجل الوفيات',memo:'📖 الذكريات',trips:'✈️ السفرات',
   people:'👥 جهات التعامل',
   reports:'🖨 مركز التقارير',pl:'💹 قائمة الدخل',bs:'⚖️ الميزانية العمومية',an:'🧭 التحليل الموحّد',zakat:'🌙 الزكاة',
-  archive:'🗄 الأرشيف',health:'🩺 فحص البيانات',settings:'🛠 الإعدادات'};
+  archive:'🗄 الأرشيف',health:'🩺 فحص البيانات',dups:'🧩 تقرير التكرار',settings:'🛠 الإعدادات'};
 const ST_GROUPS=[
   ['👤 الشؤون الشخصية',['accounts','journal','recur','transfers','rates','assets','ss','safe','docs','will','emerg'],'#22a565'],
   ['🏘 الأملاك والاستثمار',['hb','shop','props','heritage','cars','projects'],'#e6a23c'],
   ['👨‍👩‍👧 العائلة',['family','reg','tree','amana','occ','diwan','mort','memo','trips'],'#e0609a'],
   ['📊 التقارير والتحليل',['reports','pl','bs','an','zakat'],'#9b7bf0'],
-  ['⚙️ النظام',['archive','health','settings'],'#8a94a6']];
+  ['⚙️ النظام',['archive','health','dups','settings'],'#8a94a6']];
 /* المجموعات القديمة (للترحيل: أي مجموعة فيها قسم كان محمي بتنحمى كاملة، فالحماية ما بتقل) */
 {PAGES.forEach(p=>{if(ST_NAMES[p[0]])p[1]=ST_NAMES[p[0]]});
   const known=new Set(['dash','entry','people',...ST_GROUPS.flatMap(g=>g[1])]),have=new Set(PAGES.map(p=>p[0]).concat('hb'));
@@ -7332,6 +7376,8 @@ A.numPinDel=async()=>{if(!stNP())return;if(!(await pinAsk('إلغاء رمز ا�
 /* القسم المقفول ما بيعرض رقمه بالقائمة الجانبية */
 {const o=navBadge;navBadge=function(p){if(typeof lkOn==='function'&&lkOn(p)&&!pinOpen())return '';return o.apply(this,arguments)}}
 {const o=buildNav;buildNav=function(){const r=o.apply(this,arguments);const n=document.querySelector('#n_hb span:not(.navi)');if(n)n.textContent='مشروع الحبايل';return r}}
+/* شريط الرجوع القديم (→ رجوع · الرئيسية) صار مكرّر مع الشريط الموحّد، فبيتشال */
+{const o=render;render=function(){const r=o.apply(this,arguments);try{if(document.querySelector('#page .jqnav'))document.querySelectorAll('#page > .pgnav').forEach(e=>e.remove())}catch(e){}return r}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7650,7 +7696,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L165';
+const APP_VER='L166';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
