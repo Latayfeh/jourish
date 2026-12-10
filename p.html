@@ -6105,7 +6105,7 @@ setInterval(()=>{if(S&&pinOpen()&&Date.now()-(UI.pinT||0)>lkMin()*60000){pinOff(
 async function pinAsk(why){if(pinOpen())return true;const r=await askForm('🔐 الرمز السري',[{k:'pw',l:'الرمز السري المختصر أو باسورد البرنامج',t:'password',req:1}],{ok:'فتح',note:why||'',check:async v=>(await pinOK(v.pw))?null:'الرمز خطأ'});if(!r)return false;pinOn();render();return true}
 /* 🏗 الحبايل: بالرمز، وبتنفتح بمفتاحها المحفوظ بدون باسوردها */
 A.hbGo=async(k)=>{if(lkOn('hb')&&!(await pinAsk('الحبايل محمية. بعد الرمز بتنفتح بدون باسوردها.')))return;const h=(S.links||{}).hababil;
-  try{if(h&&h.key)sessionStorage.setItem('jh_hand',JSON.stringify({k:h.key,pin:S.shop&&S.shop.pin||null,t:Date.now(),pinMin:lkMin(),numPin:cfgS().numPin||null,hid:hidOn()}))}catch(e){}location.href='./#'+(typeof k==='string'&&/^[a-z]+$/.test(k)?k:'dash')};
+  try{if(h&&h.key)sessionStorage.setItem('jh_hand',JSON.stringify({k:h.key,pin:S.shop&&S.shop.pin||null,t:Date.now(),pinMin:lkMin(),numPin:cfgS().numPin||null,hid:hidOn(),sig:cfgS().sig||null}))}catch(e){}location.href='./#'+(typeof k==='string'&&/^[a-z]+$/.test(k)?k:'dash')};
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(!a||!S)return;const u=new URL(a.getAttribute('href'),location.href);
   if(u.origin===location.origin&&/\/(index\.html)?$/.test(u.pathname)&&u.pathname!==location.pathname){e.preventDefault();e.stopPropagation();A.hbGo()}},true);
 /* ⚙️ شاشة الأقسام المحمية */
@@ -7435,6 +7435,17 @@ const HB_SEC=[['dash','📊','لوحة المشروع'],['stages','🧱','مرا
 const hbHub=()=>LK().hababil&&LK().hababil.key?`<section class="panel hbhub"><h3>🏗 مشروع الحبايل</h3><div class="mut" style="font-size:13px">كل زر بيفتح القسم مباشرة بالحبايل.</div><div class="hbg">${HB_SEC.map(([k,i,l])=>`<button type="button" class="jqbtn" onclick="A.hbGo('${k}')"><span>${i}</span>${l}</button>`).join('')}</div></section>`:'';
 {const o=R.projects;R.projects=(...a)=>hbHub()+o(...a)}
 document.head.insertAdjacentHTML('beforeend','<style>.hbg{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}</style>');
+/* 💼 L170: كل العُهد بمكان واحد — عُهد الموقع الرسمي + عُهد الحبايل (من ملخصها، قراءة بس)، كل وحدة بعملتها، والمجموع بالدرهم */
+{const o=hbSum;hbSum=function(H){const r=o.apply(this,arguments);try{r.custCtry=(H.settings&&H.settings.custCtry)||{}}catch(e){}return r}}
+function cuAll(){const L=[],d=today();
+  amList().forEach(p=>{const s=amSum(p);Object.keys(s.T).forEach(c=>{const v=amLeft(s.T,c);if(Math.abs(v)<0.005)return;L.push({n:p.name,src:'الموقع الرسمي',ctry:p.country||'',cur:c,v,aed:v*rateAED(c,d),id:p.id})})});
+  const h=LK().hababil,sm=h&&h.sum;if(sm&&sm.cust)Object.keys(sm.cust).forEach(n=>{const v=+sm.cust[n]||0;if(Math.abs(v)<0.005)return;L.push({n,src:'الحبايل',ctry:(sm.custCtry||{})[n]||'',cur:'ILS',v,aed:v*rateAED('ILS',d)})});
+  return L}
+function cuAllPanel(){const L=cuAll();if(!L.length)return '';const G={};L.forEach(x=>(G[x.ctry]=G[x.ctry]||[]).push(x));const CO=Object.keys(cfgS().countries||{}),tot=sum(L,x=>x.aed),sm=(LK().hababil||{}).sum||{};
+  return `<section class="panel cuall"><h3>💼 كل العُهد بمكان واحد <small class="mut">· المجموع ${fmt(tot)} د</small></h3><div class="mut" style="font-size:12.5px">عُهد الموقع الرسمي وعُهد الحبايل مع بعض، كل وحدة بعملتها ومحوّلة للدرهم بسعر اليوم.${sm.at?' عُهد الحبايل حسب آخر تحديث لملخصها.':''}</div>
+   ${Object.keys(G).sort((a,b)=>(a?CO.indexOf(a):99)-(b?CO.indexOf(b):99)).map(c=>`<h4 style="margin:12px 2px 4px">${c?esc(ctry(c)):'🌍 بدون دولة'} <small class="mut">· ${fmt(sum(G[c],x=>x.aed))} د</small></h4>
+    <div class="tblw"><table><thead><tr><th>أمين العهدة</th><th>وين مسجّلة</th><th>العملة</th><th>الرصيد</th><th>بالدرهم</th></tr></thead><tbody>${G[c].map(x=>`<tr><td>${x.id?`<a href="#" onclick="event.preventDefault();ST.person='${x.id}';go('people')">${esc(x.n)}</a>`:esc(x.n)}</td><td>${x.src==='الحبايل'?'🏗 الحبايل':'💼 هون'}</td><td>${esc(x.cur)}</td><td class="num ${x.v<0?'neg':''}">${fmt(x.v)}</td><td class="num">${fmt(x.aed)}</td></tr>`).join('')}</tbody></table></div>`).join('')}</section>`}
+{const o=R.amana;R.amana=(...a)=>cuAllPanel()+o(...a)}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7753,7 +7764,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L169';
+const APP_VER='L170';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;

@@ -2987,6 +2987,26 @@ R.trades=()=>{const U=UI.tr=UI.tr||{t:''},E=(S.expenses||[]).filter(e=>e.amt>0),
      {l:'الباقي ₪',n:1,f:x=>x.est?`<span class="${x.est-x.pd<0?'neg':''}">${fmt(x.est-x.pd)}</span>`:''},{l:'النسبة',n:1,f:x=>{const p=pc(x);return p==null?'':`<span class="${p>100?'neg':''}">${p}%${p>100?' ⚠️':''}</span>`}},{l:'دفعات',n:1,f:x=>x.n}],rows,{actions:false,foot:`<td>المجموع</td><td class="n">${fmt(tE)}</td><td class="n">${fmt(tP)}</td><td class="n">${fmt(tE-tP)}</td><td></td><td></td>`})}
    <div style="margin-top:8px"><button class="btn sec sm" onclick="(async()=>{const r=await askForm('＋ تقدير لشغل',[{k:'t',l:'الشغل',dl:LKT().map(x=>x.n),req:1}]);if(r)A.trEst(r.t.trim())})()">＋ تقدير لشغل تاني</button></div></div>`};
 {const i=PAGES.findIndex(p=>p[0]==='oldlink');PAGES.splice(i+1,0,['trades','🧰 حسب الشغل']);const g=NAVG.find(x=>x[1].includes('oldlink'));if(g)g[1].splice(g[1].indexOf('oldlink')+1,0,'trades')}
+/* ========= 🖨 v78: تذييل التوقيع وأزرار واتساب/إيميل بتقارير الحبايل =========
+   التوقيع بيتعدّل بمكان واحد بس (إعدادات الموقع الرسمي) وبيجي للحبايل مع الفتح، فما في تكرار. */
+{const o=hbHandoff;hbHandoff=async function(){let h=null;try{h=JSON.parse(sessionStorage.getItem('jh_hand')||'null')}catch(e){}const r=await o.apply(this,arguments);
+  try{if(r&&h&&'sig' in h){const n=h.sig||null;if(JSON.stringify(S.settings.sig||null)!==JSON.stringify(n)){if(n)S.settings.sig=n;else delete S.settings.sig;save()}}}catch(e){}return r}}
+const SG_=()=>cfgS().sig||{};
+const repRef=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return 'R-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())};
+function sigFoot(){const s=SG_();if(!s.on)return '';
+  return `<div class="sigft"><div class="sgme">${s.img?`<img src="${s.img}" alt="التوقيع">`:'<div class="sgln"></div>'}<b>${esc(s.name||'')}</b>${s.role?`<small>${esc(s.role)}</small>`:''}<small>التاريخ: ${today()}</small></div>
+   ${s.two?`<div class="sgme"><div class="sgln"></div><b>الطرف الثاني</b><small>الاسم والتوقيع</small></div>`:''}<div class="sgref">رقم مرجعي: ${repRef()}</div></div>`}
+{const o=repWin;repWin=function(){const r=o.apply(this,arguments);try{const pp=$('#paper');if(pp)pp.insertAdjacentHTML('beforeend',sigFoot());
+  const t=document.querySelector('#modal .reptool .x');if(t)t.insertAdjacentHTML('beforebegin',`<button class="btn sec" type="button" onclick="A.repWa()">🟢 واتساب</button><button class="btn sec" type="button" onclick="A.repMail()">✉️ إيميل</button>`)}catch(e){}return r}}
+function repFile(){const pp=$('#paper');if(!pp)return null;const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n'),t=pp.dataset.title||'تقرير';
+  const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(t)+'</title><style>'+css+'\nbody{display:block;background:#fff;margin:0;padding:10px;height:auto;overflow:auto}.paper{max-width:900px;margin:auto;overflow:visible}</style></head><body>'+pp.cloneNode(true).outerHTML+'</body></html>';
+  return {t,f:new File([html],t.replace(/[\\/:*?"<>|]/g,'-')+'_'+today()+'.html',{type:'text/html'})}}
+async function repSend(kind){const x=repFile();if(!x)return;
+  try{if(navigator.canShare&&navigator.canShare({files:[x.f]})){await navigator.share({files:[x.f],title:x.t});return}}catch(e){if(e&&e.name==='AbortError')return}
+  await saveFile(x.f,x.f.name);
+  info(kind==='wa'?'نزل التقرير كملف. هلأ رح ينفتح واتساب: اختار الشخص وأرفق الملف اللي نزل، وإنت اللي بتضغط إرسال.':'نزل التقرير كملف. هلأ رح ينفتح الإيميل: أرفق الملف اللي نزل، وإنت اللي بتضغط إرسال.');
+  setTimeout(()=>{if(kind==='wa')window.open('https://wa.me/?text='+encodeURIComponent(x.t),'_blank','noopener');else location.href='mailto:?subject='+encodeURIComponent(x.t)},600)}
+A.repWa=()=>repSend('wa');A.repMail=()=>repSend('mail');
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3276,7 +3296,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v77';
+const APP_VER='v78';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
