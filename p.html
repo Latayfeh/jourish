@@ -2522,8 +2522,8 @@ R.ss=()=>{const L=SSL();
 const SS_FIELDS=[{k:'name',l:'الاسم',t:'text',req:1},{k:'country',l:'الدولة',t:'select',addL:'countries',o:countryOpts},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:curOpts},{k:'kind',l:'نوع الاشتراك',t:'select',o:()=>['اختياري','إلزامي (عن طريق شغل)','صندوق تقاعد','تأمين']},
   {k:'no',l:'رقم الاشتراك / التأمين',t:'text'},{k:'start',l:'تاريخ بداية الاشتراك',t:'date'},{k:'rate',l:'نسبة الاشتراك من الأجر %',t:'number',d:17.5},{k:'wage0',l:'الأجر بالبداية',t:'number'},
   {k:'months',l:'عدد الاشتراكات (أشهر) حسب آخر كشف',t:'number'},{k:'monthsAt',l:'تاريخ هالكشف',t:'date'},{k:'retire',l:'تاريخ التقاعد المتوقع',t:'date',more:1},{k:'pension',l:'الراتب التقاعدي المتوقع',t:'number',more:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}];
-A.ssNew=()=>openForm('🏛 اشتراك جديد',SS_FIELDS,{name:'الضمان الاجتماعي – الأردن',country:'Jordan',cur:'JOD',kind:'اختياري',rate:17.5},o=>{const r={id:uid(),wages:{},...o};['rate','wage0','months','pension','bal0','inc'].forEach(k=>r[k]=num(r[k]));SSL().push(r);ssParty(r)});
-A.ssEdit=id=>{const r=ssGet(id);openForm('✏️ '+r.name,SS_FIELDS,r,o=>{Object.assign(r,o);['rate','wage0','months','pension','bal0','inc'].forEach(k=>r[k]=num(r[k]));const p=ssParty(r);p.name='🏛 '+r.name;p.cur=r.cur;p.country=r.country})};
+A.ssNew=()=>openForm('🏛 اشتراك جديد',SS_FIELDS,{name:'الضمان الاجتماعي – الأردن',country:'Jordan',cur:'JOD',kind:'اختياري',rate:17.5},o=>{const r={id:uid(),wages:{},...o};['rate','wage0','months','pension','bal0','inc','ded'].forEach(k=>r[k]=num(r[k]));SSL().push(r);ssParty(r)});
+A.ssEdit=id=>{const r=ssGet(id);openForm('✏️ '+r.name,SS_FIELDS,r,o=>{Object.assign(r,o);['rate','wage0','months','pension','bal0','inc','ded'].forEach(k=>r[k]=num(r[k]));const p=ssParty(r);p.name='🏛 '+r.name;p.cur=r.cur;p.country=r.country})};
 A.ssWage=async id=>{const r=ssGet(id),y=+today().slice(0,4);const v=await askForm('📈 الأجر الخاضع لسنة',[{k:'y',l:'السنة',t:'number',v:y,req:1},{k:'w',l:'الأجر الشهري الخاضع',t:'number',v:(r.wages||{})[y]||'',req:1}],{ok:'حفظ',note:'من كشف الضمان (جدول «الرواتب المالية»). لحذف سنة اكتب الأجر 0.'});if(!v)return;
   r.wages=r.wages||{};if(num(v.w)>0)r.wages[+v.y]=num(v.w);else delete r.wages[+v.y];save();render();toast('✓ انحفظ أجر '+v.y)};
 A.ssPay=id=>{const r=ssGet(id),p=ssParty(r);openEntry(null,{type:'t_pay',to:{kind:'party',id:p.id,amt:'',cur:r.cur||'JOD'},desc:'دفعة '+r.name})};
@@ -2539,7 +2539,7 @@ A.attRefreshSS=A.attRefresh;A.attRefresh=(t,rid)=>{A.attRefreshSS(t,rid);if(t===
    (الأجر الخاضع لسنة الشهر × النسبة). السنة اللي ما إلها أجر = أجر السنة اللي قبلها + الزيادة السنوية (افتراضي 10%). */
 const ssInc=r=>r.inc==null||r.inc===''?10:+r.inc;
 ssWageOf=(r,y)=>{const ys=ssYears(r).filter(x=>x<=y);if(!ys.length)return +r.wage0||0;const ly=ys[ys.length-1];return +r.wages[ly]*Math.pow(1+ssInc(r)/100,y-ly)};
-const ssMoDed=(r,y)=>ssWageOf(r,y)*(+r.rate||0)/100;
+const ssMoDed=(r,y)=>{const ys=ssYears(r).filter(x=>x<=y);if(!ys.length&&+r.ded>0){const by=+(r.balAt||today()).slice(0,4);return +r.ded*Math.pow(1+ssInc(r)/100,Math.max(0,y-by))}return ssWageOf(r,y)*(+r.rate||0)/100};
 function ssLedger(r,upto){upto=upto||today();if(!r.balAt)return null;const L=[];let b=+r.bal0||0;
   const P=ssPays(r).filter(t=>t.date>r.balAt);let d=new Date(r.balAt+'T00:00:00');d=new Date(d.getFullYear(),d.getMonth()+1,1);
   const ev=[];P.forEach(t=>ev.push({d:t.date,k:'p',a:+t.to.amt||0,s:t.desc||'دفعة'}));
@@ -2548,10 +2548,11 @@ function ssLedger(r,upto){upto=upto||today();if(!r.balAt)return null;const L=[];
 /* لغاية أي شهر بيكفي الرصيد */
 function ssRunOut(r){const g=ssLedger(r);if(!g)return null;let b=g.bal;if(b<=0)return {m:today().slice(0,7),now:1};const t=new Date(today()+'T00:00:00');let d=new Date(t.getFullYear(),t.getMonth()+1,1);
   for(let i=0;i<600;i++){b-=ssMoDed(r,d.getFullYear());if(b<0)return {m:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};d=new Date(d.getFullYear(),d.getMonth()+1,1)}return null}
-SS_FIELDS.push({k:'bal0',l:'رصيد الحساب حسب آخر كشف (بالسالب إذا عليك)',t:'number'},{k:'balAt',l:'تاريخ تسوية هالرصيد',t:'date'},{k:'inc',l:'الزيادة السنوية على الأجر %',t:'number',d:10});
+SS_FIELDS.push({k:'ded',l:'الاقتطاع الشهري حسب الكشف (إذا ما دخّلت الأجر)',t:'number'},{k:'bal0',l:'رصيد الحساب حسب آخر كشف (بالسالب إذا عليك)',t:'number'},{k:'balAt',l:'تاريخ تسوية هالرصيد',t:'date'},{k:'inc',l:'الزيادة السنوية على الأجر %',t:'number',d:10});
 function ssPanel(r){const cur=r.cur||'JOD',y=+today().slice(0,4),w=ssWageOf(r,y),mo=ssMoDed(r,y),g=ssLedger(r),ro=ssRunOut(r),s=ssStats(r);
   const box=(t,v,u,ic)=>`<div class="sskp"><div class="mut">${t}</div><div style="font-size:26px">${ic}</div><b>${v}</b><small class="mut">${u}</small></div>`;
   return `<section class="panel ssacc"><h3>🧾 كشف حساب ${esc(r.name)}</h3>
+   ${g&&!(mo>0)?`<div class="note" style="border-color:#e05a5a">⚠ <b>الاقتطاع الشهري صفر</b> لأنه ما في أجر مدخّل، فما رح ينخصم شي. دخّل أجر ${y} من «📈 أجر سنة» (أو اكتب «الاقتطاع الشهري حسب الكشف» بالبيانات).<div class="tool" style="margin:6px 0 0"><button class="btn sm" onclick="A.ssWage('${r.id}')">📈 أجر ${y}</button></div></div>`:''}
    ${g?'':`<div class="note">حط «رصيد الحساب حسب آخر كشف» و«تاريخ تسوية هالرصيد» من ✏️ البيانات عشان يشتغل الكشف.</div>`}
    <div class="ssg">${box('الأجر '+y,fmt(w),cur,'💵')}${box('اقتطاع شهري',fmt(mo),cur+' · '+(+r.rate||0)+'%','🥧')}${box('الرصيد اليوم',g?`<span class="${g.bal<0?'neg':'pos'}">${fmt(g.bal)}</span>`:'—',g?(g.bal<0?'عليك':'إلك'):'',  '💰')}${box('عدد الاشتراكات',fmt(s.months,0),'شهر','🔢')}</div>
    ${ro?`<div class="note" style="border-color:${ro.now?'#e05a5a':'#e6a23c'}">${ro.now?'⚠ <b>الرصيد خلص</b> — لازم تحوّل للضمان.':'⏳ الرصيد بيكفي لغاية <b>'+esc(ro.m)+'</b> تقريباً، بعدها بيصير بالسالب.'}</div>`:''}
@@ -7858,7 +7859,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L177';
+const APP_VER='L178';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
