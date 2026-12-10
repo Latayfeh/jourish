@@ -7452,6 +7452,27 @@ function hbCustCards(){const sm=(LK().hababil||{}).sum;if(!sm||!sm.cust)return {
    <div class="tool" style="margin:10px 0 0"><button class="btn sm" onclick="A.hbGo('custody')">📄 افتح عهدته بالحبايل</button></div></section>`)});return G}
 {const o=R.amana;R.amana=(...a)=>{let h=o(...a);const G=hbCustCards();Object.keys(G).forEach(c=>{const re=new RegExp('(<div class="amcty" data-c="'+c+'"><h3 class="amch">[\\s\\S]*?</h3>)');
   if(re.test(h))h=h.replace(re,'$1'+G[c].join(''));else{const blk=`<div class="amcty" data-c="${esc(c)}"><h3 class="amch">${c?esc(ctry(c)):'🌍 بدون دولة'} <small class="mut">· ${G[c].length} من الحبايل</small></h3>${G[c].join('')}</div>`;const i=h.indexOf('<div class="amcty"');h=i<0?h+blk:h.slice(0,i)+blk+h.slice(i)}});return h}}
+/* 💱 L172: أسعار الصرف لكل دولة — كل دولة إلها عملتها المعتمدة، وأسعار بتاريخ مقابلها.
+   فلسطين: شيقل (دينار ← شيقل، دولار ← شيقل)، الأردن: دينار، الإمارات: درهم (الأسعار العامة متل ما هي).
+   إذا ما في سعر للدولة بتاريخه، بيرجع للسعر العام عن طريق الدرهم. الحركات القديمة ما بتتغيّر. */
+const CR_BASE={Palestine:'ILS',Jordan:'JOD',UAE:'AED'};
+const CR_PAIRS={Palestine:['JOD','USD'],Jordan:['USD','ILS'],UAE:[]};
+const crL=()=>(cfgS().crates=cfgS().crates||[]);
+function rateCtry(ct,cur,date){const b=CR_BASE[ct]||'AED';if(cur===b)return 1;const L=crL().filter(r=>r.ctry===ct&&r.cur===cur&&(!date||r.date<=date)).sort((a,b)=>b.date.localeCompare(a.date));
+  if(L.length)return +L[0].rate;return rateAED(cur,date)/rateAED(b,date)}
+const crSrc=(ct,cur,date)=>{const b=CR_BASE[ct]||'AED';if(cur===b)return '';const r=crL().filter(x=>x.ctry===ct&&x.cur===cur&&(!date||x.date<=date)).sort((a,b)=>b.date.localeCompare(a.date))[0];return r?'':' (السعر العام)'};
+A.crAdd=async(ct,cur)=>{const b=CR_BASE[ct];const r=await askForm('💱 سعر '+ctry(ct)+': '+cur+' ← '+b,[{k:'d',l:'التاريخ',t:'date',req:1,v:today()},{k:'r',l:'1 '+cur+' = كم '+b+'؟',t:'number',req:1},{k:'s',l:'المصدر (اختياري)',t:'select',o:['','بنك','صرّاف']}],{ok:'حفظ',check:v=>+v.r>0?null:'السعر لازم يكون أكبر من صفر'});if(!r)return;
+  crL().push({id:uid(),ctry:ct,cur,date:r.d,rate:+r.r,src:r.s||''});save();render();toast('✓ 1 '+cur+' = '+r.r+' '+b)};
+A.crDel=async id=>{const i=crL().findIndex(x=>x.id===id);if(i<0)return;if(!(await ask('حذف هالسعر؟',{title:'حذف سعر',ok:'حذف'})))return;crL().splice(i,1);save();render()};
+function crPanel(){const d=today();return `<section class="panel crp"><h3>📍 أسعار كل دولة <small class="mut">بعملتها المعتمدة</small></h3><div class="mut" style="font-size:12.5px;line-height:1.8">كل دولة بتنحسب بعملتها: فلسطين بالشيقل، الأردن بالدينار، الإمارات بالدرهم. إذا ما حطيت سعر للدولة، بيُستعمل السعر العام عن طريق الدرهم.</div>
+  ${Object.keys(CR_BASE).filter(ct=>CR_PAIRS[ct].length).map(ct=>`<h4 style="margin:12px 2px 6px">${esc(ctry(ct))} · المعتمد ${CR_BASE[ct]}</h4><div class="crg">${CR_PAIRS[ct].map(cur=>{const H=crL().filter(x=>x.ctry===ct&&x.cur===cur).sort((a,b)=>b.date.localeCompare(a.date));
+    return `<div class="crc"><div><b>1 ${cur} = ${fmt(rateCtry(ct,cur,d),4)} ${CR_BASE[ct]}</b><small class="mut">${H[0]?' · '+esc(H[0].date)+(H[0].src?' · '+esc(H[0].src):''):' · السعر العام'}</small></div><button class="btn sm" type="button" onclick="A.crAdd('${ct}','${cur}')">＋ سعر</button>
+     ${H.length?`<details style="margin-top:4px"><summary class="mut" style="font-size:12px;cursor:pointer">السجل (${H.length})</summary>${H.map(x=>`<div style="font-size:12.5px;display:flex;gap:8px;align-items:center">${esc(x.date)} · ${fmt(+x.rate,4)}${x.src?' · '+esc(x.src):''}<button class="btn sec sm" type="button" onclick="A.crDel('${x.id}')" aria-label="حذف">✕</button></div>`).join('')}</details>`:''}</div>`}).join('')}</div>`).join('')}</section>`}
+{const o=R.rates;R.rates=(...a)=>crPanel()+o(...a)}
+document.head.insertAdjacentHTML('beforeend','<style>.crg{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}.crc{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}</style>');
+/* مجاميع العُهد لكل دولة بعملتها المعتمدة كمان */
+{const o=cuAllPanel;cuAllPanel=function(){let h=o.apply(this,arguments);if(!h)return h;const L=cuAll(),d=today(),G={};L.forEach(x=>(G[x.ctry]=G[x.ctry]||[]).push(x));
+  Object.keys(G).forEach(c=>{const b=CR_BASE[c];if(!b||b==='AED')return;const t=sum(G[c],x=>x.v*rateCtry(c,x.cur,d));h=h.replace(new RegExp('(<h4 style="margin:12px 2px 4px">'+esc(ctry(c)).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' <small class="mut">· )'),'$1'+fmt(t)+' '+b+' ≈ ')});return h}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7770,7 +7791,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L171';
+const APP_VER='L172';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
