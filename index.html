@@ -2963,6 +2963,30 @@ R.oldlink=()=>{const U=UI.lk=UI.lk||{f:'clear',sel:{},ov:{}},all=lkOld(),rows=lk
     {l:'',f:t=>{const i=T.indexOf(t);return `<button class="btn sec sm" onclick="A.lkTrade(${i})">✏️</button> <button class="btn sec sm" onclick="A.lkTDel(${i})">✕</button>`}}],T,{actions:false})}
    <button class="btn sm" style="margin-top:8px" onclick="A.lkTrade()">＋ شغل جديد</button></details>`};
 {const i=PAGES.findIndex(p=>p[0]==='materials');PAGES.splice(i+1,0,['oldlink','🔗 ربط القديم']);const g=NAVG.find(x=>x[1].includes('materials'));if(g)g[1].splice(g[1].indexOf('materials')+1,0,'oldlink')}
+/* ========= 🧰 v77: حسب الشغل — تقدير كل شغل (كمية × سعر، لكل دور/بير/سور…) مقابل المدفوع فعلاً ========= */
+const TRE=()=>cfgS().trEst=cfgS().trEst||[];
+/* شغل المصروف: المكتوب عليه، أو شغل المعلم اللي انربط بحسابه */
+function trOf(e){if(e.trade)return e.trade;if(!e.link)return '';const l=(S.vledger||[]).find(x=>x.link===e.link),v=l&&S.vendors.find(x=>x.id===l.vendor);return v&&v.trade||''}
+const trEstAmt=x=>(+x.q||0)*(+x.p||0);
+A.trEst=async(t,id)=>{const x=id?TRE().find(y=>y.id===id):{t};if(!x)return;
+  const r=await askForm((id?'✏️ ':'＋ ')+'تقدير «'+t+'»',[{k:'name',l:'البند',v:x.name||'',req:1,ph:'مثال: الدور الأول، الدور التاني، البير، السور'},{k:'sg',l:'المرحلة',t:'select',o:[{v:'',l:'—'},...sgAll().map(a=>({v:a.id,l:a.l}))],v:x.sg||''},
+    {k:'unit',l:'الوحدة',v:x.unit||'متر مربع',dl:SGI_U},{k:'q',l:'الكمية',t:'number',v:x.q??''},{k:'p',l:'سعر الوحدة ₪ (مقطوعية: الكمية 1 والسعر كامل)',t:'number',v:x.p??''},{k:'note',l:'ملاحظة',v:x.note||'',wide:1}],{ok:id?'حفظ':'إضافة'});if(!r)return;
+  const y=id?x:{id:uid(),t};Object.assign(y,{name:r.name.trim(),sg:r.sg,unit:r.unit,q:r.q===''?'':+r.q,p:r.p===''?'':+r.p,note:r.note});if(!id)TRE().push(y);save();render();toast('✓ انحفظ')};
+A.trEstDel=async id=>{if(!(await ask('حذف هالبند من التقدير؟',{title:'حذف',ok:'احذف',danger:true})))return;const old=TRE().slice();cfgS().trEst=TRE().filter(x=>x.id!==id);save();render();toast('انحذف',()=>{cfgS().trEst=old;save();render()})};
+R.trades=()=>{const U=UI.tr=UI.tr||{t:''},E=(S.expenses||[]).filter(e=>e.amt>0),by={};E.forEach(e=>{const t=trOf(e)||'— بدون شغل';(by[t]=by[t]||[]).push(e)});
+  const names=[...new Set([...LKT().map(x=>x.n),...TRE().map(x=>x.t),...Object.keys(by)])];
+  const rows=names.map(t=>{const es=TRE().filter(x=>x.t===t),est=sum(es,trEstAmt),pd=sum(by[t]||[],e=>e.amt);return{t,est,pd,n:(by[t]||[]).length,ne:es.length}}).filter(x=>x.est||x.pd);
+  const tE=sum(rows,x=>x.est),tP=sum(rows,x=>x.pd),pc=x=>x.est?Math.round(x.pd/x.est*100):null;
+  let det='';if(U.t){const t=U.t,es=TRE().filter(x=>x.t===t),ex=byDate(by[t]||[]),sn=id=>(sgAll().find(a=>a.id===id)||{}).l||'—';
+    det=`<div class="panel"><h3>🧰 ${esc(t)} <button class="btn sm" style="margin-inline-start:8px" onclick="A.trEst(${esc(JSON.stringify(t))})">＋ بند تقدير</button> <button class="btn sec sm" onclick="UI.tr.t='';render()">✕ سكّر</button></h3>
+     ${es.length?table([{l:'البند',f:x=>esc(x.name)},{l:'المرحلة',f:x=>esc(sn(x.sg))},{l:'الكمية × السعر',f:x=>`${fmt(+x.q||0)} ${esc(x.unit||'')} × ${fmt(+x.p||0)}`},{l:'المتوقع ₪',n:1,f:x=>fmt(trEstAmt(x))},{l:'',f:x=>`<button class="btn sec sm" onclick="A.trEst(${esc(JSON.stringify(t))},'${x.id}')">✏️</button> <button class="btn sec sm" onclick="A.trEstDel('${x.id}')">✕</button>`}],es,{actions:false,foot:`<td colspan="3">مجموع التقدير</td><td class="n">${fmt(sum(es,trEstAmt))}</td><td></td>`})
+      :'<div class="mut">ما في تقدير لهالشغل. زيد بنود متل: الدور الأول 300 م² × السعر، البير مقطوعية، السور بالمتر الطولي.</div>'}
+     <h4 style="margin:14px 0 6px">المدفوع (${ex.length})</h4>${ex.length?table([{l:'التاريخ',f:e=>esc(e.date)},{l:'الوصف',f:e=>esc(e.desc||'')},{l:'الجهة',f:e=>esc(e.party||'')},{l:'المرحلة',f:e=>esc((sgOf(e.date)||{}).l||'—')},{l:'المبلغ ₪',n:1,f:e=>fmt(e.amt)}],ex,{actions:false,foot:`<td colspan="4">المجموع</td><td class="n">${fmt(sum(ex,e=>e.amt))}</td>`}):'<div class="mut">ما في دفعات.</div>'}</div>`}
+  return `<div class="panel"><h3>🧰 الصرف حسب الشغل: المتوقع مقابل المدفوع</h3><div class="mut" style="font-size:13px">اضغط على أي شغل لتشوف دفعاته وتزيد تقديره. المصاريف القديمة بتطلع هون بعد ما تربطها من «🔗 ربط القديم».</div></div>${det}
+   <div class="panel">${table([{l:'الشغل',f:x=>`<a href="#" onclick="UI.tr.t=${esc(JSON.stringify(x.t))};render();return false">${esc(x.t)}</a>`},{l:'المتوقع ₪',n:1,f:x=>x.est?fmt(x.est):'<span class="mut">—</span>'},{l:'المدفوع ₪',n:1,f:x=>fmt(x.pd)},
+     {l:'الباقي ₪',n:1,f:x=>x.est?`<span class="${x.est-x.pd<0?'neg':''}">${fmt(x.est-x.pd)}</span>`:''},{l:'النسبة',n:1,f:x=>{const p=pc(x);return p==null?'':`<span class="${p>100?'neg':''}">${p}%${p>100?' ⚠️':''}</span>`}},{l:'دفعات',n:1,f:x=>x.n}],rows,{actions:false,foot:`<td>المجموع</td><td class="n">${fmt(tE)}</td><td class="n">${fmt(tP)}</td><td class="n">${fmt(tE-tP)}</td><td></td><td></td>`})}
+   <div style="margin-top:8px"><button class="btn sec sm" onclick="(async()=>{const r=await askForm('＋ تقدير لشغل',[{k:'t',l:'الشغل',dl:LKT().map(x=>x.n),req:1}]);if(r)A.trEst(r.t.trim())})()">＋ تقدير لشغل تاني</button></div></div>`};
+{const i=PAGES.findIndex(p=>p[0]==='oldlink');PAGES.splice(i+1,0,['trades','🧰 حسب الشغل']);const g=NAVG.find(x=>x[1].includes('oldlink'));if(g)g[1].splice(g[1].indexOf('oldlink')+1,0,'trades')}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3252,7 +3276,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v76';
+const APP_VER='v77';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
