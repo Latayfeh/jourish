@@ -3029,6 +3029,21 @@ A.cu2Fix=(t,id)=>{const x=(S[t]||[]).find(r=>r.id===id);if(!x||x.cuL||!cuIs(x.sr
 /* بصفحة العُهد: تنبيه إذا في دفعات من هالأمين لسا ما انخصمت */
 {const o=R.custody;R.custody=(...a)=>{const h=o(...a),L=cu2List().filter(r=>r.who===ST.cust);if(!L.length)return h;
   return `<div class="note" style="border-color:#e6a23c">⚠ في ${L.length} دفعة مصدرها <b>${esc(ST.cust)}</b> (${fmt(sum(L,r=>r.amt))} ₪) لسا ما انخصمت من عهدته.<div class="tool" style="margin:6px 0 0">${L.map(r=>`<button class="btn sm" type="button" onclick="A.cu2Fix('${r.t}','${r.x.id}')">➖ ${esc(r.x.date||'')} · ${fmt(r.amt)}</button>`).join('')}</div></div>`+h}}
+/* ========= 🤝 v80: تسليم من عهدة لعهدة — استلام بعهدة (استلم من = أمين عهدة تاني) وما إله تسليم مقابل بعهدة المرسل =========
+   بيطلع تنبيه بصفحة العهدة وبفحص البيانات، وزر بيضيف حركة «تسليم» بعهدة المرسل. ما بينضاف شي لحاله. */
+function cu3List(){const o=[],C=cfgS().custodians||[];
+  (S.custody||[]).forEach(c=>{if(c.type!=='in'||!c.from||c.from===c.custodian||!C.includes(c.from)||c.cu3ok)return;
+    const m=S.custody.some(x=>x.type==='out'&&x.custodian===c.from&&(x.link&&x.link===c.link||(Math.abs((+x.amt||0)-(+c.amt||0))<0.005&&x.date===c.date&&(!x.to||x.to===c.custodian))));
+    if(!m)o.push(c)});return o}
+A.cu3Fix=id=>{const c=S.custody.find(x=>x.id===id);if(!c)return;const lk=c.link||('c3'+uid());c.link=lk;
+  S.custody.push({id:uid(),link:lk,custodian:c.from,type:'out',date:c.date,desc:c.desc||('تسليم لـ '+c.custodian),amt:c.amt,cur:c.cur||'ILS',rate:c.rate||1,orig:c.orig??c.amt,from:'',to:c.custodian,src:'',cat:c.cat||'',phase:c.phase});
+  save();render();toast('✓ انخصمت '+fmt(c.amt)+' ₪ من عهدة '+c.from,()=>{const i=S.custody.findIndex(x=>x.link===lk&&x.custodian===c.from&&x.type==='out');if(i>=0)S.custody.splice(i,1);save();render()})};
+A.cu3Ok=id=>{const c=S.custody.find(x=>x.id===id);if(!c)return;c.cu3ok=1;save();render();toast('✓ ما رح يرجع يطلع',()=>{delete c.cu3ok;save();render()})};
+{const _h=hcRun;hcRun=function(){const R_=_h(),ig=new Set(hcIgn());
+  cu3List().forEach(c=>{const it={lv:'warn',g:'الأرصدة',k:'cz:'+c.id,msg:`<b>${esc(c.custodian)}</b> استلم ${fmt(c.amt)} ₪ من عهدة <b>${esc(c.from)}</b> بتاريخ ${esc(c.date||'')}، بس <b>ما انخصمت من عهدة ${esc(c.from)}</b>`,act:`<button class="btn sm" type="button" onclick="A.cu3Fix('${c.id}')">➖ اخصمها من ${esc(c.from)}</button>`};R_.all.push(it);if(ig.has(it.k))R_.nIg++;else R_.list.push(it)});
+  return R_}}
+{const o=R.custody;R.custody=(...a)=>{const h=o(...a),L=cu3List().filter(c=>c.from===ST.cust);if(!L.length)return h;
+  return `<div class="note" style="border-color:#e6a23c">⚠ في ${L.length} تسليم من <b>${esc(ST.cust)}</b> لعهدة تانية (${fmt(sum(L,c=>+c.amt||0))} ₪) مسجّل عند المستلم بس، وما انخصم من هون.<div class="tool" style="margin:6px 0 0">${L.map(c=>`<button class="btn sm" type="button" onclick="A.cu3Fix('${c.id}')">➖ ${esc(c.date||'')} · ${fmt(c.amt)} لـ ${esc(c.custodian)}</button><button class="btn sec sm" type="button" onclick="A.cu3Ok('${c.id}')">✋ مش تسليم منه</button>`).join('')}</div></div>`+h}}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3318,7 +3333,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v79';
+const APP_VER='v80';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;

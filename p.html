@@ -6710,12 +6710,13 @@ A.rpPrint=async()=>{await A.runReport();if($('#paper'))setTimeout(()=>A.repPrint
 A.rpCsv=async()=>{await A.runReport();if($('#paper')){A.repCsv();closeM(true)}};
 R.reports=()=>{const r=ST.rp=Object.assign({type:'summary',party:'',acct:'',from:'',to:''},ST.rp||{});
   const fld=(l,h,c)=>`<div class="rpf ${c||''}"><label>${l}</label>${h}</div>`,t=RP_T.find(x=>x[0]===r.type)||RP_T[0];
-  const hasD=['party','acct','journal','amana'].includes(r.type),on=RP_PER.find(([k])=>{const[f,to]=rpPer(k);return f===(r.from||'')&&to===(r.to||'')});
+  const hasD=['party','acct','journal','amana','hbcust'].includes(r.type),on=RP_PER.find(([k])=>{const[f,to]=rpPer(k);return f===(r.from||'')&&to===(r.to||'')});
   let sel='';
   if(r.type==='acct'){if(!acct(r.acct))r.acct=(S.accounts[0]||{}).id||'';const cs=[...new Set(S.accounts.map(a=>a.country||''))];
     sel=fld('الحساب',`<select onchange="A.rpSet('acct',this.value)">${cs.map(c=>`<optgroup label="${esc(ctry(c)||'بدون بلد')}">${S.accounts.filter(a=>(a.country||'')===c).map(a=>`<option value="${a.id}" ${a.id===r.acct?'selected':''}>${esc(accFull(a))} — ${fmt(accBal(a))} ${esc(a.cur)}</option>`).join('')}</optgroup>`).join('')}</select>`,'w')}
   if(r.type==='party'){const P=[...S.people].sort(byName);if(!person(r.party))r.party=(P[0]||{}).id||'';sel=fld('الشخص',`<select onchange="A.rpSet('party',this.value)">${P.map(p=>`<option value="${p.id}" ${p.id===r.party?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`,'w')}
   if(r.type==='amana'){const L=amList();if(!L.some(p=>p.id===r.am))r.am=(L[0]||{}).id||'';sel=fld('الأمانة',`<select onchange="A.rpSet('am',this.value)">${L.map(p=>`<option value="${p.id}" ${p.id===r.am?'selected':''}>${esc(p.name)}</option>`).join('')||'<option value="">ما فيه أمانات</option>'}</select>`,'w')}
+  if(r.type==='hbcust'){const N=Object.keys(((LK().hababil||{}).sum||{}).cust||{});if(!N.includes(r.hc))r.hc=N[0]||'';sel=fld('أمين العهدة',`<select onchange="A.rpSet('hc',this.value)">${N.map(n=>`<option ${n===r.hc?'selected':''}>${esc(n)}</option>`).join('')||'<option value="">ما فيه عُهد بالحبايل</option>'}</select>`,'w')}
   if(r.type==='month')sel=mrSel(fld);
   const dates=hasD?`<div class="rpdt">${fld('من تاريخ',`<input type="date" value="${r.from}" onchange="A.rpSet('from',this.value)">`)}<span class="rpar" aria-hidden="true">←</span>${fld('إلى تاريخ',`<input type="date" value="${r.to}" onchange="A.rpSet('to',this.value)">`)}</div>
     <div class="rpch" role="group" aria-label="فترات سريعة">${RP_PER.map(([k,l])=>`<button type="button" class="${on&&on[0]===k?'on':''}" onclick="A.rpPer('${k}')">${l}</button>`).join('')}</div>`:'';
@@ -7487,6 +7488,17 @@ A.repCust=()=>{const L=cuAll(),d=today();if(!L.length)return info('ما فيه �
 RP_T.push(['cust','🤝','كل العُهد','الموقع الرسمي والحبايل، حسب الدولة']);
 {const o=A.runReport;A.runReport=async(...a)=>ST.rp&&ST.rp.type==='cust'?A.repCust():o(...a)}
 {const o=cuAllPanel;cuAllPanel=function(){const h=o.apply(this,arguments);return h?h.replace('</h3>',' <button class="btn sec sm" type="button" onclick="A.repCust()" style="margin-inline-start:6px">📄 تقرير</button></h3>'):h}}
+/* 📄 L175: كشف حركات عهدة من الحبايل بمركز التقارير (من ملخص الحبايل، بيتحدّث كل ما تفتح الحبايل من هون) */
+{const o=hbSum;hbSum=function(H){const r=o.apply(this,arguments);try{r.custTx=(H.custody||[]).map(c=>({n:c.custodian,d:c.date||'',t:c.type,a:+c.amt||0,s:c.desc||'',w:c.type==='in'?(c.from||''):(c.to||'')}))}catch(e){}return r}}
+A.repHbCust=(n,from,to)=>{const sm=(LK().hababil||{}).sum||{},T=(sm.custTx||[]).filter(x=>x.n===n).sort((a,b)=>a.d.localeCompare(b.d));
+  if(!sm.custTx)return info('افتح الحبايل مرة من هون عشان تتحدّث حركات العُهد، وبعدين ارجع للتقرير.');
+  const op=sum(T.filter(x=>from&&x.d<from),x=>x.t==='in'?x.a:-x.a),R_=T.filter(x=>(!from||x.d>=from)&&(!to||x.d<=to));let b=op;
+  const rows=R_.map(x=>{b+=x.t==='in'?x.a:-x.a;return {...x,b}});
+  repWin('كشف عهدة: '+n,'🏗 الحبايل · '+perStr(from,to)+(sm.at?' · حسب تحديث '+String(sm.at).slice(0,10):''),
+   (from?`<div style="margin:6px 0"><b>رصيد أول الفترة:</b> ${fmt(op)} ₪</div>`:'')+rt([{l:'التاريخ',f:x=>esc(x.d)},{l:'البيان',f:x=>esc(x.s)},{l:'من / إلى',f:x=>esc(x.w)},{l:'استلام',f:x=>x.t==='in'?fmt(x.a):''},{l:'تسليم / صرف',f:x=>x.t!=='in'?fmt(x.a):''},{l:'الرصيد',f:x=>fmt(x.b)}],rows)
+   +`<h3 style="margin:12px 0 0">الباقي: ${fmt(b)} ₪</h3>`)};
+RP_T.push(['hbcust','🏗','كشف عهدة بالحبايل','استلام وصرف ورصيد جاري']);
+{const o=A.runReport;A.runReport=async(...a)=>{const r=ST.rp;if(r&&r.type==='hbcust'){const N=Object.keys(((LK().hababil||{}).sum||{}).cust||{});const n=N.includes(r.hc)?r.hc:N[0];if(!n)return info('ما فيه عُهد بالحبايل.');return A.repHbCust(n,r.from,r.to)}return o(...a)}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7805,7 +7817,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L174';
+const APP_VER='L175';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
