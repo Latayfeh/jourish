@@ -3044,6 +3044,45 @@ A.cu3Ok=id=>{const c=S.custody.find(x=>x.id===id);if(!c)return;c.cu3ok=1;save();
   return R_}}
 {const o=R.custody;R.custody=(...a)=>{const h=o(...a),L=cu3List().filter(c=>c.from===ST.cust);if(!L.length)return h;
   return `<div class="note" style="border-color:#e6a23c">⚠ في ${L.length} تسليم من <b>${esc(ST.cust)}</b> لعهدة تانية (${fmt(sum(L,c=>+c.amt||0))} ₪) مسجّل عند المستلم بس، وما انخصم من هون.<div class="tool" style="margin:6px 0 0">${L.map(c=>`<button class="btn sm" type="button" onclick="A.cu3Fix('${c.id}')">➖ ${esc(c.date||'')} · ${fmt(c.amt)} لـ ${esc(c.custodian)}</button><button class="btn sec sm" type="button" onclick="A.cu3Ok('${c.id}')">✋ مش تسليم منه</button>`).join('')}</div></div>`+h}}
+/* ========= 🖼 تقرير كصورة أو PDF (بدون مكتبات) — L186 =========
+   الورقة بتنرسم بصورة (SVG foreignObject → canvas)، والـPDF صفحات A4 من الصورة. */
+async function rpToDataURL(src){try{if(/^data:/.test(src))return src;const r=await fetch(src);const b=await r.blob();return await new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(b)})}catch(e){return src}}
+async function repCanvas(scale){const pp=$('#paper');if(!pp)return null;scale=scale||2;const W=Math.max(700,Math.min(1000,pp.scrollWidth||pp.offsetWidth||800));
+  const cl=pp.cloneNode(true);cl.querySelectorAll('button,.noprint,script').forEach(e=>e.remove());cl.style.cssText+=';width:'+W+'px;max-width:none;margin:0;background:#fff;color:#111;box-shadow:none';
+  for(const im of cl.querySelectorAll('img')){const s=im.getAttribute('src');if(s)im.setAttribute('src',await rpToDataURL(s))}
+  const host=document.createElement('div');host.style.cssText='position:fixed;left:-99999px;top:0;width:'+W+'px';host.appendChild(cl);document.body.appendChild(host);const H=Math.ceil(cl.scrollHeight)+4;host.remove();
+  const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n').replace(/@font-face\s*{[^}]*}/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const xh=new XMLSerializer().serializeToString(cl);
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject x="0" y="0" width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" dir="rtl" lang="ar" style="width:${W}px;background:#fff;color:#111;font-family:Tahoma,Arial,sans-serif"><style>${css}</style>${xh}</div></foreignObject></svg>`;
+  const img=new Image();img.decoding='sync';await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
+  const c=document.createElement('canvas');c.width=W*scale;c.height=H*scale;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.scale(scale,scale);g.drawImage(img,0,0);
+  c.toDataURL('image/png');/* بيرمي خطأ إذا المتصفح منع */return c}
+const rpB64=s=>{const b=atob(s.split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+function repPdfFrom(c){const PW=595.28,PH=841.89,M=18,iw=PW-2*M,pxPerPt=c.width/iw,sliceH=Math.floor((PH-2*M)*pxPerPt),pages=[];
+  for(let y=0;y<c.height;y+=sliceH){const h=Math.min(sliceH,c.height-y),p=document.createElement('canvas');p.width=c.width;p.height=h;const g=p.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,p.width,h);g.drawImage(c,0,y,c.width,h,0,0,c.width,h);pages.push({j:rpB64(p.toDataURL('image/jpeg',0.9)),w:p.width,h,ih:h/pxPerPt})}
+  const enc=new TextEncoder(),parts=[],off=[];let len=0;const put=x=>{const u=typeof x==='string'?enc.encode(x):x;parts.push(u);len+=u.length};const obj=(n,body)=>{off[n]=len;put(n+' 0 obj\n');body();put('\nendobj\n')};
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'.replace(/[\xE2\xE3\xCF\xD3]/g,'a'));const N=pages.length,kids=pages.map((_,i)=>(3+i*3)+' 0 R').join(' ');
+  obj(1,()=>put('<< /Type /Catalog /Pages 2 0 R >>'));obj(2,()=>put(`<< /Type /Pages /Kids [${kids}] /Count ${N} >>`));
+  pages.forEach((p,i)=>{const pn=3+i*3,cn=pn+1,im=pn+2,cs=`q ${iw.toFixed(2)} 0 0 ${p.ih.toFixed(2)} ${M} ${(PH-M-p.ih).toFixed(2)} cm /Im0 Do Q`;
+    obj(pn,()=>put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${cn} 0 R >>`));
+    obj(cn,()=>{put(`<< /Length ${cs.length} >>\nstream\n`);put(cs);put('\nendstream')});
+    obj(im,()=>{put(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.j.length} >>\nstream\n`);put(p.j);put('\nendstream')})});
+  const n=3+N*3,xo=len;put(`xref\n0 ${n}\n0000000000 65535 f \n`);for(let i=1;i<n;i++)put(String(off[i]).padStart(10,'0')+' 00000 n \n');put(`trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${xo}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'})}
+async function repMake(fmt){const pp=$('#paper');if(!pp)return null;const t=pp.dataset.title||'تقرير',nm=t.replace(/[\\/:*?"<>|]/g,'-')+'_'+today();
+  let c;try{c=await repCanvas(2)}catch(e){return null}
+  if(fmt==='img'){const b=await new Promise(ok=>c.toBlob(ok,'image/png'));return {t,f:new File([b],nm+'.png',{type:'image/png'})}}
+  return {t,f:new File([repPdfFrom(c)],nm+'.pdf',{type:'application/pdf'})}}
+async function repSend2(fmt,kind){toast('⏳ عم نجهّز '+(fmt==='img'?'الصورة':'الـPDF')+'…');const x=await repMake(fmt);
+  if(!x)return info('هالمتصفح ما سمح نحوّل التقرير لـ'+(fmt==='img'?'صورة':'PDF')+'. جرّب Chrome، أو استعمل «🖨 طباعة / PDF» واختار «حفظ كـ PDF».');
+  if(kind==='save'){await saveFile(x.f,x.f.name);return toast('✓ نزل '+x.f.name)}
+  try{if(navigator.canShare&&navigator.canShare({files:[x.f]})){await navigator.share({files:[x.f],title:x.t});return}}catch(e){if(e&&e.name==='AbortError')return}
+  await saveFile(x.f,x.f.name);
+  info((kind==='mail'?'نزل الملف. هلأ رح ينفتح الإيميل: أرفق «':'نزل الملف. هلأ رح ينفتح واتساب: اختار الشخص وأرفق «')+x.f.name+'»، وإنت اللي بتضغط إرسال.');
+  setTimeout(()=>{if(kind==='mail')location.href='mailto:?subject='+encodeURIComponent(x.t);else window.open('https://wa.me/?text='+encodeURIComponent(x.t),'_blank','noopener')},600)}
+A.repWa=async()=>{const r=await askForm('🟢 إرسال بواتساب',[{k:'f',l:'بأي شكل؟',t:'select',o:[{v:'pdf',l:'📄 PDF'},{v:'img',l:'🖼 صورة'}],v:'pdf'}],{ok:'جهّز'});if(r)repSend2(r.f,'wa')};
+A.repMail=async()=>{const r=await askForm('✉️ إرسال بالإيميل',[{k:'f',l:'بأي شكل؟',t:'select',o:[{v:'pdf',l:'📄 PDF'},{v:'img',l:'🖼 صورة'}],v:'pdf'}],{ok:'جهّز'});if(r)repSend2(r.f,'mail')};
+A.repPdf=()=>repSend2('pdf','save');A.repImg=()=>repSend2('img','save');
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3333,7 +3372,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v80';
+const APP_VER='v81';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
