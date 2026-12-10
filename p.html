@@ -7478,6 +7478,15 @@ const stPersLocked=()=>stLockG().includes('👤 الشؤون الشخصية')&&!
 {const o=R.dash;R.dash=(...a)=>{const h=o(...a);if(!stPersLocked())return h;
   return h.replace(/<section class="kpis">[\s\S]*?<\/section>/,`<section class="panel dlk" style="text-align:center;padding:22px"><div style="font-size:30px">🔒</div><b>المبالغ مخفية لأن «👤 الشؤون الشخصية» مقفولة</b><div class="mut" style="font-size:12.5px;margin:4px 0 10px">صافي الثروة، السيولة، إلك وعليك، والأمانات</div><button class="btn" type="button" onclick="A.pinAsk?A.pinAsk():go('accounts')">🔓 افتح بالرمز</button></section>`)
    .replace(/<section class="panel"><h3>الحركة آخر 6 شهور[\s\S]*?<\/section>/,'')}}
+/* 🖨 L174: تقرير «كل العُهد» — الموقع الرسمي + الحبايل، حسب الدولة، بعملة الدولة وبالدرهم */
+A.repCust=()=>{const L=cuAll(),d=today();if(!L.length)return info('ما فيه عُهد عليها رصيد.');const G={};L.forEach(x=>(G[x.ctry]=G[x.ctry]||[]).push(x));const CO=Object.keys(cfgS().countries||{});
+  const body=Object.keys(G).sort((a,b)=>(a?CO.indexOf(a):99)-(b?CO.indexOf(b):99)).map(c=>{const b=CR_BASE[c],tb=b&&b!=='AED'?sum(G[c],x=>x.v*rateCtry(c,x.cur,d)):null;
+    return `<h3 style="margin:14px 0 6px">${c?esc(ctry(c)):'بدون دولة'} · ${tb!=null?fmt(tb)+' '+b+' ≈ ':''}${fmt(sum(G[c],x=>x.aed))} د</h3>`+rt([{l:'أمين العهدة',f:x=>esc(x.n)},{l:'وين مسجّلة',f:x=>x.src},{l:'العملة',f:x=>esc(x.cur)},{l:'الرصيد',f:x=>fmt(x.v)},{l:'بالدرهم',f:x=>fmt(x.aed)}],G[c])}).join('')
+   +`<h3 style="margin:16px 0 0">المجموع الكلي: ${fmt(sum(L,x=>x.aed))} د</h3>`;
+  repWin('كل العُهد','الموقع الرسمي والحبايل · بأسعار اليوم '+d,body)};
+RP_T.push(['cust','🤝','كل العُهد','الموقع الرسمي والحبايل، حسب الدولة']);
+{const o=A.runReport;A.runReport=async(...a)=>ST.rp&&ST.rp.type==='cust'?A.repCust():o(...a)}
+{const o=cuAllPanel;cuAllPanel=function(){const h=o.apply(this,arguments);return h?h.replace('</h3>',' <button class="btn sec sm" type="button" onclick="A.repCust()" style="margin-inline-start:6px">📄 تقرير</button></h3>'):h}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7796,7 +7805,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L173';
+const APP_VER='L174';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
