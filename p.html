@@ -7379,7 +7379,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>.sigft{display:flex;flex-wr
    - رمز منفصل لإظهار المبالغ المخفية (زر 👁). */
 const ST_NAMES={dash:'🏠 الرئيسية',entry:'＋ إدخال سريع',
   accounts:'🏦 الحسابات البنكية',journal:'📒 دفتر الحركات',recur:'🔁 الالتزامات المتكررة',transfers:'↔️ التحويلات',rates:'💱 أسعار الصرف',
-  assets:'📈 الاستثمارات',ss:'🏛 الضمان والتقاعد',safe:'🔐 الخزنة',docs:'🪪 الوثائق الرسمية',will:'📜 الوصية',emerg:'🆘 ملف الطوارئ',
+  assets:'📈 الودائع والأسهم',ss:'🏛 الضمان والتقاعد',safe:'🔐 الخزنة',docs:'🪪 الوثائق الرسمية',will:'📜 الوصية',emerg:'🆘 ملف الطوارئ',
   shop:'🏪 المحل التجاري',props:'🏢 العقارات والإيجارات',heritage:'🌳 إرث العائلة',cars:'🚗 المركبات',projects:'📋 ملخص المشاريع',
   family:'🧑‍🤝‍🧑 أفراد العائلة',reg:'🆔 سجل الأفراد',tree:'🌲 شجرة العائلة',amana:'💼 الأمانات والعُهد',occ:'🎉 المناسبات والواجبات',diwan:'🫖 ديوان العائلة',mort:'🕊 سجل الوفيات',memo:'📖 الذكريات',trips:'✈️ السفرات',
   people:'👥 جهات التعامل',
@@ -7499,6 +7499,15 @@ A.repHbCust=(n,from,to)=>{const sm=(LK().hababil||{}).sum||{},T=(sm.custTx||[]).
    +`<h3 style="margin:12px 0 0">الباقي: ${fmt(b)} ₪</h3>`)};
 RP_T.push(['hbcust','🏗','كشف عهدة بالحبايل','استلام وصرف ورصيد جاري']);
 {const o=A.runReport;A.runReport=async(...a)=>{const r=ST.rp;if(r&&r.type==='hbcust'){const N=Object.keys(((LK().hababil||{}).sum||{}).cust||{});const n=N.includes(r.hc)?r.hc:N[0];if(!n)return info('ما فيه عُهد بالحبايل.');return A.repHbCust(n,r.from,r.to)}return o(...a)}}
+/* 📈 L176: تقرير الودائع والأسهم بمركز التقارير */
+A.repInv=()=>{const dp=[...S.deposits].filter(d=>inC(d.country)).sort((a,b)=>(a.end||'9').localeCompare(b.end||'9')),st=byDate(S.stocks);
+  const sc=sum(st,s=>(+s.shares||0)*(+s.price||0)),dv=sum(dp,d=>toAED(+d.amt||0,d.cur));
+  repWin('الودائع والأسهم','بأسعار اليوم '+today(),
+   `<h3 style="margin:8px 0 6px">🏧 الودائع · ${fmt(dv)} د</h3>`+rt([{l:'الدولة',f:d=>esc(ctry(d.country))},{l:'البيان',f:d=>esc(d.desc||'')},{l:'المبلغ',f:d=>fmt(d.amt)},{l:'العملة',f:d=>esc(d.cur||'')},{l:'تنتهي',f:d=>esc(d.end||'')},{l:'بالدرهم',f:d=>fmt(toAED(+d.amt||0,d.cur))}],dp)
+   +`<h3 style="margin:14px 0 6px">📈 الأسهم · ${fmt(sc)}</h3>`+rt([{l:'التاريخ',f:s=>esc(s.date||'')},{l:'السوق',f:s=>esc(s.market||'')},{l:'الشركة',f:s=>esc(s.company||'')},{l:'الرمز',f:s=>esc(s.sym||'')},{l:'الأسهم',f:s=>fmt(s.shares,0)},{l:'السعر',f:s=>fmt(s.price,3)},{l:'القيمة',f:s=>fmt((+s.shares||0)*(+s.price||0))}],st)
+   +`<h3 style="margin:16px 0 0">المجموع: ${fmt(dv+sc)} د</h3>`)};
+RP_T.push(['inv','📈','الودائع والأسهم','كل وديعة وكل سهم وقيمتها']);
+{const o=A.runReport;A.runReport=async(...a)=>ST.rp&&ST.rp.type==='inv'?A.repInv():o(...a)}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7817,7 +7826,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L175';
+const APP_VER='L176';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
