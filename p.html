@@ -2574,6 +2574,11 @@ SS_FIELDS.push({k:'endM',l:'آخر شهر اشتراك متوقع (سنة-شهر
   const tb=`<details class="more ssproj" open><summary>📆 المتوقع دفعه لغاية ${esc(r.endM||'2028-11')}</summary>${table([{l:'السنة',f:x=>x.y},{l:'الأشهر',f:x=>esc(x.from.slice(5))+' ← '+esc(x.to.slice(5))+' ('+x.n+')'},{l:'الأجر',n:1,f:x=>fmt(x.w)},{l:'المستحق الشهري',n:1,f:x=>fmt(x.mo)},{l:'المتوقع بالسنة',n:1,f:x=>fmt(x.tot)}],P)}<div class="sumlist"><div><span>المجموع المتوقع لغاية ${esc(r.endM||'2028-11')}</span><b>${fmt(sum(P,x=>x.tot))} ${cur}</b></div>${(()=>{const g=ssLedger(r);return g?`<div><span>بعد خصم رصيدك الحالي</span><b>${fmt(Math.max(0,sum(P,x=>x.tot)-Math.max(0,g.bal)))} ${cur}</b></div>`:''})()}</div><div class="mut" style="font-size:12px">الأجر بيزيد ${ssInc(r)}% كل سنة ما إلها أجر مدخّل. السنة الحالية من هالشهر.</div></details>`;
   return h.replace('<div class="tool"><button class="btn sm" onclick="A.ssPay',tb+'<div class="tool"><button class="btn sm" onclick="A.ssPay')}}
 {const o=A.repSSacc;A.repSSacc=id=>{o(id);const r=ssGet(id),P=ssProj(r),p=$('#paper');if(!p||!P.length)return;p.insertAdjacentHTML('beforeend','<h3 style="margin:14px 0 6px">📆 المتوقع لغاية '+esc(r.endM||'2028-11')+'</h3>'+rt([{l:'السنة',k:'y'},{l:'الأشهر',f:x=>x.n},{l:'المستحق الشهري',f:x=>fmt(x.mo)},{l:'المتوقع بالسنة',f:x=>fmt(x.tot)}],P)+'<div><b>المجموع: '+fmt(sum(P,x=>x.tot))+'</b></div>')}}
+/* L181: الرصيد بيطلع واضح فوق الصفحة لكل اشتراك (موجب = إلك، سالب = عليك)، أو شو الناقص ليشتغل */
+function ssBalLine(r){const g=ssLedger(r),cur=r.cur||'JOD',mo=ssMoDed(r,+today().slice(0,4));
+  if(!g)return `<div class="note ssbl" style="border-color:#e6a23c">🏛 <b>${esc(r.name)}</b>: ما بنقدر نحسب الرصيد — ناقص <b>${!r.balAt?'تاريخ تسوية الرصيد':''}${!r.balAt&&r.bal0==null?' و':''}${r.bal0==null||r.bal0===''?'رصيد آخر كشف':''}</b>. <button class="btn sm" type="button" onclick="A.ssEdit('${r.id}')">✏️ دخّله</button></div>`;
+  return `<div class="note ssbl" style="border-color:${g.bal<0?'#e05a5a':'#22a565'};font-size:15px">🏛 <b>${esc(r.name)}</b> · الرصيد اليوم: <b class="${g.bal<0?'neg':'pos'}" style="font-size:18px">${fmt(g.bal)} ${cur}</b> — ${g.bal<0?'<b class="neg">عليك (سالب)</b>':'<b class="pos">إلك (موجب)</b>'}${mo>0?` · الاقتطاع الشهري ${fmt(mo)}`:' · <b class="neg">الاقتطاع صفر: دخّل الأجر</b>'}</div>`}
+{const o=R.ss;R.ss=(...a)=>{const h=o(...a);const L=SSL().map(ssBalLine).join('');const i=h.indexOf('<div class="note">💡');return i<0?L+h:h.slice(0,i)+L+h.slice(i)}}
 
 /* ========= ✈️ السفرات =========
    كل سفرة: الوجهة، التواريخ، مين سافر، الهدف، الميزانية، أسعار صرف خاصة فيها.
@@ -7908,7 +7913,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L180';
+const APP_VER='L181';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
