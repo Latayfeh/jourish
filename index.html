@@ -2848,6 +2848,49 @@ function vcPanel(v){const L=vcItems(v),T=sum(L,vcW),rows=S.vledger.filter(x=>x.v
     `<div class="mut" style="margin-top:8px;font-size:12.5px">💡 دفعاته (${fmt(pd)} ₪) بتنحسب على المراحل بهالنسب: ${bySg.map(([id,p])=>esc(sn(id))+' '+Math.round(p*100)+'% ≈ '+fmt(pd*p,0)+' ₪').join(' · ')}</div>`
     :`<div class="mut">سجّل شغل ${esc(v.name)} بكل مرحلة (مثلاً: الدور الأرضي 300 م² × السعر، السور مقطوعة، البير…). دفعاته بعدها بتتوزّع على المراحل حسب النسبة لحالها، بدل ما تقسّمها بإيدك.</div>`}</div>`}
 {const _v=R.vendors;R.vendors=function(){const h=_v.apply(this,arguments),v=S.vendors.find(x=>x.id===ST.vend);return v?h+vcPanel(v):h}}
+/* ========= 🌍 v74: العُهد حسب الدولة (الهيكلة المرحلة 3) =========
+   كل أمين عهدة إله دولة (cfgS().custCtry). الكروت بصفحة العُهد بتنقسم حسب الدولة ومع كل دولة مجموعها.
+   ما بيغيّر أي حركة ولا رصيد. */
+const CC_L={Palestine:'📍 فلسطين',Jordan:'📍 الأردن',UAE:'📍 الإمارات',Kuwait:'📍 الكويت',Other:'📍 أخرى'};
+const ccOf=n=>(cfgS().custCtry||{})[n]||'';
+A.custCtry=async n=>{n=n||ST.cust;if(!n)return;const r=await askForm('🌍 دولة أمين العهدة',[{k:'c',l:'وين '+n+'؟',t:'select',req:1,o:[{v:'',l:'— اختار'},...Object.keys(CC_L).map(v=>({v,l:CC_L[v]}))],v:ccOf(n)}],{ok:'حفظ'});if(!r)return;
+  (cfgS().custCtry=cfgS().custCtry||{})[n]=r.c;save();render();toast('✓ '+n+': '+CC_L[r.c])};
+{const o=R.custody;R.custody=(...a)=>{let h=o(...a);const cs=cfgS().custodians;if(!cs.length)return h;
+  const re=/<button type="button" class="kpi[^"]*"[^>]*data-t="cust" data-v="([^"]*)">[\s\S]*?<\/button>/g,cards={};let m;while((m=re.exec(h)))cards[m[1]]=m[0];
+  const first=Object.values(cards)[0];if(!first)return h;const all=Object.values(cards).join('');if(!h.includes(all))return h;
+  const G={};cs.forEach(n=>{const c=ccOf(n);(G[c]=G[c]||[]).push(n)});const ord=[...Object.keys(CC_L),''];
+  const out=Object.keys(G).sort((a,b)=>ord.indexOf(a)-ord.indexOf(b)).map(c=>`<div class="cch">${c?CC_L[c]:'🌍 بدون دولة'} <small class="mut">· ${G[c].length} · ${fmt(sum(G[c],n=>custBal(n)))} ₪</small></div>`+G[c].map(n=>cards[esc(n)]||'').join('')).join('');
+  h=h.replace(all,out);
+  return h.replace(/(<button class="btn sec sm" onclick="A.custMonth\(ST.cust\)">)/,`<button class="btn sec sm" onclick="A.custCtry()">🌍 ${ccOf(ST.cust)?CC_L[ccOf(ST.cust)]:'حدّد الدولة'}</button>$1`)}}
+document.head.insertAdjacentHTML('beforeend','<style>.cch{grid-column:1/-1;font-weight:700;font-size:15px;margin:6px 2px 0}</style>');
+/* ========= 📅 v74: جدول دفعات العقد + إيراد الإيجار حسب السنة (الهيكلة المرحلة 3) =========
+   - الإيراد بينحسب لسنة الدفعة نفسها، والأرصدة بتتأثر بس بالدفعة المرحّلة (قاعدة v65).
+   - العقد الجديد أو التجديد إله جدول دفعات (r.sched=[{d,amt}]). المدفوع بيتوزّع على الأقساط بالترتيب،
+     فكل قسط بيطلع ✓ مدفوع / ⏳ مستحق / 📆 جاي. ما بيغيّر أي دفعة ولا رصيد. */
+const rsPaid=r=>sum(S.rentPays.filter(p=>p.tenant===r.id&&(!r.start||!p.date||p.date>=r.start)),p=>+p.amt||0);
+function rsRows(r){let left=rsPaid(r);const t=today();return [...(r.sched||[])].sort((a,b)=>(a.d||'').localeCompare(b.d||'')).map(x=>{const a=+x.amt||0,got=Math.min(a,Math.max(0,left));left-=got;
+  return {...x,a,got,st:got>=a-0.5?'paid':x.d<=t?'due':'next'}})}
+const RS_ST={paid:'<span class="pos">✓ مدفوع</span>',due:'<span class="neg">⏳ مستحق</span>',next:'<span class="mut">📆 جاي</span>'};
+A.rsEdit=async id=>{const L=S.rent.filter(r=>r.status!=='منهي');if(!L.length)return info('ما في عقود فعّالة.');
+  if(!id){const r=await askForm('📅 جدول دفعات',[{k:'t',l:'العقد',t:'select',req:1,o:[{v:'',l:'— اختار'},...L.map(r=>({v:r.id,l:r.name+' – محل '+(r.shop||'')}))]}],{ok:'التالي'});if(!r)return;id=r.t}
+  const r=S.rent.find(x=>x.id===id);if(!r)return;const n0=(r.sched||[]).length||4;
+  const v=await askForm('📅 جدول دفعات – '+r.name,[{k:'n',l:'عدد الدفعات',t:'number',req:1,v:n0},{k:'d',l:'تاريخ أول دفعة',t:'date',req:1,v:((r.sched||[])[0]||{}).d||r.start||today()},
+    {k:'m',l:'كل كم شهر',t:'select',o:[{v:1,l:'كل شهر'},{v:3,l:'كل 3 أشهر'},{v:4,l:'كل 4 أشهر'},{v:6,l:'كل 6 أشهر'},{v:12,l:'كل سنة'}],v:3},
+    {k:'a',l:'مبلغ كل دفعة ₪ (فاضي = الإيجار ÷ العدد)',t:'number'}],{ok:'احفظ الجدول',note:r.sched&&r.sched.length?'الجدول القديم رح يتبدّل بالجديد. الدفعات المسجّلة ما بتتغيّر.':'الجدول بيرتّب المستحق بس، وما بيسجّل أي دفعة.',check:x=>+x.n<1||+x.n>60?'العدد بين 1 و60':null});
+  if(!v)return;const n=Math.round(+v.n),a=+v.a||Math.round((+r.rent||0)/n*100)/100,d0=new Date(v.d);
+  r.sched=Array.from({length:n},(_,i)=>{const d=new Date(d0);d.setMonth(d.getMonth()+i*(+v.m||3));return {d:d.toISOString().slice(0,10),amt:a}});save();render();toast('✓ انحفظ جدول '+n+' دفعات لـ '+r.name)};
+A.rsDel=async id=>{const r=S.rent.find(x=>x.id===id);if(!r||!(r.sched||[]).length)return;if(!(await ask('حذف جدول دفعات '+r.name+'؟ الدفعات المسجّلة ما بتتأثر.',{title:'حذف الجدول',ok:'حذف'})))return;delete r.sched;save();render()};
+function rsPanel(){const L=S.rent.filter(r=>(r.sched||[]).length);
+  return `<div class="panel" style="margin-top:14px"><h3>📅 جداول الدفعات <span class="mut" style="font-weight:400;font-size:12.5px">للعقود الجديدة والتجديد: كل قسط ومتى مستحق، والمدفوع بيتوزّع عليها بالترتيب</span></h3>
+   <div class="tool"><button class="btn sm" onclick="A.rsEdit()">＋ جدول لعقد</button></div>
+   ${L.length?L.map(r=>{const R_=rsRows(r),due=R_.filter(x=>x.st==='due');return `<details class="more" ${due.length?'open':''} style="margin-top:8px"><summary><b>${esc(r.name)}</b> <span class="mut">محل ${esc(r.shop||'')}</span> · ${R_.filter(x=>x.st==='paid').length}/${R_.length} مدفوع${due.length?` · <span class="neg">${due.length} مستحق (${fmt(sum(due,x=>x.a-x.got))} ₪)</span>`:''}</summary>
+     ${table([{l:'#',f:(x,i)=>String(R_.indexOf(x)+1)},{l:'التاريخ',f:x=>esc(x.d)},{l:'المبلغ ₪',n:1,f:x=>fmt(x.a)},{l:'المدفوع منه',n:1,f:x=>fmt(x.got)},{l:'الحالة',f:x=>RS_ST[x.st]}],R_,{actions:false})}
+     <div class="tool" style="margin-top:6px"><button class="btn sec sm" onclick="A.rsEdit('${r.id}')">✏️ عدّل الجدول</button><button class="btn sec sm" onclick="A.rsDel('${r.id}')">🗑 احذف الجدول</button></div></details>`}).join(''):'<div class="mut" style="font-size:13px">ما في جداول بعد. لما تجدّد عقد (متل عقد صبري) أو تعمل عقد جديد، اعمله جدول من هون.</div>'}</div>`}
+function ryPanel(){const Y={};S.rentPays.forEach(p=>{const y=(p.date||'').slice(0,4)||'بدون تاريخ',o=Y[y]=Y[y]||{t:0,p:0,n:0};o.t+=+p.amt||0;o.n++;if(typeof rpPosted==='function'&&rpPosted(p))o.p+=+p.amt||0});const ys=Object.keys(Y).sort().reverse();if(!ys.length)return '';
+  return `<div class="panel" style="margin-top:14px"><h3>📊 إيراد الإيجار حسب السنة <span class="mut" style="font-weight:400;font-size:12.5px">الإيراد بينحسب لسنة الدفعة. الأرصدة بتتأثر بس بالمرحّل</span></h3>
+   ${table([{l:'السنة',f:y=>esc(y)},{l:'عدد الدفعات',n:1,f:y=>String(Y[y].n)},{l:'الإيراد ₪',n:1,f:y=>fmt(Y[y].t)},{l:'منه مرحّل للأرصدة',n:1,f:y=>fmt(Y[y].p)},{l:'مسجّل بس (ما بيمس الأرصدة)',n:1,f:y=>fmt(Y[y].t-Y[y].p)}],ys,{actions:false})}</div>`}
+{const o=R.rent;R.rent=(...a)=>o(...a)+rsPanel()+ryPanel()}
+{const _g=getAlerts;getAlerts=function(){const al=_g();try{S.rent.filter(r=>r.status!=='منهي'&&(r.sched||[]).length).forEach(r=>{const d=rsRows(r).filter(x=>x.st==='due');if(d.length)al.push({lvl:'bad',msg:`🏪 ${r.name}: ${d.length} دفعة إيجار مستحقة (${fmt(sum(d,x=>x.a-x.got))} ₪)`,act:"go('rent')"})})}catch(x){}return al}}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3137,7 +3180,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v73';
+const APP_VER='v74';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;

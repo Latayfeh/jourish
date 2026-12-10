@@ -2450,20 +2450,24 @@ const amHasF=s=>Object.keys(s.F).some(k=>!k.startsWith('— بدون'));
 const amLeft=(T,c)=>T[c].inn-T[c].out;
 const amTxt=T=>Object.keys(T).map(c=>{const l=amLeft(T,c);return Math.abs(l)<0.005?'<span class="pos">خلصت ✓</span>':l>0?`<b>${fmt(l)}</b> ${c} <span class="mut">باقي عندي</span>`:`<b class="neg">${fmt(-l)}</b> ${c} <span class="neg">دافع من جيبي</span>`}).join('<br>')||'<span class="mut">ما فيه حركات</span>';
 R.amana=()=>{const L=amList();
-  const cards=L.map(p=>{const s=amSum(p),cs=Object.keys(s.T);
+  const cardOf=p=>{const s=amSum(p),cs=Object.keys(s.T);
     return `<section class="panel amc"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:200px"><h3 style="margin:0 0 4px">💼 ${esc(p.name)}</h3><div class="mut" style="font-size:12.5px">${esc(p.note||'')}${s.last?' · آخر حركة '+esc(s.last):''}</div></div><div style="text-align:left">${amTxt(s.T)}</div></div>
      ${cs.length?`<div class="sumlist" style="margin-top:10px">${cs.map(c=>`<div><span>📥 استلمت (${c})</span><b>${fmt(s.T[c].inn)}</b></div><div><span>📤 سلّمت (${c})</span><b>${fmt(s.T[c].out)}</b></div>`).join('')}</div>`:''}
      ${Object.keys(s.src).length?`<div class="mut" style="font-size:12.5px;margin-top:8px">📥 <b>من:</b> ${Object.keys(s.src).map(k=>esc(k)+' '+fmt(s.src[k])).join(' · ')}</div>`:''}
      ${Object.keys(s.dst).length?`<div class="mut" style="font-size:12.5px;margin-top:4px">📤 <b>لـ:</b> ${Object.keys(s.dst).map(k=>esc(k)+' '+fmt(s.dst[k])).join(' · ')}</div>`:''}
      ${amHasF(s)?`<details class="more" style="margin-top:10px"><summary>📂 الحصص (${Object.keys(s.F).length})</summary>${table([{l:'الحصة',f:x=>esc(x.k)},{l:'📥 وصل',n:1,f:x=>x.inn?fmt(x.inn):''},{l:'📤 انصرف',n:1,f:x=>x.out?fmt(x.out):''},{l:'الباقي',n:1,f:x=>`<span class="${x.left<-0.005?'neg':''}">${fmt(x.left)}</span>`}],amFundRows(s))}</details>`:''}
-     <div class="tool" style="margin:10px 0 0"><button class="btn sm" onclick="A.amIn('${p.id}')">📥 استلمت للأمانة</button><button class="btn sm" onclick="A.amOut('${p.id}')">📤 سلّمت منها</button><span style="flex:1"></span><button class="btn sec sm" onclick="A.repAmana('${p.id}')">🖨 تقرير</button><button class="btn sec sm" data-a="person" data-id="${p.id}">الكشف</button><button class="btn sec sm" data-a="edit" data-t="people" data-id="${p.id}">تعديل</button></div></section>`}).join('');
+     <div class="tool" style="margin:10px 0 0"><button class="btn sm" onclick="A.amIn('${p.id}')">📥 استلمت للأمانة</button><button class="btn sm" onclick="A.amOut('${p.id}')">📤 سلّمت منها</button><span style="flex:1"></span><button class="btn sec sm" onclick="A.repAmana('${p.id}')">🖨 تقرير</button><button class="btn sec sm" data-a="person" data-id="${p.id}">الكشف</button><button class="btn sec sm" data-a="edit" data-t="people" data-id="${p.id}">تعديل</button></div></section>`};
+  /* L167: العُهد مقسومة حسب الدولة، ومع كل دولة مجموع الباقي بعملاتها */
+  const byC={};L.forEach(p=>{(byC[p.country||'']=byC[p.country||'']||[]).push(p)});const CO=Object.keys(cfgS().countries||{});
+  const cards=Object.keys(byC).sort((a,b)=>(a?CO.indexOf(a):99)-(b?CO.indexOf(b):99)).map(c=>{const g=byC[c],t={};g.forEach(p=>{const s=amSum(p);Object.keys(s.T).forEach(k=>t[k]=(t[k]||0)+amLeft(s.T,k))});
+    return `<div class="amcty" data-c="${esc(c)}"><h3 class="amch">${c?esc(ctry(c)):'🌍 بدون دولة'} <small class="mut">· ${g.length} ${g.length===1?'عهدة':'عُهد'}${Object.keys(t).length?' · الباقي: '+Object.keys(t).map(k=>fmt(t[k])+' '+k).join(' + '):''}</small>${c?'':` <button class="btn sec sm" type="button" onclick="info('افتح «تعديل» بكل عهدة واختار دولتها، أو حدّد الدولة من جهات التعامل.')">؟ كيف أحدد الدولة</button>`}</h3>${g.map(cardOf).join('')}</div>`}).join('');
   let tot={};L.forEach(p=>{const s=amSum(p);Object.keys(s.T).forEach(c=>tot[c]=(tot[c]||0)+amLeft(s.T,c))});
   return sumBox({l:'الأمانات والعهد',v:L.length,s:'فلوس وصلتني من ناس عشان أوصّلها لغيرهم'},Object.keys(tot).map(c=>({l:'الباقي عندي بـ '+c,v:fmt(tot[c])})))+
    `<div class="note">💡 <b>كيف بتشتغل:</b> كل أمانة إلها كشف لحالها. لما توصلك فلوس اضغط «📥 استلمت للأمانة» واختار مين دفع فعلياً. ولما تسلّم منها اضغط «📤 سلّمت منها» واختار لمين. اللي دفع واللي استلم <b>ما بتتأثر أرصدتهم</b> معك، والأمانة بتبيّن الباقي عندك.</div>
    <div class="tool"><button class="btn" onclick="A.newAmana()">＋ أمانة / عهدة جديدة</button></div>${cards||'<section class="panel mut">ما فيه أمانات بعد. اضغط «＋ أمانة / عهدة جديدة».</section>'}`};
 /* إنشاء أمانة: من أي مكان، وبترجّع الجهة الجديدة */
-A.newAmana=async selId=>{const r=await askForm('💼 أمانة / عهدة جديدة',[{k:'name',l:'اسم الأمانة',req:1,ph:'مثلاً: مصروف يوسف الشهري، أمانة سعيد…'},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:cfgS().currencies,v:'JOD'},{k:'note',l:'شو قصتها؟ (اختياري)',ph:'مثلاً: الإخوة بيدفعوا وأنا بسلّم يوسف كل شهر'}],{ok:'إضافة'});if(!r)return null;
-  const p={id:uid(),name:norm(r.name),tag:AM_TAG,rel:'',country:'',cur:r.cur,phone:'',note:r.note||'',created:today()};S.people.push(p);if(!cfgS().tags.includes(AM_TAG))cfgS().tags.push(AM_TAG);save();
+A.newAmana=async selId=>{const r=await askForm('💼 أمانة / عهدة جديدة',[{k:'name',l:'اسم الأمانة',req:1,ph:'مثلاً: مصروف يوسف الشهري، أمانة سعيد…'},{k:'country',l:'الدولة (وين العهدة)',t:'select',req:1,o:[{v:'',l:'— اختار الدولة'},...Object.keys(cfgS().countries||{}).map(v=>({v,l:ctry(v)}))],v:''},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:cfgS().currencies,v:'JOD'},{k:'note',l:'شو قصتها؟ (اختياري)',ph:'مثلاً: الإخوة بيدفعوا وأنا بسلّم يوسف كل شهر'}],{ok:'إضافة'});if(!r)return null;
+  const p={id:uid(),name:norm(r.name),tag:AM_TAG,rel:'',country:r.country||'',cur:r.cur,phone:'',note:r.note||'',created:today()};S.people.push(p);if(!cfgS().tags.includes(AM_TAG))cfgS().tags.push(AM_TAG);save();
   const sel=selId&&$('#'+selId);if(sel){const o=document.createElement('option');o.value=p.id;o.textContent='💼 '+p.name;const g=sel.querySelector('optgroup[data-am]')||sel;g.appendChild(o);sel.value=p.id;sel.dispatchEvent(new Event('change',{bubbles:true}))}else render();
   toast('✓ انضافت الأمانة: '+p.name);return p};
 /* استلام للأمانة: المصدر (مين دفع فعلياً) بالخانة الأولى، والأمانة بخانة «على حساب مين» */
@@ -7378,6 +7382,7 @@ A.numPinDel=async()=>{if(!stNP())return;if(!(await pinAsk('إلغاء رمز ا�
 {const o=buildNav;buildNav=function(){const r=o.apply(this,arguments);const n=document.querySelector('#n_hb span:not(.navi)');if(n)n.textContent='مشروع الحبايل';return r}}
 /* شريط الرجوع القديم (→ رجوع · الرئيسية) صار مكرّر مع الشريط الموحّد، فبيتشال */
 {const o=render;render=function(){const r=o.apply(this,arguments);try{if(document.querySelector('#page .jqnav'))document.querySelectorAll('#page > .pgnav').forEach(e=>e.remove())}catch(e){}return r}}
+document.head.insertAdjacentHTML('beforeend','<style>.amch{margin:16px 2px 8px;font-size:16px}.amcty:first-of-type .amch{margin-top:6px}</style>');
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7696,7 +7701,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L166';
+const APP_VER='L167';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
