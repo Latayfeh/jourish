@@ -7332,7 +7332,9 @@ A.dupNo=pr=>{pxAdd('pxNo',pr);PX=null;save();const e=document.querySelector(`.du
 
 /* ========= 🧭 L164: شريط تنقّل بكل الأقسام: رجوع + الرئيسية + مراحل البناء (بالحبايل) ========= */
 function qBar(){const b=(k,ic,l,on)=>`<button type="button" class="jqbtn ${on?'on':''}" onclick="${k}"><span>${ic}</span>${l}</button>`;
-  return `<div class="jqnav" role="navigation" aria-label="تنقّل سريع">${page==='dash'?'':b('A.navBack()','↩','رجوع')}${b("go('dash')",'🏠','الرئيسية',page==='dash')}${b("location.href='./#stages'",'🏗','مراحل البناء')}</div>`}
+  /* المجموعة الحالية: زرّها بيرجعك لأول قسم فيها، و«مراحل البناء» بس بأقسام الأملاك والاستثمار */
+  const G=(typeof ST_GROUPS!=='undefined'?ST_GROUPS:[]).find(g=>g[1].includes(page)),gl=G?G[0]:'',first=G?G[1][0]:'';
+  return `<div class="jqnav" role="navigation" aria-label="تنقّل سريع">${page==='dash'?'':b('A.navBack()','↩','رجوع')}${b("go('dash')",'🏠','الرئيسية',page==='dash')}${G&&first!==page?b(`go('${first}')`,'',esc(gl)):''}${gl==='🏘 الأملاك والاستثمار'?b("location.href='./#stages'",'🏗','مراحل البناء'):''}</div>`}
 {const _r=render;render=function(){const x=_r.apply(this,arguments);try{const pg=$('#page');if(S&&pg&&!pg.querySelector('.jqnav'))pg.insertAdjacentHTML('afterbegin',qBar())}catch(e){}return x}}
 document.head.insertAdjacentHTML('beforeend',`<style>.jqnav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.jqbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13.5px;cursor:pointer}.jqbtn:hover{border-color:var(--pri)}.jqbtn.on{background:var(--pri);color:#fff;border-color:var(--pri)}@media print{.jqnav{display:none}}</style>`);
 
@@ -7976,7 +7978,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L187';
+const APP_VER='L188';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
