@@ -7579,8 +7579,8 @@ A.cxAdd=async id=>{const c=cxGet(id);const r=await askForm('＋ حركة على 
   c.rows.push({id:uid(),d:r.d,s:r.s,t:r.t,a:+r.a,who:r.t==='in'?(r.who||''):''});c.rows.sort((a,b)=>a.d.localeCompare(b.d));save();render();toast('✓ انضافت')};
 A.cxDelRow=async(id,rid)=>{const c=cxGet(id),i=c.rows.findIndex(r=>r.id===rid);if(i<0)return;if(!(await ask('حذف هالحركة؟',{title:'حذف',ok:'حذف'})))return;const x=c.rows.splice(i,1)[0];save();render();toast('انحذفت',()=>{c.rows.splice(i,0,x);save();render()})};
 A.cxDel=async id=>{const i=CXL().findIndex(x=>x.id===id);if(i<0)return;if(!(await ask('حذف العهدة كلها مع حركاتها؟',{title:'حذف عهدة',ok:'حذف'})))return;const x=CXL().splice(i,1)[0];save();render();toast('انحذفت',()=>{CXL().splice(i,0,x);save();render()})};
-A.cxShares=async id=>{const c=cxGet(id),s=cxSum(c);if(!s.who.length)return info('ما في أسماء دافعين بالعهدة.');const r=await askForm('⚖️ الحصص بعد '+(c.splitUntil||''),s.who.map((w,i)=>({k:'s'+i,l:w,t:'number',v:(c.shares||{})[w]??''})),{ok:'حفظ',note:'حصة كل واحد بالأرض (أي أرقام، مثلاً 4/3/3/2). المصروف قبل '+(c.splitUntil||'')+' بيضل بالتساوي.'});if(!r)return;
-  c.shares={};s.who.forEach((w,i)=>{if(+r['s'+i]>0)c.shares[w]=+r['s'+i]});save();render();toast('✓ انحفظت الحصص')};
+A.cxShares=async id=>{const c=cxGet(id),s=cxSum(c);if(!s.who.length)return info('ما في أسماء دافعين بالعهدة.');const r=await askForm('⚖️ تقسيم المصروف',[{k:'u',l:'بالتساوي لغاية تاريخ',t:'date',v:c.splitUntil||''},...s.who.map((w,i)=>({k:'s'+i,l:'حصة '+w+' (بعدها)',t:'number',v:(c.shares||{})[w]??''}))],{ok:'حفظ',note:'حصة كل واحد بالأرض (أي أرقام، مثلاً 4/3/3/2). المصروف قبل '+(c.splitUntil||'')+' بيضل بالتساوي.'});if(!r)return;
+  c.splitUntil=r.u||'';c.shares={};s.who.forEach((w,i)=>{if(+r['s'+i]>0)c.shares[w]=+r['s'+i]});save();render();toast('✓ انحفظت الحصص')};
 A.repCx=id=>{const c=cxGet(id),s=cxSum(c);let b=0;repWin('كشف عهدة: '+c.name,(c.for||'')+' · '+(c.cur||'ILS'),rt([{l:'التاريخ',k:'d'},{l:'البيان',f:r=>esc(r.s)+(r.hist?' (سجل)':'')},{l:'استلام',f:r=>r.t==='in'?fmt(r.a):''},{l:'صرف',f:r=>r.t==='out'?fmt(r.a):''},{l:'الرصيد',f:r=>fmt(r.b)}],(c.rows||[]).map(r=>({...r,b:b+=r.t==='in'?r.a:-r.a})))
   +`<h3 style="margin:12px 0 6px">الباقي: ${fmt(s.bal)} ${c.cur||'ILS'}</h3>`+(s.who.length?rt([{l:'الاسم',f:x=>esc(x.w)},{l:'دفع',f:x=>fmt(x.paid)},{l:'حصته',f:x=>fmt(x.share)},{l:'إله',f:x=>fmt(x.paid-x.share)}],s.who.map(w=>({w,...s.P[w]}))):''))};
 /* 📥 استيراد عهدة من ملف (JSON) */
@@ -7588,7 +7588,7 @@ A.cxImport=()=>{const i=document.createElement('input');i.type='file';i.accept='
   if(!o||o.kind!=='custx'||!Array.isArray(o.rows))return info('هالملف مش ملف عهدة.');const R=o.rows.filter(r=>r&&r.d&&(r.t==='in'||r.t==='out')&&+r.a>0),inn=sum(R.filter(r=>r.t==='in'),r=>+r.a),out=sum(R.filter(r=>r.t==='out'),r=>+r.a);
   const ex=CXL().find(x=>x.name===o.name&&x.for===o.for);
   if(!(await ask(`${ex?'⚠ في عهدة بنفس الاسم، رح تتبدّل حركاتها.\n':''}عهدة: ${o.name}\n${o.for||''}\n${R.length} حركة · استلام ${fmt(inn)} · صرف ${fmt(out)} · الباقي ${fmt(inn-out)} ${o.cur||'ILS'}\nالدفعات القديمة بتنسجل سجل بس، وما بتلمس حساباتك.`,{title:'📥 استيراد عهدة',ok:'استورد'})))return;
-  const c=ex||{id:uid()};Object.assign(c,{name:o.name,for:o.for||'',country:o.country||'',cur:o.cur||'ILS',src:o.src||'',splitUntil:o.splitUntil||'',shares:c.shares||o.shares||{},rows:R.map(r=>({id:uid(),d:r.d,s:r.s||'',t:r.t,a:+r.a,who:r.who||'',hist:r.hist?1:0})).sort((a,b)=>a.d.localeCompare(b.d))});
+  const c=ex||{id:uid()};Object.assign(c,{name:o.name,for:o.for||'',country:o.country||'',cur:o.cur||'ILS',src:o.src||'',splitUntil:o.splitUntil||'',shares:(o.shares&&Object.keys(o.shares).length)?o.shares:(c.shares||{}),rows:R.map(r=>({id:uid(),d:r.d,s:r.s||'',t:r.t,a:+r.a,who:r.who||'',hist:r.hist?1:0})).sort((a,b)=>a.d.localeCompare(b.d))});
   if(!ex)CXL().push(c);save();render();toast('✓ انضافت عهدة '+c.name)};i.click()};
 /* تدخل مع العُهد: بالقائمة الموحّدة، وبصفحة العُهد تحت دولتها */
 {const o=cuAll;cuAll=function(){const L=o.apply(this,arguments),d=today();CXL().forEach(c=>{const v=cxSum(c).bal;if(Math.abs(v)<0.005)return;L.push({n:c.name,src:'عهدة خارجية',ctry:c.country||'',cur:c.cur||'ILS',v,aed:v*rateAED(c.cur||'ILS',d)})});return L}}
@@ -7923,7 +7923,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L183';
+const APP_VER='L184';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
