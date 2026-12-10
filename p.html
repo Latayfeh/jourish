@@ -7324,6 +7324,53 @@ A.dpTx=()=>{const D=UI.dpTx||[];if(!D.length)return;
 A.dpTxOk=i=>{const g=(UI.dpTx||[])[i];if(!g)return;g.forEach(t=>t.dupOk=1);save();dlgClose();render();toast('✓ تعلّمت: مش تكرار')};
 {const i=PAGES.findIndex(p=>p[0]==='health');PAGES.splice(i<0?PAGES.length:i+1,0,['dups','🧩 تقرير التكرار'])}
 
+/* ========= 🖨 L169: الهيكلة المرحلة 5 — مركز التقارير =========
+   - تذييل ثابت بكل تقرير: الاسم والصفة وصورة التوقيع (من الإعدادات، مشفّرة مع البيانات) + رقم مرجعي + مكان توقيع الطرف التاني (اختياري).
+   - أزرار واتساب وإيميل: بتجهّز الملف وبتفتح المشاركة، وإنت اللي بتختار لمين وبتضغط إرسال (ولا إرسال تلقائي).
+   - السنة المالية: شهر البداية من الإعدادات، وزر بالتقارير بيعبّي الفترة. */
+const SG_=()=>cfgS().sig||{};
+const repRef=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return 'R-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())};
+function sigFoot(){const s=SG_();if(!s.on)return '';
+  return `<div class="sigft"><div class="sgme">${s.img?`<img src="${s.img}" alt="التوقيع">`:'<div class="sgln"></div>'}<b>${esc(s.name||'')}</b>${s.role?`<small>${esc(s.role)}</small>`:''}<small>التاريخ: ${today()}</small></div>
+   ${s.two?`<div class="sgme"><div class="sgln"></div><b>الطرف الثاني</b><small>الاسم والتوقيع</small></div>`:''}<div class="sgref">رقم مرجعي: ${repRef()}</div></div>`}
+{const o=repWin;repWin=function(){const r=o.apply(this,arguments);try{const pp=$('#paper');if(pp)pp.insertAdjacentHTML('beforeend',sigFoot());
+  const t=document.querySelector('#modal .reptool .x');if(t)t.insertAdjacentHTML('beforebegin',`<button class="btn sec" type="button" onclick="A.repWa()">🟢 واتساب</button><button class="btn sec" type="button" onclick="A.repMail()">✉️ إيميل</button>`)}catch(e){}return r}}
+function repFile(){const pp=$('#paper');if(!pp)return null;const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n'),t=pp.dataset.title||'تقرير';
+  const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(t)+'</title><style>'+css+'\nbody{display:block;background:#fff;margin:0;padding:10px;height:auto;overflow:auto}.paper{max-width:900px;margin:auto;overflow:visible}</style></head><body>'+pp.cloneNode(true).outerHTML+'</body></html>';
+  return {t,f:new File([html],t.replace(/[\\/:*?"<>|]/g,'-')+'_'+today()+'.html',{type:'text/html'})}}
+async function repSend(kind){const x=repFile();if(!x)return;
+  try{if(navigator.canShare&&navigator.canShare({files:[x.f]})){await navigator.share({files:[x.f],title:x.t});return}}catch(e){if(e&&e.name==='AbortError')return}
+  await saveFile(x.f,x.f.name);
+  info(kind==='wa'?'نزل التقرير كملف. هلأ رح ينفتح واتساب: اختار الشخص وأرفق الملف اللي نزل، وإنت اللي بتضغط إرسال.':'نزل التقرير كملف. هلأ رح ينفتح الإيميل: أرفق الملف اللي نزل، وإنت اللي بتضغط إرسال.');
+  setTimeout(()=>{if(kind==='wa')window.open('https://wa.me/?text='+encodeURIComponent(x.t),'_blank','noopener');else location.href='mailto:?subject='+encodeURIComponent(x.t)},600)}
+A.repWa=()=>repSend('wa');A.repMail=()=>repSend('mail');
+/* ✍️ إعداد التوقيع */
+A.sigCfg=async()=>{const s=SG_();
+  dlg(`<form id="sgf"><div class="dhd"><h3>✍️ الاسم والتوقيع بالتقارير</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <label class="lkc"><input type="checkbox" id="sg_on" ${s.on?'checked':''}> حط الاسم والتوقيع تحت كل تقرير</label>
+   <label for="sg_nm">الاسم</label><input id="sg_nm" value="${esc(s.name||'')}" autocomplete="off"><label for="sg_rl">الصفة (اختياري)</label><input id="sg_rl" value="${esc(s.role||'')}" placeholder="مثلاً: المالك" autocomplete="off">
+   <label class="lkc" style="margin-top:6px"><input type="checkbox" id="sg_two" ${s.two?'checked':''}> مكان توقيع للطرف الثاني (للكشوف مع صنايعي أو مستأجر)</label>
+   <div style="margin-top:8px"><b style="font-size:13px">التوقيع</b> <small class="mut">ارسمه بإصبعك أو بالماوس، أو ارفع صورة</small></div>
+   <canvas id="sg_cv" width="460" height="150" style="width:100%;max-width:460px;height:150px;border:1px dashed var(--line);border-radius:10px;background:#fff;touch-action:none;display:block;margin-top:6px"></canvas>
+   <div class="tool" style="margin:6px 0 0"><button type="button" class="btn sec sm" onclick="sgClear()">🧽 امسح</button><label class="btn sec sm" style="cursor:pointer">⬆ صورة<input type="file" accept="image/*" id="sg_up" style="display:none"></label></div>
+   <div class="dft"><button class="btn" type="submit">حفظ</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div></form>`);
+  const cv=$('#sg_cv'),x=cv.getContext('2d');UI.sgD=!!s.img;x.lineWidth=2.4;x.lineCap='round';x.strokeStyle='#14213d';
+  if(s.img){const im=new Image();im.onload=()=>x.drawImage(im,0,0,cv.width,cv.height);im.src=s.img}
+  let dn=false;const pt=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+  cv.onpointerdown=e=>{dn=true;cv.setPointerCapture(e.pointerId);const [a,b]=pt(e);x.beginPath();x.moveTo(a,b)};cv.onpointermove=e=>{if(!dn)return;const [a,b]=pt(e);x.lineTo(a,b);x.stroke();UI.sgD=true};cv.onpointerup=()=>{dn=false};
+  $('#sg_up').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{x.clearRect(0,0,cv.width,cv.height);const k=Math.min(cv.width/im.width,cv.height/im.height);x.drawImage(im,(cv.width-im.width*k)/2,(cv.height-im.height*k)/2,im.width*k,im.height*k);UI.sgD=true};im.src=rd.result};rd.readAsDataURL(f)};
+  $('#sgf').onsubmit=ev=>{ev.preventDefault();cfgS().sig={on:$('#sg_on').checked,name:$('#sg_nm').value.trim(),role:$('#sg_rl').value.trim(),two:$('#sg_two').checked,img:UI.sgD?cv.toDataURL('image/png'):''};dlgClose();save();render();toast('✓ انحفظ التوقيع')}};
+function sgClear(){const cv=$('#sg_cv');if(!cv)return;cv.getContext('2d').clearRect(0,0,cv.width,cv.height);UI.sgD=false}
+/* 📅 السنة المالية */
+const fyM=()=>Math.min(12,Math.max(1,+cfgS().fyStart||1));
+function fyRange(d){d=d||today();const m=fyM(),y=+d.slice(0,4),mm=+d.slice(5,7),s=mm>=m?y:y-1,p=n=>String(n).padStart(2,'0'),e=new Date(s+1,m-1,0);return {from:s+'-'+p(m)+'-01',to:e.getFullYear()+'-'+p(e.getMonth()+1)+'-'+p(e.getDate()),label:m===1?String(s):s+'/'+(s+1)}}
+A.fyCfg=async()=>{const MN=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
+  const r=await askForm('📅 السنة المالية',[{k:'m',l:'السنة المالية بتبلّش بشهر',t:'select',o:MN.map((l,i)=>({v:i+1,l})),v:fyM()}],{ok:'حفظ',note:'بتستعمل لزر «السنة المالية» بالتقارير، ولحساب إيراد كل سنة.'});if(!r)return;cfgS().fyStart=+r.m;save();render();toast('✓ السنة المالية: '+fyRange().from+' ← '+fyRange().to)};
+A.fyUse=back=>{const f=fyRange(back?(+today().slice(0,4)-1)+today().slice(4):today());ST.rp=Object.assign(ST.rp||{},{from:f.from,to:f.to});render();toast('📅 الفترة: السنة المالية '+f.label)};
+{const o=R.reports;R.reports=(...a)=>{const h=o(...a),f=fyRange();return `<div class="tool fybar"><span class="mut" style="font-size:13px">📅 السنة المالية ${f.label}:</span><button class="btn sec sm" type="button" onclick="A.fyUse()">الحالية</button><button class="btn sec sm" type="button" onclick="A.fyUse(1)">اللي قبلها</button><span style="flex:1"></span><button class="btn sec sm" type="button" onclick="A.sigCfg()">✍️ الاسم والتوقيع${SG_().on?' ✓':''}</button></div>`+h}}
+{const o=R.settings;R.settings=(...a)=>{const h=o(...a),s=SG_();return `<section class="panel" style="margin-bottom:10px"><h3>✍️ التقارير: التوقيع والسنة المالية</h3><div class="mut" style="font-size:13px;line-height:1.8">التوقيع: ${s.on?'✓ بيطلع تحت كل تقرير'+(s.name?' باسم '+esc(s.name):''):'مش مفعّل'} · السنة المالية بتبلّش بالشهر ${fyM()} (${fyRange().label})</div><div class="tool" style="margin:8px 0 0"><button class="btn sm" onclick="A.sigCfg()">✍️ الاسم والتوقيع</button><button class="btn sm sec" onclick="A.fyCfg()">📅 السنة المالية</button></div></section>`+h}}
+document.head.insertAdjacentHTML('beforeend',`<style>.sigft{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-end;margin-top:28px;padding-top:12px;border-top:1px solid #ccc;page-break-inside:avoid}.sgme{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:170px}.sgme img{max-width:190px;max-height:70px}.sgln{width:180px;height:44px;border-bottom:1px solid #333}.sgme small{color:#666;font-size:11px}.sgref{margin-inline-start:auto;font-size:11px;color:#666}</style>`);
+
 /* ========= 🧭 L165: الهيكلة الجديدة — المرحلة 1 (القائمة والمسميات والرموز) =========
    المرجع: «الهيكل التنظيمي والمسميات.md». ما بيمس البيانات:
    - مسميات وأيقونات موحّدة (ولا أيقونة مكرّرة) ومجموعات جديدة.
@@ -7706,7 +7753,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L168';
+const APP_VER='L169';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
