@@ -6763,19 +6763,20 @@ A.rpPrint=async()=>{await A.runReport();if($('#paper'))setTimeout(()=>A.repPrint
 A.rpCsv=async()=>{await A.runReport();if($('#paper')){A.repCsv();closeM(true)}};
 R.reports=()=>{const r=ST.rp=Object.assign({type:'summary',party:'',acct:'',from:'',to:''},ST.rp||{});
   const fld=(l,h,c)=>`<div class="rpf ${c||''}"><label>${l}</label>${h}</div>`,t=RP_T.find(x=>x[0]===r.type)||RP_T[0];
-  const hasD=['party','acct','journal','amana','hbcust'].includes(r.type),on=RP_PER.find(([k])=>{const[f,to]=rpPer(k);return f===(r.from||'')&&to===(r.to||'')});
+  const hasD=['party','acct','journal','amana','hbcust','anycust'].includes(r.type),on=RP_PER.find(([k])=>{const[f,to]=rpPer(k);return f===(r.from||'')&&to===(r.to||'')});
   let sel='';
   if(r.type==='acct'){if(!acct(r.acct))r.acct=(S.accounts[0]||{}).id||'';const cs=[...new Set(S.accounts.map(a=>a.country||''))];
     sel=fld('الحساب',`<select onchange="A.rpSet('acct',this.value)">${cs.map(c=>`<optgroup label="${esc(ctry(c)||'بدون بلد')}">${S.accounts.filter(a=>(a.country||'')===c).map(a=>`<option value="${a.id}" ${a.id===r.acct?'selected':''}>${esc(accFull(a))} — ${fmt(accBal(a))} ${esc(a.cur)}</option>`).join('')}</optgroup>`).join('')}</select>`,'w')}
   if(r.type==='party'){const P=[...S.people].sort(byName);if(!person(r.party))r.party=(P[0]||{}).id||'';sel=fld('الشخص',`<select onchange="A.rpSet('party',this.value)">${P.map(p=>`<option value="${p.id}" ${p.id===r.party?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`,'w')}
   if(r.type==='amana'){const L=amList();if(!L.some(p=>p.id===r.am))r.am=(L[0]||{}).id||'';sel=fld('الأمانة',`<select onchange="A.rpSet('am',this.value)">${L.map(p=>`<option value="${p.id}" ${p.id===r.am?'selected':''}>${esc(p.name)}</option>`).join('')||'<option value="">ما فيه أمانات</option>'}</select>`,'w')}
+  if(r.type==='anycust'){const L=cuWho();if(!L.some(x=>x.v===r.cw))r.cw=(L[0]||{}).v||'';const G=[...new Set(L.map(x=>x.g))];sel=fld('صاحب العهدة',`<select onchange="A.rpSet('cw',this.value)">${G.map(g=>`<optgroup label="${esc(g)}">${L.filter(x=>x.g===g).map(x=>`<option value="${esc(x.v)}" ${x.v===r.cw?'selected':''}>${esc(x.l)}</option>`).join('')}</optgroup>`).join('')||'<option value="">ما فيه عُهد</option>'}</select>`,'w')}
   if(r.type==='cx'){const L=CXL();if(!L.some(c=>c.id===r.cx))r.cx=(L[0]||{}).id||'';sel=fld('العهدة',`<select onchange="A.rpSet('cx',this.value)">${L.map(c=>`<option value="${c.id}" ${c.id===r.cx?'selected':''}>${esc(c.name)} — ${esc(c.for||'')}</option>`).join('')||'<option value="">ما فيه عُهد خارجية</option>'}</select>`,'w')}
   if(r.type==='hbcust'){const N=Object.keys(((LK().hababil||{}).sum||{}).cust||{});if(!N.includes(r.hc))r.hc=N[0]||'';sel=fld('أمين العهدة',`<select onchange="A.rpSet('hc',this.value)">${N.map(n=>`<option ${n===r.hc?'selected':''}>${esc(n)}</option>`).join('')||'<option value="">ما فيه عُهد بالحبايل</option>'}</select>`,'w')}
   if(r.type==='month')sel=mrSel(fld);
   const dates=hasD?`<div class="rpdt">${fld('من تاريخ',`<input type="date" value="${r.from}" onchange="A.rpSet('from',this.value)">`)}<span class="rpar" aria-hidden="true">←</span>${fld('إلى تاريخ',`<input type="date" value="${r.to}" onchange="A.rpSet('to',this.value)">`)}</div>
     <div class="rpch" role="group" aria-label="فترات سريعة">${RP_PER.map(([k,l])=>`<button type="button" class="${on&&on[0]===k?'on':''}" onclick="A.rpPer('${k}')">${l}</button>`).join('')}</div>`:'';
   const pv=ST.rpShow?rpCapture():null;
-  return `<div class="tiles">${RP_T.map(x=>`<button type="button" class="${x[0]===r.type?'main':''}" onclick="ST.rp.type='${x[0]}';render()"><span class="ti">${x[1]}</span><b>${x[2]}</b><small>${x[3]}</small></button>`).join('')}</div>
+  return `<div class="tiles">${RP_T.filter(x=>!['amana','hbcust','cx'].includes(x[0])||x[0]===r.type).map(x=>`<button type="button" class="${x[0]===r.type?'main':''}" onclick="ST.rp.type='${x[0]}';render()"><span class="ti">${x[1]}</span><b>${x[2]}</b><small>${x[3]}</small></button>`).join('')}</div>
   <section class="panel rpop"><div class="rphd"><span class="rpic">${t[1]}</span><div><h3>${t[2]}</h3><small class="mut">${t[3]}</small></div></div>
    ${sel}${dates}${!sel&&!hasD?'<div class="mut" style="margin:6px 0">ما بدّه خيارات، اضغط «عرض».</div>':''}
    <div class="rpbt"><button class="btn" type="button" onclick="A.rpShow()">👁 عرض التقرير</button><button class="btn sec" type="button" onclick="A.rpPrint()">🖨 طباعة / PDF</button><button class="btn sec" type="button" onclick="A.rpCsv()">⬇ Excel</button>${ST.rpShow?'<button class="btn sec sm" type="button" onclick="ST.rpShow=0;render()">✕ سكّر العرض</button>':''}</div></section>
@@ -7650,6 +7651,13 @@ A.cxEditRow=async(id,rid)=>{const c=cxGet(id),x=(c.rows||[]).find(r=>r.id===rid)
   const old={...x};Object.assign(x,{t:r.t,d:r.d,s:r.s,a:+r.a,who:r.t==='in'?(r.who||''):''});c.rows.sort((a,b)=>a.d.localeCompare(b.d));save();render();toast('✓ انعدّلت',()=>{Object.assign(x,old);save();render()})};
 RP_T.push(['cx','🤝','كشف عهدة خارجية','حركات العهدة وحصة كل واحد']);
 {const o=A.runReport;A.runReport=async(...a)=>{const r=ST.rp;if(r&&r.type==='cx'){const c=cxGet(r.cx)||CXL()[0];if(!c)return info('ما فيه عُهد خارجية.');return A.repCx(c.id)}return o(...a)}}
+/* L187: تقرير عهدة موحّد — كل اللي عندهم عهدة (أمانات هون، عُهد خارجية، عُهد الحبايل) بقائمة وحدة */
+function cuWho(){const o=[];amList().filter(p=>!cxEmptyAm(p)).forEach(p=>o.push({v:'am:'+p.id,l:p.name,g:'💼 أمانات وعُهد الموقع الرسمي'}));
+  CXL().forEach(c=>o.push({v:'cx:'+c.id,l:c.name+(c.for?' — '+c.for:''),g:'🤝 عُهد خارجية'}));
+  Object.keys(((LK().hababil||{}).sum||{}).cust||{}).forEach(n=>o.push({v:'hb:'+n,l:n,g:'🏗 عُهد الحبايل'}));return o}
+RP_T.push(['anycust','🤝','كشف عهدة','أي شخص عنده عهدة: هون، خارجية، أو بالحبايل']);
+{const o=A.runReport;A.runReport=async(...a)=>{const r=ST.rp;if(r&&r.type==='anycust'){const L=cuWho(),v=L.some(x=>x.v===r.cw)?r.cw:(L[0]||{}).v;if(!v)return info('ما فيه عُهد.');const i=v.indexOf(':'),k=v.slice(0,i),id=v.slice(i+1);
+  if(k==='am')return A.repAmana(id,r.from,r.to);if(k==='cx')return A.repCx(id);return A.repHbCust(id,r.from,r.to)}return o(...a)}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7968,7 +7976,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L186';
+const APP_VER='L187';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
