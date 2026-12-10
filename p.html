@@ -7276,6 +7276,63 @@ function qBar(){const b=(k,ic,l,on)=>`<button type="button" class="jqbtn ${on?'o
 {const _r=render;render=function(){const x=_r.apply(this,arguments);try{const pg=$('#page');if(S&&pg&&!pg.querySelector('.jqnav'))pg.insertAdjacentHTML('afterbegin',qBar())}catch(e){}return x}}
 document.head.insertAdjacentHTML('beforeend',`<style>.jqnav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.jqbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13.5px;cursor:pointer}.jqbtn:hover{border-color:var(--pri)}.jqbtn.on{background:var(--pri);color:#fff;border-color:var(--pri)}@media print{.jqnav{display:none}}</style>`);
 
+/* ========= 🧭 L165: الهيكلة الجديدة — المرحلة 1 (القائمة والمسميات والرموز) =========
+   المرجع: «الهيكل التنظيمي والمسميات.md». ما بيمس البيانات:
+   - مسميات وأيقونات موحّدة (ولا أيقونة مكرّرة) ومجموعات جديدة.
+   - الحماية صارت على مستوى المجموعة كاملة (رمز واحد بيفتح المجموعات المحمية).
+   - رمز منفصل لإظهار المبالغ المخفية (زر 👁). */
+const ST_NAMES={dash:'🏠 الرئيسية',entry:'＋ إدخال سريع',
+  accounts:'🏦 الحسابات البنكية',journal:'📒 دفتر الحركات',recur:'🔁 الالتزامات المتكررة',transfers:'↔️ التحويلات',rates:'💱 أسعار الصرف',
+  assets:'📈 الاستثمارات',ss:'🏛 الضمان والتقاعد',safe:'🔐 الخزنة',docs:'🪪 الوثائق الرسمية',will:'📜 الوصية',emerg:'🆘 ملف الطوارئ',
+  shop:'🏪 المحل التجاري',props:'🏢 العقارات والإيجارات',heritage:'🌳 إرث العائلة',cars:'🚗 المركبات',projects:'📋 ملخص المشاريع',
+  family:'🧑‍🤝‍🧑 أفراد العائلة',reg:'🆔 سجل الأفراد',tree:'🌲 شجرة العائلة',amana:'💼 الأمانات والعُهد',occ:'🎉 المناسبات والواجبات',diwan:'🫖 ديوان العائلة',mort:'🕊 سجل الوفيات',memo:'📖 الذكريات',trips:'✈️ السفرات',
+  people:'👥 جهات التعامل',
+  reports:'🖨 مركز التقارير',pl:'💹 قائمة الدخل',bs:'⚖️ الميزانية العمومية',an:'🧭 التحليل الموحّد',zakat:'🌙 الزكاة',
+  archive:'🗄 الأرشيف',health:'🩺 فحص البيانات',settings:'🛠 الإعدادات'};
+const ST_GROUPS=[
+  ['👤 الشؤون الشخصية',['accounts','journal','recur','transfers','rates','assets','ss','safe','docs','will','emerg'],'#22a565'],
+  ['🏘 الأملاك والاستثمار',['hb','shop','props','heritage','cars','projects'],'#e6a23c'],
+  ['👨‍👩‍👧 العائلة',['family','reg','tree','amana','occ','diwan','mort','memo','trips'],'#e0609a'],
+  ['📊 التقارير والتحليل',['reports','pl','bs','an','zakat'],'#9b7bf0'],
+  ['⚙️ النظام',['archive','health','settings'],'#8a94a6']];
+/* المجموعات القديمة (للترحيل: أي مجموعة فيها قسم كان محمي بتنحمى كاملة، فالحماية ما بتقل) */
+{PAGES.forEach(p=>{if(ST_NAMES[p[0]])p[1]=ST_NAMES[p[0]]});
+  const known=new Set(['dash','entry','people',...ST_GROUPS.flatMap(g=>g[1])]),have=new Set(PAGES.map(p=>p[0]).concat('hb'));
+  const old=NAVG.slice(1).map(g=>g[1]).flat().filter(k=>!known.has(k));   /* أي قسم جديد مش بالخريطة بيضل بالنظام عشان ما يضيع */
+  const G=ST_GROUPS.map(([n,ks,c])=>[n,ks.filter(k=>have.has(k)),c]);if(old.length)G[G.length-1][1].unshift(...old);
+  NAVG.splice(0,NAVG.length,[null,['dash','entry','people']],...G.filter(g=>g[1].length))}
+const ST_SENS=['👤 الشؤون الشخصية','🏘 الأملاك والاستثمار'];
+const stGrp=()=>NAVG.filter(g=>g[0]);
+/* المجموعات المحمية: محفوظة بالأسماء، وبتتحوّل لقائمة الأقسام اللي بيفهمها نظام القفل */
+function stLockG(){const c=cfgS();if(!Array.isArray(c.lockG)){const prev=Array.isArray(c.locks)?new Set(c.locks):new Set(LK_DEF);
+    c.lockG=stGrp().filter(g=>ST_SENS.includes(g[0])||g[1].some(k=>prev.has(k))).map(g=>g[0])}
+  return c.lockG}
+function stSync(){if(!S)return;const L=new Set(stLockG()),pages=stGrp().filter(g=>L.has(g[0])).flatMap(g=>g[1]).filter(k=>k!=='settings');cfgS().locks=pages}
+{const o=render;render=function(){try{stSync()}catch(e){}return o.apply(this,arguments)}}
+/* شاشة اختيار المجموعات المحمية (بدل قسم قسم) */
+A.lockCfg=async()=>{if(!(await pinAsk('تعديل المجموعات المحمية بيحتاج الرمز.')))return;const L=new Set(stLockG());
+  dlg(`<form id="lkf"><div class="dhd"><h3>🔐 المجموعات المحمية</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <div class="note">الحماية صارت على المجموعة كاملة. رمز واحد بيفتح كل المجموعات المحمية، وبتضل مفتوحة وانت متنقّل لحد ما تقفلها أو تمر المدة.</div>
+   <div class="lkgrid">${stGrp().filter(g=>g[0]!=='⚙️ النظام').map(([g,ks])=>`<label class="lkg lkc" style="display:block"><input type="checkbox" data-lg="${esc(g)}" ${L.has(g)?'checked':''}> <b style="display:inline">${esc(g)}</b><div class="mut" style="font-size:12px;margin-top:4px">${ks.map(k=>esc(k==='hb'?'🏗 مشروع الحبايل':((PAGES.find(x=>x[0]===k)||[])[1]||k))).join(' · ')}</div></label>`).join('')}</div>
+   <label for="lk_min" style="margin-top:10px;display:block">تنقفل لحالها بعد كم دقيقة بدون استعمال</label><select id="lk_min">${[5,10,15,30,60].map(n=>`<option value="${n}" ${n===lkMin()?'selected':''}>${n} دقائق</option>`).join('')}</select>
+   <div class="dft"><button class="btn" type="submit">حفظ</button><button class="btn sec" type="button" onclick="document.querySelectorAll('[data-lg]').forEach(c=>c.checked=ST_SENS.includes(c.dataset.lg))">الافتراضي</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div></form>`);
+  $('#lkf').onsubmit=ev=>{ev.preventDefault();cfgS().lockG=[...document.querySelectorAll('[data-lg]')].filter(c=>c.checked).map(c=>c.dataset.lg);cfgS().pinMin=+$('#lk_min').value||10;stSync();dlgClose();save();pinOn();render();toast('✓ انحفظت المجموعات المحمية ('+cfgS().lockG.length+')')}};
+/* 🙈 رمز إظهار المبالغ: الإخفاء دايماً مسموح، والإظهار بيطلب الرمز إذا محطوط */
+async function stHash(salt,pw){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+'|'+pw));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const stNP=()=>cfgS().numPin&&cfgS().numPin.h?cfgS().numPin:null;
+async function stNumOK(pw){const n=stNP();return !!n&&(await stHash(n.s,pw))===n.h}
+const stHid=async()=>{if(!hidOn())return hidSet(true);if(!stNP())return hidSet(false);
+  const r=await askForm('🙈 رمز إظهار المبالغ',[{k:'pw',l:'رمز الأرقام',t:'password',req:1}],{ok:'إظهار',check:async v=>(await stNumOK(v.pw))?null:'الرمز خطأ'});if(r)hidSet(false)};
+A.hid=stHid;setTimeout(()=>{A.hid=stHid},0);   /* محرّك الأمان بيعرّف A.hid بعدنا، فمنرجع نركّبه */
+A.numPinSet=async()=>{if(!(await pinAsk('ضبط رمز الأرقام بيحتاج الرمز السري أول.')))return;
+  const r=await askForm('🙈 رمز إظهار المبالغ',[{k:'a',l:'الرمز الجديد (4 أرقام أو أكثر)',t:'password',req:1},{k:'b',l:'أعد كتابته',t:'password',req:1}],{ok:'حفظ',note:'لازم يكون مختلف عن رمز الدخول والرمز السري. بيطلبه البرنامج بس لما تظهر المبالغ المخفية.',check:async v=>v.a.length<4?'قصير، 4 أرقام أو أكثر':v.a!==v.b?'الرمزين مش متطابقين':(await pinOK(v.a))?'لازم يختلف عن الرمز السري':null});
+  if(!r)return;const s=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');cfgS().numPin={s,h:await stHash(s,r.a)};save();render();toast('✓ انحفظ رمز الأرقام')};
+A.numPinDel=async()=>{if(!stNP())return;if(!(await pinAsk('إلغاء رمز الأرقام بيحتاج الرمز السري.')))return;if(!(await ask('إلغاء رمز الأرقام؟ بعدها زر 👁 بيظهر المبالغ بدون رمز.')))return;delete cfgS().numPin;save();render();toast('انلغى رمز الأرقام')};
+{const o=R.settings;R.settings=(...a)=>{const h=o(...a);return ST.stab==='security'?h.replace(/\d+ قسم محمي/,cfgS().lockG.length+' مجموعة محمية').replace('اختيار الأقسام المحمي','اختيار المجموعات المحمي').replace('الأقسام المحمية بالرمز السري','المجموعات المحمية بالرمز السري').replace('<div class="grid2">',`<section class="panel" style="margin-bottom:10px"><h3>🙈 رمز إظهار المبالغ</h3><div class="mut" style="font-size:13px;line-height:1.8">${stNP()?'✓ مفعّل: إخفاء المبالغ بزر 👁 مسموح دايماً، وإظهارها بيطلب الرمز.':'مش مفعّل: زر 👁 بيظهر المبالغ بدون رمز.'}</div><div class="tool" style="margin:8px 0 0"><button class="btn sm" onclick="A.numPinSet()">${stNP()?'✏️ تغيير الرمز':'＋ حط رمز'}</button>${stNP()?'<button class="btn sm sec" onclick="A.numPinDel()">إلغاء الرمز</button>':''}</div></section><div class="grid2">`):h}}
+/* القسم المقفول ما بيعرض رقمه بالقائمة الجانبية */
+{const o=navBadge;navBadge=function(p){if(typeof lkOn==='function'&&lkOn(p)&&!pinOpen())return '';return o.apply(this,arguments)}}
+{const o=buildNav;buildNav=function(){const r=o.apply(this,arguments);const n=document.querySelector('#n_hb span:not(.navi)');if(n)n.textContent='مشروع الحبايل';return r}}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -7593,7 +7650,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L164';
+const APP_VER='L165';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
