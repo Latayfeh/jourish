@@ -2906,6 +2906,63 @@ async function hsNumOK(pw){const n=S&&S.settings&&S.settings.numPin;if(!n)return
 const hsHid=async()=>{if(!hidOn())return hidSet(true);if(!(S&&S.settings&&S.settings.numPin))return hidSet(false);
   const r=await askForm('🙈 رمز إظهار المبالغ',[{k:'pw',l:'رمز الأرقام (نفس رمز الموقع الرسمي)',t:'password',req:1}],{ok:'إظهار',check:async v=>(await hsNumOK(v.pw))?null:'الرمز خطأ'});if(r)hidSet(false)};
 A.hid=hsHid;setTimeout(()=>{A.hid=hsHid},0);
+/* ========= 🔗 v76: ربط القديم — كل مصروف قديم بيتربط بالشغل والجهة (المورّد الرئيسي / المعلم) والمرحلة، بموافقتك ========= */
+const LK_DEF=[['مواد البناء','اسمنت|إسمنت|حديد|باطون|خرسان|بلك|طوب|رمل|حصم|سمسم|شيد|مواد',1],['شراء بلاط','بلاط|سيراميك|بورسلان|قرميد',1],
+ ['البناء','بناء|عظم|طوبار|قصيص|سور|بير|بئر|صب|سقف|معلم بناء',0],['قصارة خارجية','قصار[هة]? خارج|لياس[هة]? خارج',0],['قصارة داخلية','قصار|لياس',0],['حفر','حفر|جراف|باجر|كمبريس|بوكلين',0],
+ ['حدادة','حداد|شبك|درابزين|بواب[هة] حديد',0],['نجارة','نجار|باب خشب|ابواب خشب|أبواب خشب|خشب',0],['كهرباء','كهرب|تمديد كهرب|كابل',0],['مواسير وصحية','مواسير|مواسرجي|سباك|صحي|تمديدات مي',0],
+ ['تكييف','تكييف|تكيف|مكيف',0],['ألمنيوم','المنيوم|ألمنيوم|شباك|شبابيك',0],['معلم بلاط','تبليط|تركيب بلاط|بليط',0],['دهان','دهان|دهين|بوي[هة]',0],['جبس وديكور','جبس|جبص|ديكور',0],
+ ['عزل','عزل|زفت',0],['حجر وواجهات','حجر|واجه',0],['رخام وجرانيت','رخام|جرانيت|غرانيت',0],['مطابخ وخزائن','مطبخ|مطابخ|خزائن|خزان[هة] حائط',0],['باطون جاهز ومضخة','مضخ[هة]|ضخ|باطون جاهز',0],
+ ['مهندس ورخص','مهندس|رخص|ترخيص|بلدي[هة]|مخطط|اشراف|إشراف',0],['ماء وكهرباء مؤقتة','عداد|اشتراك|فاتور[هة] مي|فاتور[هة] كهرب',0],['نقل ردم وتنظيف','ردم|تنظيف|نقل|تحميل',0],['سقالات','سقال',0],
+ ['طاقة شمسية وسخانات','شمسي|سخان|بويلر|خزان',0],['إنترلوك وحديقة','انترلوك|إنترلوك|حديق[هة]|زراع',0],['كاميرات وإنتركم','كاميرا|انتركم|إنتركم',0],['عمال متفرقين','عامل|عمال|يومي[هة]',0],['متفرقات','',0]];
+const LKT=()=>{const c=cfgS();if(!c.lkTrades)c.lkTrades=LK_DEF.map(([n,kw,mat])=>({n,kw,mat}));return c.lkTrades};
+const lkNz=t=>String(t||'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+const lkRe=kw=>{try{return kw?new RegExp(lkNz(kw)):null}catch(e){return null}};
+const lkWho=()=>cfgS().lkWho=cfgS().lkWho||{};
+/* اقتراح لمصروف: الشغل من الوصف/البند، والجهة: معلم مذكور بالاسم، أو المورّد الرئيسي للمواد، أو معلم الشغل الافتراضي */
+function lkSuggest(e){const tx=lkNz([e.desc,e.cat,e.note].join(' '));let v=S.vendors.find(x=>x.name&&lkNz(x.name).length>1&&tx.includes(lkNz(x.name)));
+  let t=LKT().find(x=>{const r=lkRe(x.kw);return r&&r.test(tx)});if(!t&&v&&v.trade)t=LKT().find(x=>x.n===v.trade);
+  let p=v?v.name:'';if(!p&&t){if(t.n==='مواد البناء')p=cfgS().mainSup||'';else if(!t.mat)p=lkWho()[t.n]||''}
+  return{t:t?t.n:'',p,clear:!!(t&&(p||t.n==='شراء بلاط')&&(v||t.n!=='متفرقات'))}}
+const lkOld=()=>(S.expenses||[]).filter(e=>e.amt>0&&!e.trade&&!e.link);
+A.lkSet=async()=>{const vs=S.vendors.map(v=>v.name),W=lkWho(),nm=LKT().filter(t=>!t.mat);
+  const r=await askForm('⚙️ المورّد والمعلمين',[{k:'sup',l:'المورّد الرئيسي للمواد (اسمه بالموقع)',v:cfgS().mainSup||'',dl:vs,ph:'مثال: فلان — المورّد الرئيسي',wide:1},
+    ...nm.map((t,i)=>({k:'w'+i,l:'معلم «'+t.n+'» الغالب',v:W[t.n]||'',dl:vs}))],{note:'إذا الشغل إله أكتر من معلم خلّيه فاضي، والأداة بتحطه «للمراجعة». بتقدر تغيّره لأي سطر.'});if(!r)return;
+  cfgS().mainSup=r.sup.trim();nm.forEach((t,i)=>{const w=(r['w'+i]||'').trim();if(w)W[t.n]=w;else delete W[t.n]});save();render()};
+A.lkTrade=async i=>{const L=LKT(),t=i==null?{n:'',kw:'',mat:0}:L[i];const r=await askForm(i==null?'＋ شغل جديد':'✏️ '+t.n,[{k:'n',l:'اسم الشغل',v:t.n,req:1},{k:'kw',l:'كلمات بالوصف بتدل عليه (افصل بـ |)',v:t.kw,wide:1},
+    {k:'mat',l:'نوعه',t:'select',o:[{v:'0',l:'شغل معلم'},{v:'1',l:'شراء مواد'}],v:String(t.mat?1:0)}],{check:x=>!lkRe(x.kw)&&x.kw?'الكلمات فيها رمز غلط':''});if(!r)return;
+  const y={n:r.n.trim(),kw:r.kw.trim(),mat:r.mat==='1'?1:0};if(i==null)L.splice(L.length-1,0,y);else L[i]=y;save();render()};
+A.lkTDel=async i=>{const t=LKT()[i];if(!t||!(await ask('حذف الشغل «'+t.n+'» من القائمة؟ المصاريف المربوطة فيه بتضل متل ما هي.',{title:'حذف',ok:'احذف',danger:true})))return;LKT().splice(i,1);save();render()};
+A.lkEdit=async id=>{const e=S.expenses.find(x=>x.id===id);if(!e)return;const U=UI.lk,s={...lkSuggest(e),...(U.ov[id]||{})};
+  const r=await askForm('🔗 '+(e.desc||'مصروف'),[{k:'t',l:'الشغل',v:s.t,dl:LKT().map(x=>x.n),req:1},{k:'p',l:'الجهة (معلم / مورّد / محل)',v:s.p,dl:[...new Set([cfgS().mainSup,...S.vendors.map(v=>v.name)].filter(Boolean))]}],
+    {note:`${e.date} · ${fmt(e.amt)} ₪ · المرحلة: ${(sgOf(e.date)||{}).l||'—'}`});if(!r)return;U.ov[id]={t:r.t.trim(),p:r.p.trim(),clear:true};U.sel[id]=1;render()};
+A.lkTog=(id,on)=>{UI.lk.sel[id]=on?1:0};
+A.lkAll=on=>{lkRows().forEach(x=>{if(x.s.t)UI.lk.sel[x.e.id]=on?1:0});render()};
+function lkRows(){const U=UI.lk;return byDate(lkOld()).map(e=>({e,s:{...lkSuggest(e),...(U.ov[e.id]||{})}})).filter(x=>U.f==='all'||(U.f==='clear'?x.s.clear:!x.s.clear))}
+/* التطبيق: بيكتب الشغل والجهة على المصروف، وإذا الجهة معلم/مورّد بيسجّلها دفعة بحسابه (مربوطة، بتنحذف معه) */
+A.lkApply=async()=>{const U=UI.lk,L=lkRows().filter(x=>U.sel[x.e.id]&&x.s.t);if(!L.length)return info('علّم السطور اللي بدك تربطها أول (✓).');
+  const nv=[...new Set(L.map(x=>x.s.p).filter(p=>p&&!S.vendors.some(v=>lkNz(v.name)===lkNz(p))))];
+  if(!(await ask(`ربط ${L.length} مصروف (${fmt(sum(L,x=>x.e.amt))} ₪).${nv.length?' وبينفتح حساب جديد لـ: '+nv.join('، ')+'.':''} كل دفعة لمعلم أو مورّد بتنضاف لحسابه. بتقدر ترجع عن هالخطوة من الزر اللي بيطلع بعدها.`,{title:'تأكيد الربط',ok:'اربط'})))return;
+  const bk=JSON.stringify({e:S.expenses,v:S.vendors,l:S.vledger});
+  nv.forEach(n=>{const t=L.find(x=>x.s.p===n).s.t;S.vendors.push({id:uid(),name:n,trade:t})});
+  L.forEach(({e,s})=>{e.trade=s.t;if(s.p)e.party=s.p;const v=s.p&&S.vendors.find(x=>lkNz(x.name)===lkNz(s.p));
+    if(v){if(!v.trade)v.trade=s.t;const k=uid();e.link=k;S.vledger.push({id:uid(),link:k,vendor:v.id,date:e.date,desc:e.desc,owed:0,paid:e.amt,src:e.src||'',phase:e.phase})}
+    delete U.sel[e.id];delete U.ov[e.id]});
+  cfgS().lkLast={at:today(),n:L.length};save();render();toast(`✓ انربط ${L.length}`,()=>{const o=JSON.parse(bk);S.expenses=o.e;S.vendors=o.v;S.vledger=o.l;save();render()})};
+R.oldlink=()=>{const U=UI.lk=UI.lk||{f:'clear',sel:{},ov:{}},all=lkOld(),rows=lkRows(),cl=all.filter(e=>lkSuggest(e).clear).length,ns=rows.filter(x=>U.sel[x.e.id]).length;
+  const T=LKT(),W=lkWho(),tab=(k,l,n)=>`<span class="tab ${U.f===k?'on':''}" onclick="UI.lk.f='${k}';render()">${l} (${n})</span>`;
+  return `<div class="panel"><h3>🔗 ربط المصاريف القديمة بالهيكل الجديد</h3>
+   <div class="mut" style="font-size:13px">المورّد الرئيسي: <b>${esc(cfgS().mainSup||'— ما تحدد')}</b> · <button class="btn sec sm" onclick="A.lkSet()">⚙️ المورّد والمعلمين</button>
+   <br>لكل مصروف قديم بقترح الشغل والجهة، والمرحلة بتنحسب من التاريخ. ما بيتغيّر شي إلا اللي بتعلّم عليه وبتضغط «اربط».</div></div>
+  <div class="tabs">${tab('clear','✅ واضح',cl)}${tab('rev','❓ للمراجعة',all.length-cl)}${tab('all','الكل',all.length)}</div>
+  <div class="panel">${rows.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm" onclick="A.lkApply()">🔗 اربط المعلَّم (${ns})</button><button class="btn sec sm" onclick="A.lkAll(1)">✓ علّم الكل</button><button class="btn sec sm" onclick="A.lkAll(0)">✕ شيل العلامات</button></div>`+
+   table([{l:'✓',f:x=>`<input type="checkbox" ${U.sel[x.e.id]?'checked':''} ${x.s.t?'':'disabled'} onchange="A.lkTog('${x.e.id}',this.checked)">`},{l:'التاريخ',f:x=>esc(x.e.date)},{l:'الوصف',f:x=>esc(x.e.desc||'')+(x.e.cat?` <span class="pill">${esc(x.e.cat)}</span>`:'')},{l:'المبلغ ₪',n:1,f:x=>fmt(x.e.amt)},
+    {l:'الشغل',f:x=>x.s.t?esc(x.s.t):'<span class="neg">؟</span>'},{l:'الجهة',f:x=>x.s.p?esc(x.s.p):'<span class="mut">—</span>'},{l:'المرحلة',f:x=>esc((sgOf(x.e.date)||{}).l||'—')},{l:'',f:x=>`<button class="btn sec sm" onclick="A.lkEdit('${x.e.id}')">✏️</button>`}],rows.slice(0,500),{actions:false})
+   :'<div class="mut">ما في مصاريف قديمة بهالقائمة 👍</div>'}</div>
+  <details class="panel"><summary style="cursor:pointer"><b>🧰 قائمة الشغلات (${T.length})</b> — زيد أو احذف</summary>
+   ${table([{l:'الشغل',f:t=>esc(t.n)},{l:'النوع',f:t=>t.mat?'مواد':'معلم'},{l:'المعلم الغالب',f:t=>t.n==='مواد البناء'?esc(cfgS().mainSup||''):esc(W[t.n]||'')},{l:'كلمات',f:t=>`<span class="mut" style="font-size:12px">${esc(t.kw)}</span>`},
+    {l:'',f:t=>{const i=T.indexOf(t);return `<button class="btn sec sm" onclick="A.lkTrade(${i})">✏️</button> <button class="btn sec sm" onclick="A.lkTDel(${i})">✕</button>`}}],T,{actions:false})}
+   <button class="btn sm" style="margin-top:8px" onclick="A.lkTrade()">＋ شغل جديد</button></details>`};
+{const i=PAGES.findIndex(p=>p[0]==='materials');PAGES.splice(i+1,0,['oldlink','🔗 ربط القديم']);const g=NAVG.find(x=>x[1].includes('materials'));if(g)g[1].splice(g[1].indexOf('materials')+1,0,'oldlink')}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3195,7 +3252,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v75';
+const APP_VER='v76';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
