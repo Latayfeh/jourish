@@ -2586,6 +2586,16 @@ function ssBalLine(r){const g=ssLedger(r),cur=r.cur||'JOD',mo=ssMoDed(r,+today()
 {const o=R.ss;R.ss=(...a)=>{const h=o(...a);const L=SSL().map(ssBalLine).join('');const i=h.indexOf('<div class="note">💡');return i<0?L+h:h.slice(0,i)+L+h.slice(i)}}
 A.ssBal=async id=>{const r=ssGet(id);const v=await askForm('🧾 رصيد آخر كشف ضمان',[{k:'b',l:'الرصيد (موجب = إلك، سالب = عليك)',t:'number',v:r.bal0??'',req:1},{k:'d',l:'تاريخ تسوية الشهر',t:'date',v:r.balAt||'',req:1},{k:'m',l:'الاقتطاع الشهري حسب الكشف (اختياري)',t:'number',v:r.ded??''}],{ok:'حفظ',note:'من «كشف حساب» بالضمان: أول سطر (تسوية الشهر والرصيد). إذا الرصيد بالكشف بإشارة سالب وهو إلك، اكتبه موجب.'});if(!v)return;
   r.bal0=num(v.b);r.balAt=v.d;if(v.m!==''&&v.m!=null)r.ded=num(v.m);save();render();toast('✓ انحفظ الرصيد')};
+/* 🔍 L192: مطابقة الضمان مع كشف جديد — بتدخّل رصيد الكشف بتاريخه، وبنقارنه مع حسابنا، وبتختار تعتمده */
+A.ssCheck=async id=>{const r=ssGet(id),cur=r.cur||'JOD';const v=await askForm('🔍 مطابقة مع كشف الضمان',[{k:'d',l:'تاريخ تسوية الشهر (من الكشف)',t:'date',v:'',req:1},{k:'b',l:'الرصيد بالكشف',t:'number',req:1},{k:'sg',l:'الإشارة',t:'select',o:[{v:'ss',l:'متل شاشة الضمان (السالب = إلك)'},{v:'us',l:'متل الموقع (الموجب = إلك)'}],v:'ss'}],{ok:'قارن',note:'من «كشف حساب» بالضمان: أول سطر، «تسوية الشهر» و«الرصيد».'});if(!v)return;
+  const st=v.sg==='ss'?-num(v.b):num(v.b),g=ssLedger(r,v.d);if(!g)return info('دخّل رصيد كشف سابق أول (✏️ رصيد الكشف)، عشان يكون في شي نقارن معه.');const ap=g.bal,df=st-ap,ok=Math.abs(df)<0.01;
+  r.checks=r.checks||[];r.checks.push({at:today(),d:v.d,st,ap,df});save();
+  const msg=`حسب الكشف بتاريخ ${v.d}: ${fmt(st)} ${cur}\nحسب حسابنا: ${fmt(ap)} ${cur}\n`+(ok?'✓ مطابق تماماً.':`الفرق: ${fmt(df)} ${cur} ${df>0?'(الكشف أحسن إلك)':'(الكشف أقل من حسابنا)'}\nأسباب محتملة: الاقتطاع الفعلي غير المحسوب، دفعة مش مسجّلة، أو فايدة/غرامة.`);
+  if(ok){toast('✓ مطابق');render();return info(msg)}
+  if(await ask(msg+'\n\nبدك تعتمد رصيد الكشف كبداية جديدة؟',{title:'نتيجة المطابقة',ok:'اعتمد الكشف'})){const o={b:r.bal0,d:r.balAt};r.bal0=st;r.balAt=v.d;save();render();toast('✓ صار الكشف هو البداية',()=>{r.bal0=o.b;r.balAt=o.d;save();render()})}else render()};
+{const o=ssPanel;ssPanel=function(r){let h=o.apply(this,arguments);const c=(r.checks||[]).slice(-1)[0],cur=r.cur||'JOD';
+  const line=c?`<div class="note" style="border-color:${Math.abs(c.df)<0.01?'#22a565':'#e6a23c'}">🔍 آخر مطابقة (${esc(c.d)}): ${Math.abs(c.df)<0.01?'<b class="pos">مطابق ✓</b>':`فرق <b>${fmt(c.df)} ${cur}</b> — الكشف ${fmt(c.st)} وحسابنا ${fmt(c.ap)}`}</div>`:'';
+  return h.replace('<div class="tool"><button class="btn sm" onclick="A.ssPay',line+`<div class="tool"><button class="btn sec sm" type="button" onclick="A.ssCheck('${r.id}')">🔍 طابق مع كشف</button><button class="btn sm" onclick="A.ssPay`)}}
 
 /* ========= ✈️ السفرات =========
    كل سفرة: الوجهة، التواريخ، مين سافر، الهدف، الميزانية، أسعار صرف خاصة فيها.
@@ -8021,7 +8031,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L191';
+const APP_VER='L192';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
