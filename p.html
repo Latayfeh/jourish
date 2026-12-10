@@ -7473,6 +7473,11 @@ document.head.insertAdjacentHTML('beforeend','<style>.crg{display:grid;grid-temp
 /* مجاميع العُهد لكل دولة بعملتها المعتمدة كمان */
 {const o=cuAllPanel;cuAllPanel=function(){let h=o.apply(this,arguments);if(!h)return h;const L=cuAll(),d=today(),G={};L.forEach(x=>(G[x.ctry]=G[x.ctry]||[]).push(x));
   Object.keys(G).forEach(c=>{const b=CR_BASE[c];if(!b||b==='AED')return;const t=sum(G[c],x=>x.v*rateCtry(c,x.cur,d));h=h.replace(new RegExp('(<h4 style="margin:12px 2px 4px">'+esc(ctry(c)).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' <small class="mut">· )'),'$1'+fmt(t)+' '+b+' ≈ ')});return h}}
+/* 🔒 L173: الرئيسية ما بتبيّن مبالغ الشؤون الشخصية لما المجموعة مقفولة */
+const stPersLocked=()=>stLockG().includes('👤 الشؤون الشخصية')&&!pinOpen();
+{const o=R.dash;R.dash=(...a)=>{const h=o(...a);if(!stPersLocked())return h;
+  return h.replace(/<section class="kpis">[\s\S]*?<\/section>/,`<section class="panel dlk" style="text-align:center;padding:22px"><div style="font-size:30px">🔒</div><b>المبالغ مخفية لأن «👤 الشؤون الشخصية» مقفولة</b><div class="mut" style="font-size:12.5px;margin:4px 0 10px">صافي الثروة، السيولة، إلك وعليك، والأمانات</div><button class="btn" type="button" onclick="A.pinAsk?A.pinAsk():go('accounts')">🔓 افتح بالرمز</button></section>`)
+   .replace(/<section class="panel"><h3>الحركة آخر 6 شهور[\s\S]*?<\/section>/,'')}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7791,7 +7796,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L172';
+const APP_VER='L173';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
