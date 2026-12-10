@@ -7605,6 +7605,9 @@ A.repInv=()=>{const dp=[...S.deposits].filter(d=>inC(d.country)).sort((a,b)=>(a.
    +`<h3 style="margin:16px 0 0">المجموع: ${fmt(dv+sc)} د</h3>`)};
 RP_T.push(['inv','📈','الودائع والأسهم','كل وديعة وكل سهم وقيمتها']);
 {const o=A.runReport;A.runReport=async(...a)=>ST.rp&&ST.rp.type==='inv'?A.repInv():o(...a)}
+/* 🔒 L191: لما «الشؤون الشخصية» مقفولة، «آخر الحركات» و«الجاي خلال 30 يوم» بالرئيسية كمان بيتخبّوا */
+{const o=R.dash;R.dash=(...a)=>{let h=o(...a);if(!stPersLocked())return h;const lk=t=>`<section class="panel dlk2"><h3>${t}</h3><div class="mut">🔒 مخفية لأن «👤 الشؤون الشخصية» مقفولة.</div></section>`;
+  return h.replace(/<section class="panel"><h3>آخر الحركات<\/h3>[\s\S]*?<\/section>/,lk('آخر الحركات')).replace(/<section class="panel"><h3>📅 الجاي خلال 30 يوم<\/h3>[\s\S]*?<\/section>/,lk('📅 الجاي خلال 30 يوم'))}}
 
 /* ========= 🤝 L179: عُهد خارجية (أمين عهدة غيرك بيصرف عن العيلة) =========
    S.custx=[{id,name,for,country,cur,src,splitUntil,shares:{اسم:حصة},rows:[{id,d,s,t:'in'|'out',a,who,hist}]}]
@@ -8018,7 +8021,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L190';
+const APP_VER='L191';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
