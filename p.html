@@ -6104,8 +6104,8 @@ setInterval(()=>{if(S&&pinOpen()&&Date.now()-(UI.pinT||0)>lkMin()*60000){pinOff(
 /* طلب الرمز من أي مكان (للحبايل وشاشة الإعداد) */
 async function pinAsk(why){if(pinOpen())return true;const r=await askForm('🔐 الرمز السري',[{k:'pw',l:'الرمز السري المختصر أو باسورد البرنامج',t:'password',req:1}],{ok:'فتح',note:why||'',check:async v=>(await pinOK(v.pw))?null:'الرمز خطأ'});if(!r)return false;pinOn();render();return true}
 /* 🏗 الحبايل: بالرمز، وبتنفتح بمفتاحها المحفوظ بدون باسوردها */
-A.hbGo=async()=>{if(lkOn('hb')&&!(await pinAsk('الحبايل محمية. بعد الرمز بتنفتح بدون باسوردها.')))return;const h=(S.links||{}).hababil;
-  try{if(h&&h.key)sessionStorage.setItem('jh_hand',JSON.stringify({k:h.key,pin:S.shop&&S.shop.pin||null,t:Date.now(),pinMin:lkMin()}))}catch(e){}location.href='./#dash'};
+A.hbGo=async(k)=>{if(lkOn('hb')&&!(await pinAsk('الحبايل محمية. بعد الرمز بتنفتح بدون باسوردها.')))return;const h=(S.links||{}).hababil;
+  try{if(h&&h.key)sessionStorage.setItem('jh_hand',JSON.stringify({k:h.key,pin:S.shop&&S.shop.pin||null,t:Date.now(),pinMin:lkMin(),numPin:cfgS().numPin||null,hid:hidOn()}))}catch(e){}location.href='./#'+(typeof k==='string'&&/^[a-z]+$/.test(k)?k:'dash')};
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(!a||!S)return;const u=new URL(a.getAttribute('href'),location.href);
   if(u.origin===location.origin&&/\/(index\.html)?$/.test(u.pathname)&&u.pathname!==location.pathname){e.preventDefault();e.stopPropagation();A.hbGo()}},true);
 /* ⚙️ شاشة الأقسام المحمية */
@@ -7383,6 +7383,11 @@ A.numPinDel=async()=>{if(!stNP())return;if(!(await pinAsk('إلغاء رمز ا�
 /* شريط الرجوع القديم (→ رجوع · الرئيسية) صار مكرّر مع الشريط الموحّد، فبيتشال */
 {const o=render;render=function(){const r=o.apply(this,arguments);try{if(document.querySelector('#page .jqnav'))document.querySelectorAll('#page > .pgnav').forEach(e=>e.remove())}catch(e){}return r}}
 document.head.insertAdjacentHTML('beforeend','<style>.amch{margin:16px 2px 8px;font-size:16px}.amcty:first-of-type .amch{margin-top:6px}</style>');
+/* 🏗 L168 (المرحلة 4): مشروع الحبايل جوّا «الأملاك والاستثمار» — أزرار بتفتح أقسامها مباشرة (برمز المجموعة وبدون باسوردها) */
+const HB_SEC=[['dash','📊','لوحة المشروع'],['stages','🧱','مراحل البناء'],['expenses','🧾','مصاريف المشروع'],['vendors','👷','الصنايعية والاتفاقات'],['materials','📦','مشتريات المواد'],['custody','🤝','عُهد المشروع'],['land','🌍','الأرض'],['rent','🏪','إيجارات المحلات'],['reports','📑','التقارير']];
+const hbHub=()=>LK().hababil&&LK().hababil.key?`<section class="panel hbhub"><h3>🏗 مشروع الحبايل</h3><div class="mut" style="font-size:13px">كل زر بيفتح القسم مباشرة بالحبايل.</div><div class="hbg">${HB_SEC.map(([k,i,l])=>`<button type="button" class="jqbtn" onclick="A.hbGo('${k}')"><span>${i}</span>${l}</button>`).join('')}</div></section>`:'';
+{const o=R.projects;R.projects=(...a)=>hbHub()+o(...a)}
+document.head.insertAdjacentHTML('beforeend','<style>.hbg{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}</style>');
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7701,7 +7706,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L167';
+const APP_VER='L168';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;

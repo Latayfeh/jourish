@@ -2891,6 +2891,21 @@ function ryPanel(){const Y={};S.rentPays.forEach(p=>{const y=(p.date||'').slice(
    ${table([{l:'السنة',f:y=>esc(y)},{l:'عدد الدفعات',n:1,f:y=>String(Y[y].n)},{l:'الإيراد ₪',n:1,f:y=>fmt(Y[y].t)},{l:'منه مرحّل للأرصدة',n:1,f:y=>fmt(Y[y].p)},{l:'مسجّل بس (ما بيمس الأرصدة)',n:1,f:y=>fmt(Y[y].t-Y[y].p)}],ys,{actions:false})}</div>`}
 {const o=R.rent;R.rent=(...a)=>o(...a)+rsPanel()+ryPanel()}
 {const _g=getAlerts;getAlerts=function(){const al=_g();try{S.rent.filter(r=>r.status!=='منهي'&&(r.sched||[]).length).forEach(r=>{const d=rsRows(r).filter(x=>x.st==='due');if(d.length)al.push({lvl:'bad',msg:`🏪 ${r.name}: ${d.length} دفعة إيجار مستحقة (${fmt(sum(d,x=>x.a-x.got))} ₪)`,act:"go('rent')"})})}catch(x){}return al}}
+/* ========= 🧭 v75: الهيكلة المرحلة 4 — الحبايل بأقسام مرتبة ومسميات موحّدة ========= */
+{const NM={dash:'📊 لوحة المشروع',entry:'＋ إدخال سريع',stages:'🧱 مراحل البناء',expenses:'🧾 مصاريف المشروع',vendors:'👷 الصنايعية والاتفاقات',materials:'📦 مشتريات المواد',budget:'📐 التقدير والإنجاز',
+  custody:'🤝 عُهد المشروع',transfers:'↔️ التحويلات',bank:'🏦 الحسابات البنكية',rent:'🏪 إيجارات المحلات',land:'🌍 الأرض',reports:'🖨 مركز التقارير',stats:'📈 الإحصائيات',health:'🩺 فحص البيانات',settings:'🛠 الإعدادات',vault:'🔐 الخزنة'};
+  PAGES.forEach(p=>{if(NM[p[0]])p[1]=NM[p[0]]});
+  const G=[[null,['dash','entry']],['🏗 المشروع',['stages','expenses','vendors','materials','budget']],['💸 الفلوس',['custody','transfers','bank']],['🏢 الأملاك',['rent','land']],['📊 التقارير',['reports','stats']],['⚙️ النظام',['health','settings','vault']]];
+  const have=new Set(PAGES.map(p=>p[0])),known=new Set(G.flatMap(g=>g[1])),extra=PAGES.map(p=>p[0]).filter(k=>!known.has(k));
+  G.forEach(g=>g[1]=g[1].filter(k=>have.has(k)));if(extra.length)G[G.length-1][1].unshift(...extra);
+  NAVG.splice(0,NAVG.length,...G.filter(g=>g[1].length))}
+/* 🙈 رمز إظهار المبالغ: بيجي من الموقع الرسمي مع الفتح، والإخفاء دايماً مسموح */
+{const o=hbHandoff;hbHandoff=async function(){let h=null;try{h=JSON.parse(sessionStorage.getItem('jh_hand')||'null')}catch(e){}const r=await o.apply(this,arguments);
+  try{if(r&&h){const n=h.numPin&&h.numPin.h?h.numPin:null;if(JSON.stringify(S.settings.numPin||null)!==JSON.stringify(n)){if(n)S.settings.numPin=n;else delete S.settings.numPin;save()}if(h.hid)hidSet(true,true)}}catch(e){}return r}}
+async function hsNumOK(pw){const n=S&&S.settings&&S.settings.numPin;if(!n)return false;const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(n.s+'|'+pw));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')===n.h}
+const hsHid=async()=>{if(!hidOn())return hidSet(true);if(!(S&&S.settings&&S.settings.numPin))return hidSet(false);
+  const r=await askForm('🙈 رمز إظهار المبالغ',[{k:'pw',l:'رمز الأرقام (نفس رمز الموقع الرسمي)',t:'password',req:1}],{ok:'إظهار',check:async v=>(await hsNumOK(v.pw))?null:'الرمز خطأ'});if(r)hidSet(false)};
+A.hid=hsHid;setTimeout(()=>{A.hid=hsHid},0);
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3180,7 +3195,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v74';
+const APP_VER='v75';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
