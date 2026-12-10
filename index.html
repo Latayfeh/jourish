@@ -3007,6 +3007,28 @@ async function repSend(kind){const x=repFile();if(!x)return;
   info(kind==='wa'?'نزل التقرير كملف. هلأ رح ينفتح واتساب: اختار الشخص وأرفق الملف اللي نزل، وإنت اللي بتضغط إرسال.':'نزل التقرير كملف. هلأ رح ينفتح الإيميل: أرفق الملف اللي نزل، وإنت اللي بتضغط إرسال.');
   setTimeout(()=>{if(kind==='wa')window.open('https://wa.me/?text='+encodeURIComponent(x.t),'_blank','noopener');else location.href='mailto:?subject='+encodeURIComponent(x.t)},600)}
 A.repWa=()=>repSend('wa');A.repMail=()=>repSend('mail');
+/* ========= 🤝 v79: دفعات من عهدة ما انخصمت (حالات v65 ما كانت بتمسكها) =========
+   1) مصروف مصدره أمين عهدة ومربوط بحساب معلم (دفعة لمعلم/مورّد) وما إله حركة بالعهدة.
+   2) دفعة مسجّلة مباشرة بحساب المعلم (حركة حساب) ومصدرها أمين عهدة، وما إلها مصروف ولا حركة عهدة.
+   بتطلع بفحص البيانات ← الأرصدة، وجنبها زر «اخصمها من العهدة». ما بينخصم شي لحاله. */
+const cu2Has=lk=>!!lk&&S.custody.some(c=>c.link===lk);
+function cu2List(){const o=[];
+  (S.expenses||[]).forEach(e=>{if(cuIs(e.src)&&e.link&&!e.cuA&&!e.cuL&&!cu2Has(e.link))o.push({t:'expenses',x:e,who:e.src,amt:+e.amt||0})});
+  (S.vledger||[]).forEach(l=>{if(+l.paid>0&&cuIs(l.src)&&!l.cuL&&!cu2Has(l.link)&&!(l.link&&(S.expenses||[]).some(e=>e.link===l.link)))o.push({t:'vledger',x:l,who:l.src,amt:+l.paid||0})});
+  return o}
+A.cu2Fix=(t,id)=>{const x=(S[t]||[]).find(r=>r.id===id);if(!x||x.cuL||!cuIs(x.src))return;const amt=t==='vledger'?+x.paid||0:+x.amt||0,vn=t==='vledger'?((S.vendors.find(v=>v.id===x.vendor)||{}).name||''):'';
+  x.cuL='cu'+uid();S.custody.push({id:uid(),link:x.cuL,cu2:1,custodian:x.src,type:'out',date:x.date,desc:x.desc||(vn?'دفعة لـ '+vn:''),amt,cur:x.cur||'ILS',rate:x.rate||1,orig:x.orig??amt,from:'',to:vn||x.desc||'',src:'',cat:x.cat||'',phase:x.phase});
+  save();render();toast('✓ انخصمت '+fmt(amt)+' ₪ من عهدة '+x.src,()=>{const i=S.custody.findIndex(c=>c.link===x.cuL);if(i>=0)S.custody.splice(i,1);delete x.cuL;save();render()})};
+/* المزامنة: إذا تعدّل المبلغ أو التاريخ أو انحذف السطر أو تغيّر مصدره، حركة العهدة بتتبعه */
+{const _s=save;save=function(){try{if(S){const live=new Set();['expenses','vledger'].forEach(t=>(S[t]||[]).forEach(x=>{if(!x.cuL)return;const c=S.custody.find(r=>r.link===x.cuL);
+  if(!cuIs(x.src)){if(c)S.custody.splice(S.custody.indexOf(c),1);delete x.cuL;return}live.add(x.cuL);if(c)Object.assign(c,{custodian:x.src,date:x.date,amt:t==='vledger'?+x.paid||0:+x.amt||0})}));
+  for(let i=S.custody.length-1;i>=0;i--){const c=S.custody[i];if(c.cu2&&!live.has(c.link))S.custody.splice(i,1)}}}catch(e){console.error(e)}return _s.apply(this,arguments)}}
+{const _h=hcRun;hcRun=function(){const R_=_h(),ig=new Set(hcIgn());
+  cu2List().forEach(r=>{const it={lv:'warn',g:'الأرصدة',k:'cy:'+r.x.id,msg:`${r.t==='vledger'?'دفعة بحساب معلم':'دفعة لمعلم/مورّد'} مصدرها <b>${esc(r.who)}</b> (${fmt(r.amt)} ₪) بس <b>ما انخصمت من عهدته</b>: `+hcRow(r.t,r.x),act:`<button class="btn sm" type="button" onclick="A.cu2Fix('${r.t}','${r.x.id}')">➖ اخصمها من العهدة</button>`};R_.all.push(it);if(ig.has(it.k))R_.nIg++;else R_.list.push(it)});
+  return R_}}
+/* بصفحة العُهد: تنبيه إذا في دفعات من هالأمين لسا ما انخصمت */
+{const o=R.custody;R.custody=(...a)=>{const h=o(...a),L=cu2List().filter(r=>r.who===ST.cust);if(!L.length)return h;
+  return `<div class="note" style="border-color:#e6a23c">⚠ في ${L.length} دفعة مصدرها <b>${esc(ST.cust)}</b> (${fmt(sum(L,r=>r.amt))} ₪) لسا ما انخصمت من عهدته.<div class="tool" style="margin:6px 0 0">${L.map(r=>`<button class="btn sm" type="button" onclick="A.cu2Fix('${r.t}','${r.x.id}')">➖ ${esc(r.x.date||'')} · ${fmt(r.amt)}</button>`).join('')}</div></div>`+h}}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3296,7 +3318,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v78';
+const APP_VER='v79';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;

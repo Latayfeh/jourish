@@ -7386,8 +7386,8 @@ const ST_NAMES={dash:'🏠 الرئيسية',entry:'＋ إدخال سريع',
   archive:'🗄 الأرشيف',health:'🩺 فحص البيانات',dups:'🧩 تقرير التكرار',settings:'🛠 الإعدادات'};
 const ST_GROUPS=[
   ['👤 الشؤون الشخصية',['accounts','journal','recur','transfers','rates','assets','ss','safe','docs','will','emerg'],'#22a565'],
-  ['🏘 الأملاك والاستثمار',['hb','shop','props','heritage','cars','projects'],'#e6a23c'],
-  ['👨‍👩‍👧 العائلة',['family','reg','tree','amana','occ','diwan','mort','memo','trips'],'#e0609a'],
+  ['🏘 الأملاك والاستثمار',['hb','shop','props','cars','projects'],'#e6a23c'],
+  ['👨‍👩‍👧 العائلة',['family','reg','tree','heritage','amana','occ','diwan','mort','memo','trips'],'#e0609a'],
   ['📊 التقارير والتحليل',['reports','pl','bs','an','zakat'],'#9b7bf0'],
   ['⚙️ النظام',['archive','health','dups','settings'],'#8a94a6']];
 /* المجموعات القديمة (للترحيل: أي مجموعة فيها قسم كان محمي بتنحمى كاملة، فالحماية ما بتقل) */
@@ -7446,6 +7446,12 @@ function cuAllPanel(){const L=cuAll();if(!L.length)return '';const G={};L.forEac
    ${Object.keys(G).sort((a,b)=>(a?CO.indexOf(a):99)-(b?CO.indexOf(b):99)).map(c=>`<h4 style="margin:12px 2px 4px">${c?esc(ctry(c)):'🌍 بدون دولة'} <small class="mut">· ${fmt(sum(G[c],x=>x.aed))} د</small></h4>
     <div class="tblw"><table><thead><tr><th>أمين العهدة</th><th>وين مسجّلة</th><th>العملة</th><th>الرصيد</th><th>بالدرهم</th></tr></thead><tbody>${G[c].map(x=>`<tr><td>${x.id?`<a href="#" onclick="event.preventDefault();ST.person='${x.id}';go('people')">${esc(x.n)}</a>`:esc(x.n)}</td><td>${x.src==='الحبايل'?'🏗 الحبايل':'💼 هون'}</td><td>${esc(x.cur)}</td><td class="num ${x.v<0?'neg':''}">${fmt(x.v)}</td><td class="num">${fmt(x.aed)}</td></tr>`).join('')}</tbody></table></div>`).join('')}</section>`}
 {const o=R.amana;R.amana=(...a)=>cuAllPanel()+o(...a)}
+/* 🤝 L171: عُهد الحبايل كروت رسمية مع باقي العُهد بدولتها (الأرقام من ملخص الحبايل، والحركات بتنسجل بالحبايل) */
+function hbCustCards(){const sm=(LK().hababil||{}).sum;if(!sm||!sm.cust)return {};const G={},d=today();Object.keys(sm.cust).forEach(n=>{const v=+sm.cust[n]||0,c=(sm.custCtry||{})[n]||'';
+  (G[c]=G[c]||[]).push(`<section class="panel amc hbcu"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:200px"><h3 style="margin:0 0 4px">🤝 ${esc(n)} <small class="mut" style="font-weight:400">· 🏗 عهدة الحبايل</small></h3><div class="mut" style="font-size:12.5px">حركاتها بتنسجل بالحبايل${sm.at?' · آخر تحديث '+esc(String(sm.at).slice(0,10)):''}</div></div><div style="text-align:left">${Math.abs(v)<0.005?'<span class="pos">خلصت ✓</span>':v>0?`<b>${fmt(v)}</b> ILS <span class="mut">باقي عنده</span><br><small class="mut">≈ ${fmt(v*rateAED('ILS',d))} د</small>`:`<b class="neg">${fmt(-v)}</b> ILS <span class="neg">دافع من جيبه</span>`}</div></div>
+   <div class="tool" style="margin:10px 0 0"><button class="btn sm" onclick="A.hbGo('custody')">📄 افتح عهدته بالحبايل</button></div></section>`)});return G}
+{const o=R.amana;R.amana=(...a)=>{let h=o(...a);const G=hbCustCards();Object.keys(G).forEach(c=>{const re=new RegExp('(<div class="amcty" data-c="'+c+'"><h3 class="amch">[\\s\\S]*?</h3>)');
+  if(re.test(h))h=h.replace(re,'$1'+G[c].join(''));else{const blk=`<div class="amcty" data-c="${esc(c)}"><h3 class="amch">${c?esc(ctry(c)):'🌍 بدون دولة'} <small class="mut">· ${G[c].length} من الحبايل</small></h3>${G[c].join('')}</div>`;const i=h.indexOf('<div class="amcty"');h=i<0?h+blk:h.slice(0,i)+blk+h.slice(i)}});return h}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7764,7 +7770,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L170';
+const APP_VER='L171';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
