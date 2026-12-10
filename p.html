@@ -2538,13 +2538,13 @@ A.attRefreshSS=A.attRefresh;A.attRefresh=(t,rid)=>{A.attRefreshSS(t,rid);if(t===
    رصيد افتتاحي من كشف الضمان (ممكن بالسالب = عليك) بتاريخه، + كل دفعة بعده، − اقتطاع شهري كل 1 بالشهر
    (الأجر الخاضع لسنة الشهر × النسبة). السنة اللي ما إلها أجر = أجر السنة اللي قبلها + الزيادة السنوية (افتراضي 10%). */
 const ssInc=r=>r.inc==null||r.inc===''?10:+r.inc;
-ssWageOf=(r,y)=>{const ys=ssYears(r).filter(x=>x<=y);if(!ys.length)return +r.wage0||0;const ly=ys[ys.length-1];return +r.wages[ly]*Math.pow(1+ssInc(r)/100,y-ly)};
+ssWageOf=(r,y)=>{const ya=ssYears(r),ys=ya.filter(x=>x<=y);if(!ys.length){if(+r.wage0>0||!ya.length)return +r.wage0||0;return +r.wages[ya[0]]/Math.pow(1+ssInc(r)/100,ya[0]-y)}const ly=ys[ys.length-1];return +r.wages[ly]*Math.pow(1+ssInc(r)/100,y-ly)};
 const ssMoDed=(r,y)=>{const ys=ssYears(r).filter(x=>x<=y);if(!ys.length&&+r.ded>0){const by=+(r.balAt||today()).slice(0,4);return +r.ded*Math.pow(1+ssInc(r)/100,Math.max(0,y-by))}return ssWageOf(r,y)*(+r.rate||0)/100};
-function ssLedger(r,upto){upto=upto||today();if(!r.balAt)return null;const L=[];let b=+r.bal0||0;
-  const P=ssPays(r).filter(t=>t.date>r.balAt);let d=new Date(r.balAt+'T00:00:00');d=new Date(d.getFullYear(),d.getMonth()+1,1);
+function ssLedger(r,upto){upto=upto||today();const est=!r.balAt;if(est&&!r.start)return null;const base=r.balAt||r.start,L=[];let b=est?0:(+r.bal0||0);
+  const P=ssPays(r).filter(t=>est?t.date>=base:t.date>base);let d=new Date(base+'T00:00:00');d=est?new Date(d.getFullYear(),d.getMonth()+(d.getDate()>1?1:0),1):new Date(d.getFullYear(),d.getMonth()+1,1);
   const ev=[];P.forEach(t=>ev.push({d:t.date,k:'p',a:+t.to.amt||0,s:t.desc||'دفعة'}));
   for(;;){const s=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01';if(s>upto)break;ev.push({d:s,k:'m',a:ssMoDed(r,d.getFullYear()),s:'اقتطاع '+s.slice(0,7)});d=new Date(d.getFullYear(),d.getMonth()+1,1)}
-  ev.sort((a,b)=>a.d.localeCompare(b.d)||(a.k==='m'?-1:1));ev.forEach(e=>{b+=e.k==='p'?e.a:-e.a;L.push({...e,b})});return{L,bal:b}}
+  ev.sort((a,b)=>a.d.localeCompare(b.d)||(a.k==='m'?-1:1));ev.forEach(e=>{b+=e.k==='p'?e.a:-e.a;L.push({...e,b})});return{L,bal:b,est}}
 /* لغاية أي شهر بيكفي الرصيد */
 function ssRunOut(r){const g=ssLedger(r);if(!g)return null;let b=g.bal;if(b<=0)return {m:today().slice(0,7),now:1};const t=new Date(today()+'T00:00:00');let d=new Date(t.getFullYear(),t.getMonth()+1,1);
   for(let i=0;i<600;i++){b-=ssMoDed(r,d.getFullYear());if(b<0)return {m:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};d=new Date(d.getFullYear(),d.getMonth()+1,1)}return null}
@@ -2553,7 +2553,7 @@ function ssPanel(r){const cur=r.cur||'JOD',y=+today().slice(0,4),w=ssWageOf(r,y)
   const box=(t,v,u,ic)=>`<div class="sskp"><div class="mut">${t}</div><div style="font-size:26px">${ic}</div><b>${v}</b><small class="mut">${u}</small></div>`;
   return `<section class="panel ssacc"><h3>🧾 كشف حساب ${esc(r.name)}</h3>
    ${g&&!(mo>0)?`<div class="note" style="border-color:#e05a5a">⚠ <b>الاقتطاع الشهري صفر</b> لأنه ما في أجر مدخّل، فما رح ينخصم شي. دخّل أجر ${y} من «📈 أجر سنة» (أو اكتب «الاقتطاع الشهري حسب الكشف» بالبيانات).<div class="tool" style="margin:6px 0 0"><button class="btn sm" onclick="A.ssWage('${r.id}')">📈 أجر ${y}</button></div></div>`:''}
-   ${g?'':`<div class="note">دخّل رصيد آخر كشف وتاريخه عشان يشتغل الكشف. <button class="btn sm" type="button" onclick="A.ssBal('${r.id}')">✏️ رصيد الكشف</button></div>`}
+   ${g&&!g.est?'':`<div class="note">${g?'الرصيد محسوب تقديرياً من بداية الاشتراك والدفعات. للدقة ':''}دخّل رصيد آخر كشف وتاريخه عشان يشتغل الكشف. <button class="btn sm" type="button" onclick="A.ssBal('${r.id}')">✏️ رصيد الكشف</button></div>`}
    <div class="ssg">${box('الأجر '+y,fmt(w),cur,'💵')}${box('اقتطاع شهري',fmt(mo),cur+' · '+(+r.rate||0)+'%','🥧')}${box('الرصيد اليوم',g?`<span class="${g.bal<0?'neg':'pos'}">${fmt(g.bal)}</span>`:'—',g?(g.bal<0?'عليك':'إلك'):'',  '💰')}${box('عدد الاشتراكات',fmt(s.months,0),'شهر','🔢')}</div>
    ${ro?`<div class="note" style="border-color:${ro.now?'#e05a5a':'#e6a23c'}">${ro.now?'⚠ <b>الرصيد خلص</b> — لازم تحوّل للضمان.':'⏳ الرصيد بيكفي لغاية <b>'+esc(ro.m)+'</b> تقريباً، بعدها بيصير بالسالب.'}</div>`:''}
    ${g?`<details class="more" open><summary>📅 الحركات الشهرية (آخر 12)</summary>${table([{l:'التاريخ',f:x=>esc(x.d)},{l:'البيان',f:x=>esc(x.s)},{l:'تحويل',n:1,f:x=>x.k==='p'?fmt(x.a):''},{l:'المستحق الشهري',n:1,f:x=>x.k==='m'?fmt(x.a):''},{l:'الرصيد',n:1,f:x=>`<span class="${x.b<0?'neg':''}">${fmt(x.b)}</span>`}],g.L.slice(-12).reverse())}</details>`:''}
@@ -2577,7 +2577,7 @@ SS_FIELDS.push({k:'endM',l:'آخر شهر اشتراك متوقع (سنة-شهر
 /* L181: الرصيد بيطلع واضح فوق الصفحة لكل اشتراك (موجب = إلك، سالب = عليك)، أو شو الناقص ليشتغل */
 function ssBalLine(r){const g=ssLedger(r),cur=r.cur||'JOD',mo=ssMoDed(r,+today().slice(0,4));
   if(!g)return `<div class="note ssbl" style="border-color:#e6a23c">🏛 <b>${esc(r.name)}</b>: ما بنقدر نحسب الرصيد — ناقص <b>${!r.balAt?'تاريخ تسوية الرصيد':''}${!r.balAt&&r.bal0==null?' و':''}${r.bal0==null||r.bal0===''?'رصيد آخر كشف':''}</b>. <button class="btn sm" type="button" onclick="A.ssBal('${r.id}')">✏️ دخّله</button></div>`;
-  return `<div class="note ssbl" style="border-color:${g.bal<0?'#e05a5a':'#22a565'};font-size:15px">🏛 <b>${esc(r.name)}</b> · الرصيد اليوم: <b class="${g.bal<0?'neg':'pos'}" style="font-size:18px">${fmt(g.bal)} ${cur}</b> — ${g.bal<0?'<b class="neg">عليك (سالب)</b>':'<b class="pos">إلك (موجب)</b>'}${mo>0?` · الاقتطاع الشهري ${fmt(mo)}`:' · <b class="neg">الاقتطاع صفر: دخّل الأجر</b>'}</div>`}
+  return `<div class="note ssbl" style="border-color:${g.bal<0?'#e05a5a':'#22a565'};font-size:15px">🏛 <b>${esc(r.name)}</b> · الرصيد اليوم${g.est?' <small>(تقديري من بداية الاشتراك والدفعات)</small>':''}: <b class="${g.bal<0?'neg':'pos'}" style="font-size:18px">${fmt(g.bal)} ${cur}</b> — ${g.bal<0?'<b class="neg">عليك (سالب)</b>':'<b class="pos">إلك (موجب)</b>'}${mo>0?` · الاقتطاع الشهري ${fmt(mo)}`:' · <b class="neg">الاقتطاع صفر: دخّل الأجر</b>'}</div>`}
 {const o=R.ss;R.ss=(...a)=>{const h=o(...a);const L=SSL().map(ssBalLine).join('');const i=h.indexOf('<div class="note">💡');return i<0?L+h:h.slice(0,i)+L+h.slice(i)}}
 A.ssBal=async id=>{const r=ssGet(id);const v=await askForm('🧾 رصيد آخر كشف ضمان',[{k:'b',l:'الرصيد (موجب = إلك، سالب = عليك)',t:'number',v:r.bal0??'',req:1},{k:'d',l:'تاريخ تسوية الشهر',t:'date',v:r.balAt||'',req:1},{k:'m',l:'الاقتطاع الشهري حسب الكشف (اختياري)',t:'number',v:r.ded??''}],{ok:'حفظ',note:'من «كشف حساب» بالضمان: أول سطر (تسوية الشهر والرصيد). إذا الرصيد بالكشف بإشارة سالب وهو إلك، اكتبه موجب.'});if(!v)return;
   r.bal0=num(v.b);r.balAt=v.d;if(v.m!==''&&v.m!=null)r.ded=num(v.m);save();render();toast('✓ انحفظ الرصيد')};
@@ -6764,6 +6764,7 @@ R.reports=()=>{const r=ST.rp=Object.assign({type:'summary',party:'',acct:'',from
     sel=fld('الحساب',`<select onchange="A.rpSet('acct',this.value)">${cs.map(c=>`<optgroup label="${esc(ctry(c)||'بدون بلد')}">${S.accounts.filter(a=>(a.country||'')===c).map(a=>`<option value="${a.id}" ${a.id===r.acct?'selected':''}>${esc(accFull(a))} — ${fmt(accBal(a))} ${esc(a.cur)}</option>`).join('')}</optgroup>`).join('')}</select>`,'w')}
   if(r.type==='party'){const P=[...S.people].sort(byName);if(!person(r.party))r.party=(P[0]||{}).id||'';sel=fld('الشخص',`<select onchange="A.rpSet('party',this.value)">${P.map(p=>`<option value="${p.id}" ${p.id===r.party?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`,'w')}
   if(r.type==='amana'){const L=amList();if(!L.some(p=>p.id===r.am))r.am=(L[0]||{}).id||'';sel=fld('الأمانة',`<select onchange="A.rpSet('am',this.value)">${L.map(p=>`<option value="${p.id}" ${p.id===r.am?'selected':''}>${esc(p.name)}</option>`).join('')||'<option value="">ما فيه أمانات</option>'}</select>`,'w')}
+  if(r.type==='cx'){const L=CXL();if(!L.some(c=>c.id===r.cx))r.cx=(L[0]||{}).id||'';sel=fld('العهدة',`<select onchange="A.rpSet('cx',this.value)">${L.map(c=>`<option value="${c.id}" ${c.id===r.cx?'selected':''}>${esc(c.name)} — ${esc(c.for||'')}</option>`).join('')||'<option value="">ما فيه عُهد خارجية</option>'}</select>`,'w')}
   if(r.type==='hbcust'){const N=Object.keys(((LK().hababil||{}).sum||{}).cust||{});if(!N.includes(r.hc))r.hc=N[0]||'';sel=fld('أمين العهدة',`<select onchange="A.rpSet('hc',this.value)">${N.map(n=>`<option ${n===r.hc?'selected':''}>${esc(n)}</option>`).join('')||'<option value="">ما فيه عُهد بالحبايل</option>'}</select>`,'w')}
   if(r.type==='month')sel=mrSel(fld);
   const dates=hasD?`<div class="rpdt">${fld('من تاريخ',`<input type="date" value="${r.from}" onchange="A.rpSet('from',this.value)">`)}<span class="rpar" aria-hidden="true">←</span>${fld('إلى تاريخ',`<input type="date" value="${r.to}" onchange="A.rpSet('to',this.value)">`)}</div>
@@ -7572,7 +7573,7 @@ function cxCard(c){const s=cxSum(c),cur=c.cur||'ILS';return `<section class="pan
   <div style="text-align:left"><b class="${s.bal<0?'neg':''}">${fmt(s.bal)}</b> ${cur} <span class="mut">${s.bal<0?'دافعة من جيبها':'باقي عندها'}</span><br><small class="mut">≈ ${fmt(s.bal*rateAED(cur,today()))} د</small></div></div>
   <div class="sumlist" style="margin-top:8px"><div><span>📥 استلمت</span><b>${fmt(s.inn)}</b></div><div><span>📤 صرفت</span><b>${fmt(s.out)}</b></div></div>
   ${s.who.length?`<details class="more" open style="margin-top:8px"><summary>👥 حصة كل واحد</summary>${table([{l:'الاسم',f:x=>esc(x.w)},{l:'دفع',n:1,f:x=>fmt(x.paid)},{l:'حصته من المصروف',n:1,f:x=>fmt(x.share)},{l:'إله من الباقي',n:1,f:x=>`<span class="${x.paid-x.share<0?'neg':''}">${fmt(x.paid-x.share)}</span>`}],s.who.map(w=>({w,...s.P[w]})))}<div class="mut" style="font-size:12px">لغاية ${esc(c.splitUntil||'—')} بالتساوي، وبعدها حسب الحصص${Object.keys(c.shares||{}).length?'':' (لسا ما انحطت، فبالتساوي)'}. الدفعات القديمة سجل بس، ما بتلمس حساباتك.</div></details>`:''}
-  <details class="more" open style="margin-top:8px"><summary>🧾 الحركات (${(c.rows||[]).length})</summary>${table([{l:'التاريخ',f:r=>esc(r.d)},{l:'البيان',f:r=>esc(r.s)+(r.hist?' <small class="mut">· سجل</small>':'')},{l:'استلام',n:1,f:r=>r.t==='in'?fmt(r.a):''},{l:'صرف',n:1,f:r=>r.t==='out'?fmt(r.a):''},{l:'',f:r=>`<button class="btn sec sm" type="button" onclick="A.cxDelRow('${c.id}','${r.id}')" aria-label="حذف">✕</button>`}],(c.rows||[]).slice().reverse())}</details>
+  <details class="more" open style="margin-top:8px"><summary>🧾 الحركات (${(c.rows||[]).length})</summary>${table([{l:'التاريخ',f:r=>esc(r.d)},{l:'البيان',f:r=>esc(r.s)+(r.hist?' <small class="mut">· سجل</small>':'')},{l:'استلام',n:1,f:r=>r.t==='in'?fmt(r.a):''},{l:'صرف',n:1,f:r=>r.t==='out'?fmt(r.a):''},{l:'',f:r=>`<button class="btn sec sm" type="button" onclick="A.cxEditRow('${c.id}','${r.id}')" aria-label="تعديل">✏️</button><button class="btn sec sm" type="button" onclick="A.cxDelRow('${c.id}','${r.id}')" aria-label="حذف">✕</button>`}],(c.rows||[]).slice().reverse())}</details>
   <div class="tool" style="margin:10px 0 0"><button class="btn sm" type="button" onclick="A.cxAdd('${c.id}')">＋ حركة</button><button class="btn sec sm" type="button" onclick="A.cxShares('${c.id}')">⚖️ الحصص</button><button class="btn sec sm" type="button" onclick="A.repCx('${c.id}')">📄 كشف</button><button class="btn sec sm" type="button" onclick="A.cxDel('${c.id}')">🗑</button></div></section>`}
 A.cxAdd=async id=>{const c=cxGet(id);const r=await askForm('＋ حركة على عهدة '+c.name,[{k:'t',l:'النوع',t:'select',o:[{v:'out',l:'صرف'},{v:'in',l:'استلام (تحويل فعلي)'}]},{k:'d',l:'التاريخ',t:'date',v:today(),req:1},{k:'s',l:'البيان',t:'text',req:1},{k:'a',l:'المبلغ ('+(c.cur||'ILS')+')',t:'number',req:1},{k:'who',l:'من مين (للاستلام)',t:'text'}],{ok:'حفظ'});if(!r)return;
   c.rows.push({id:uid(),d:r.d,s:r.s,t:r.t,a:+r.a,who:r.t==='in'?(r.who||''):''});c.rows.sort((a,b)=>a.d.localeCompare(b.d));save();render();toast('✓ انضافت')};
@@ -7599,6 +7600,11 @@ const cxOf=n=>CXL().find(c=>c.name.trim()===String(n||'').trim());
 const cxEmptyAm=p=>{if(!cxOf(p.name))return false;const s=amSum(p);return !Object.keys(s.T).some(c=>Math.abs(s.T[c].inn)+Math.abs(s.T[c].out)>0.005)};
 {const o=R.amana;R.amana=(...a)=>{let h=o(...a);amList().filter(cxEmptyAm).forEach(p=>{const k='<h3 style="margin:0 0 4px">💼 '+esc(p.name)+'</h3>',i=h.indexOf(k);if(i<0)return;const st=h.lastIndexOf('<section class="panel amc">',i),en=h.indexOf('</section>',i);if(st<0||en<0||h.slice(i,en).includes('<section'))return;h=h.slice(0,st)+h.slice(en+10)});return h}}
 {const o=A.repPerson;A.repPerson=(id,f,t)=>{const p=person(id),c=p&&cxOf(p.name);if(c&&!S.tx.some(x=>(x.frm&&x.frm.id===id)||(x.to&&x.to.id===id)))return A.repCx(c.id);return o(id,f,t)}}
+/* L183: تعديل حركة + كشف بمركز التقارير */
+A.cxEditRow=async(id,rid)=>{const c=cxGet(id),x=(c.rows||[]).find(r=>r.id===rid);if(!x)return;const r=await askForm('✏️ تعديل حركة',[{k:'t',l:'النوع',t:'select',o:[{v:'out',l:'صرف'},{v:'in',l:'استلام'}],v:x.t},{k:'d',l:'التاريخ',t:'date',v:x.d,req:1},{k:'s',l:'البيان',t:'text',v:x.s,req:1},{k:'a',l:'المبلغ',t:'number',v:x.a,req:1},{k:'who',l:'من مين (للاستلام)',t:'text',v:x.who||''}],{ok:'حفظ'});if(!r)return;
+  const old={...x};Object.assign(x,{t:r.t,d:r.d,s:r.s,a:+r.a,who:r.t==='in'?(r.who||''):''});c.rows.sort((a,b)=>a.d.localeCompare(b.d));save();render();toast('✓ انعدّلت',()=>{Object.assign(x,old);save();render()})};
+RP_T.push(['cx','🤝','كشف عهدة خارجية','حركات العهدة وحصة كل واحد']);
+{const o=A.runReport;A.runReport=async(...a)=>{const r=ST.rp;if(r&&r.type==='cx'){const c=cxGet(r.cx)||CXL()[0];if(!c)return info('ما فيه عُهد خارجية.');return A.repCx(c.id)}return o(...a)}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -7917,7 +7923,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L182';
+const APP_VER='L183';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
