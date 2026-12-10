@@ -7661,6 +7661,25 @@ RP_T.push(['anycust','🤝','كشف عهدة','أي شخص عنده عهدة: ه
 {const o=A.runReport;A.runReport=async(...a)=>{const r=ST.rp;if(r&&r.type==='anycust'){const L=cuWho(),v=L.some(x=>x.v===r.cw)?r.cw:(L[0]||{}).v;if(!v)return info('ما فيه عُهد.');const i=v.indexOf(':'),k=v.slice(0,i),id=v.slice(i+1);
   if(k==='am')return A.repAmana(id,r.from,r.to);if(k==='cx')return A.repCx(id);return A.repHbCust(id,r.from,r.to)}return o(...a)}}
 
+/* ========= 📌 L189: «هالأسبوع» بالرئيسية — كل اللي لازم تعمله من كل الأقسام بمكان واحد =========
+   المتأخر + اللي خلال 14 يوم: حركات متكررة، تسوية الضمان، بطاقات، وثائق، ودائع، سفرات، أقساط إيجار. قراءة بس. */
+function tdItems(days){days=days||14;const t=today(),lim=new Date(Date.now()+days*864e5).toISOString().slice(0,10),L=[],lk=typeof stPersLocked==='function'&&stPersLocked(),M=v=>lk?'':' · '+v;
+  const add=(d,ic,txt,act,bad)=>{if(!d||d>lim)return;L.push({d,ic,txt,act,late:d<t,bad})};
+  if(!lk)(S.recur||[]).forEach(r=>{if(r.next)add(r.next,'🔁',r.title+M(typeof rAmtTxt==='function'?rAmtTxt(r):''),"A.recurRec('"+r.id+"')")});
+  if(!lk)(typeof SSL==='function'?SSL():[]).forEach(r=>{try{const g=ssLedger(r);if(!g)return;const e=ssME(+t.slice(0,4),+t.slice(5,7)-1),after=ssEOM(r);add(e,'🏛','تسوية '+r.name+(after!=null&&after<0?(lk?' — ما بيكفي الرصيد':' — رح يطلب '+fmt(-after)+' '+(r.cur||'JOD')):' — الرصيد بيكفي'),"go('ss')",after!=null&&after<0)}catch(e){}});
+  if(!lk)(S.accounts||[]).forEach(a=>{if(typeof isCard==='function'&&isCard(a)&&a.cs&&a.cs.due)add(a.cs.due,'💳','موعد سداد '+(a.name||'بطاقة'),"ST.acct='"+a.id+"';go('accounts')")});
+  if(!lk)(S.docs||[]).forEach(d=>{if(d.exp&&d.exp>=t){const p=d.pn?{name:d.pn}:person(d.person);add(d.exp,'🪪','بتنتهي: '+d.type+(p?' – '+p.name:''),"go('docs')",true)}});
+  if(!lk)(S.deposits||[]).forEach(d=>{if(d.end&&d.end>=t)add(d.end,'🏧','وديعة بتستحق: '+(d.desc||'')+M(fmt(d.amt)+' '+(d.cur||'')),"go('assets')")});
+  (S.trips||[]).forEach(tp=>{if(tp.from&&tp.from>=t)add(tp.from,'✈️','سفرة: '+(tp.name||tp.dest||''),"ST.trip='"+tp.id+"';go('trips')")});
+  if(lk)L.push({d:t,ic:'🔒',txt:'في مواعيد بالشؤون الشخصية مخفية — افتح بالرمز',act:"go('accounts')"});
+  return L.sort((a,b)=>a.d.localeCompare(b.d))}
+function tdPanel(){const L=tdItems(14);const t=today(),wk=new Date(Date.now()+7*864e5).toISOString().slice(0,10);
+  const row=x=>`<div class="fi tdi ${x.late?'late':''}" onclick="${esc(x.act)}"><i class="o">${x.ic}</i><div>${esc(x.txt)}<small>${x.late?'<b class="neg">متأخر · '+esc(x.d)+'</b>':x.d===t?'<b>اليوم</b>':esc(x.d)}</small></div></div>`;
+  const late=L.filter(x=>x.late),w=L.filter(x=>!x.late&&x.d<=wk),nx=L.filter(x=>!x.late&&x.d>wk);
+  return `<section class="panel tdp"><h3>📌 هالأسبوع <small class="mut">· ${L.length?L.length+' شغلة':'ما في شي'}</small></h3>${L.length?`<div class="feed">${late.map(row).join('')}${w.map(row).join('')}${nx.length?`<div class="mut" style="font-size:12px;margin:6px 2px 2px">الأسبوع الجاي</div>`+nx.map(row).join(''):''}</div>`:'<div class="alert ok">ما في شي مستحق خلال أسبوعين ✓</div>'}</section>`}
+{const o=R.dash;R.dash=(...a)=>{const h=o(...a),k='<div class="dgrid"><div class="dcol">',i=h.indexOf(k);return i<0?tdPanel()+h:h.slice(0,i+k.length)+tdPanel()+h.slice(i+k.length)}}
+document.head.insertAdjacentHTML('beforeend','<style>.tdi.late{border-inline-start:3px solid #e05a5a}</style>');
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -7978,7 +7997,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L188';
+const APP_VER='L189';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
