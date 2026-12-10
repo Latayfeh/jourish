@@ -7680,6 +7680,27 @@ function tdPanel(){const L=tdItems(14);const t=today(),wk=new Date(Date.now()+7*
 {const o=R.dash;R.dash=(...a)=>{const h=o(...a),k='<div class="dgrid"><div class="dcol">',i=h.indexOf(k);return i<0?tdPanel()+h:h.slice(0,i+k.length)+tdPanel()+h.slice(i+k.length)}}
 document.head.insertAdjacentHTML('beforeend','<style>.tdi.late{border-inline-start:3px solid #e05a5a}</style>');
 
+/* ========= 📦 L190: إقفال سنة — نسخة احتياطية + تقرير سنوي واحد (PDF) فيه كل الأقسام ========= */
+function ycCollect(y){const f=y+'-01-01',t=y+'-12-31',out=[],o=repWin;
+  const cap=(fn)=>{let x=null;repWin=(title,sub,body)=>{x={title,sub,body}};try{fn()}catch(e){}finally{repWin=o}if(x&&x.body)out.push(x)};
+  try{cap(()=>A.repSummary())}catch(e){}
+  cap(()=>{const rows=asc(S.tx.filter(x=>inR(x.date,f,t)));repWin('السجل العام '+y,perStr(f,t),rt(txCols(),rows))});
+  (S.accounts||[]).forEach(a=>cap(()=>A.repAcct(a.id,f,t)));
+  if(typeof A.repCust==='function')cap(()=>A.repCust());
+  if(typeof CXL==='function')CXL().forEach(c=>cap(()=>A.repCx(c.id)));
+  if(typeof A.repInv==='function')cap(()=>A.repInv());
+  if(typeof SSL==='function')SSL().forEach(r=>{if(r.balAt||r.start)cap(()=>A.repSSacc(r.id))});
+  return out}
+A.yearClose=async()=>{const y0=+today().slice(0,4),r=await askForm('📦 إقفال سنة',[{k:'y',l:'السنة',t:'select',o:[y0,y0-1,y0-2].map(String),v:String(+today().slice(5,7)<=2?y0-1:y0)}],{ok:'جهّز',note:'رح ينزل: ١) نسخة احتياطية مشفّرة، ٢) تقرير سنوي واحد فيه الملخص، والسجل العام، وكشف كل حساب، والعُهد، والودائع والأسهم، والضمان — بالتوقيع. ما بيتغيّر ولا شي بالبيانات.'});if(!r)return;
+  const y=+r.y;try{if(typeof download==='function')download()}catch(e){}
+  const P=ycCollect(y);if(!P.length)return info('ما لقينا بيانات للسنة '+y);
+  const idx=`<div class="ycidx"><b>المحتويات:</b><ol>${P.map(p=>`<li>${esc(p.title)}</li>`).join('')}</ol></div>`;
+  repWin('التقرير السنوي '+y,'من 01-01-'+y+' لغاية 31-12-'+y+' · '+P.length+' قسم',idx+P.map((p,i)=>`<section class="ycsec"><h2 style="margin:22px 0 4px;border-bottom:2px solid currentColor;padding-bottom:4px">${i+1}. ${esc(p.title)}</h2><div class="mut" style="margin-bottom:8px">${esc(p.sub||'')}</div>${p.body}</section>`).join(''));
+  const c=cfgS();c.yclosed=c.yclosed||{};c.yclosed[y]=today();save();
+  toast('✓ نزلت النسخة الاحتياطية · التقرير جاهز');setTimeout(()=>{if(typeof repSend2==='function')repSend2('pdf','save')},400)};
+{const o=R.reports;R.reports=(...a)=>{const h=o(...a),c=cfgS().yclosed||{},ks=Object.keys(c).sort();return `<section class="panel ycp" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>📦 إقفال سنة</b><div class="mut" style="font-size:12.5px">نسخة احتياطية + تقرير سنوي PDF فيه كل الأقسام بضغطة.${ks.length?' آخر إقفال: '+ks.map(k=>k+' ('+c[k]+')').join('، '):''}</div></div><button class="btn" type="button" onclick="A.yearClose()">📦 إقفال سنة</button></section>`+h}}
+{const o=getAlerts;getAlerts=function(){const al=o.apply(this,arguments);try{const t=today(),py=+t.slice(0,4)-1;if(t.slice(5)<='03-31'&&!(cfgS().yclosed||{})[py])al.push({lvl:'',msg:`📦 سنة ${py} لسا ما انقفلت — اعمل نسخة وتقرير سنوي`,act:"go('reports')"})}catch(e){}return al}}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -7997,7 +8018,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L189';
+const APP_VER='L190';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
