@@ -2493,7 +2493,7 @@ const ssGet=id=>SSL().find(r=>r.id===id);
 function ssParty(r){let p=r.pid&&person(r.pid);if(!p){p={id:uid(),name:'🏛 '+r.name,tag:SS_TAG,kind:'item',country:r.country||'',cur:r.cur||'JOD',created:today(),note:'دفعات '+r.name};S.people.push(p);r.pid=p.id}return p}
 const ssPays=r=>r.pid?S.tx.filter(t=>t.to&&t.to.kind==='party'&&t.to.id===r.pid).sort((a,b)=>a.date.localeCompare(b.date)):[];
 const ssYears=r=>Object.keys(r.wages||{}).map(Number).sort((a,b)=>a-b);
-const ssWageOf=(r,y)=>{const ys=ssYears(r).filter(x=>x<=y);return ys.length?+r.wages[ys[ys.length-1]]:+r.wage0||0};
+let ssWageOf=(r,y)=>{const ys=ssYears(r).filter(x=>x<=y);return ys.length?+r.wages[ys[ys.length-1]]:+r.wage0||0};
 const monthsBetween=(a,b)=>{if(!a||!b)return 0;const x=new Date(a+'T00:00:00'),y=new Date(b+'T00:00:00');return Math.max(0,(y.getFullYear()-x.getFullYear())*12+y.getMonth()-x.getMonth())};
 function ssStats(r){const P=ssPays(r),paid=sum(P,t=>+t.to.amt||0),y=+today().slice(0,4),w=ssWageOf(r,y),rate=+r.rate||0,mo=w*rate/100;
   const months=(+r.months||0)+(r.monthsAt?monthsBetween(r.monthsAt,today()):0);
@@ -2522,8 +2522,8 @@ R.ss=()=>{const L=SSL();
 const SS_FIELDS=[{k:'name',l:'الاسم',t:'text',req:1},{k:'country',l:'الدولة',t:'select',addL:'countries',o:countryOpts},{k:'cur',l:'العملة',t:'select',addL:'currencies',o:curOpts},{k:'kind',l:'نوع الاشتراك',t:'select',o:()=>['اختياري','إلزامي (عن طريق شغل)','صندوق تقاعد','تأمين']},
   {k:'no',l:'رقم الاشتراك / التأمين',t:'text'},{k:'start',l:'تاريخ بداية الاشتراك',t:'date'},{k:'rate',l:'نسبة الاشتراك من الأجر %',t:'number',d:17.5},{k:'wage0',l:'الأجر بالبداية',t:'number'},
   {k:'months',l:'عدد الاشتراكات (أشهر) حسب آخر كشف',t:'number'},{k:'monthsAt',l:'تاريخ هالكشف',t:'date'},{k:'retire',l:'تاريخ التقاعد المتوقع',t:'date',more:1},{k:'pension',l:'الراتب التقاعدي المتوقع',t:'number',more:1},{k:'note',l:'ملاحظات',t:'textarea',more:1}];
-A.ssNew=()=>openForm('🏛 اشتراك جديد',SS_FIELDS,{name:'الضمان الاجتماعي – الأردن',country:'Jordan',cur:'JOD',kind:'اختياري',rate:17.5},o=>{const r={id:uid(),wages:{},...o};['rate','wage0','months','pension'].forEach(k=>r[k]=num(r[k]));SSL().push(r);ssParty(r)});
-A.ssEdit=id=>{const r=ssGet(id);openForm('✏️ '+r.name,SS_FIELDS,r,o=>{Object.assign(r,o);['rate','wage0','months','pension'].forEach(k=>r[k]=num(r[k]));const p=ssParty(r);p.name='🏛 '+r.name;p.cur=r.cur;p.country=r.country})};
+A.ssNew=()=>openForm('🏛 اشتراك جديد',SS_FIELDS,{name:'الضمان الاجتماعي – الأردن',country:'Jordan',cur:'JOD',kind:'اختياري',rate:17.5},o=>{const r={id:uid(),wages:{},...o};['rate','wage0','months','pension','bal0','inc'].forEach(k=>r[k]=num(r[k]));SSL().push(r);ssParty(r)});
+A.ssEdit=id=>{const r=ssGet(id);openForm('✏️ '+r.name,SS_FIELDS,r,o=>{Object.assign(r,o);['rate','wage0','months','pension','bal0','inc'].forEach(k=>r[k]=num(r[k]));const p=ssParty(r);p.name='🏛 '+r.name;p.cur=r.cur;p.country=r.country})};
 A.ssWage=async id=>{const r=ssGet(id),y=+today().slice(0,4);const v=await askForm('📈 الأجر الخاضع لسنة',[{k:'y',l:'السنة',t:'number',v:y,req:1},{k:'w',l:'الأجر الشهري الخاضع',t:'number',v:(r.wages||{})[y]||'',req:1}],{ok:'حفظ',note:'من كشف الضمان (جدول «الرواتب المالية»). لحذف سنة اكتب الأجر 0.'});if(!v)return;
   r.wages=r.wages||{};if(num(v.w)>0)r.wages[+v.y]=num(v.w);else delete r.wages[+v.y];save();render();toast('✓ انحفظ أجر '+v.y)};
 A.ssPay=id=>{const r=ssGet(id),p=ssParty(r);openEntry(null,{type:'t_pay',to:{kind:'party',id:p.id,amt:'',cur:r.cur||'JOD'},desc:'دفعة '+r.name})};
@@ -2533,6 +2533,38 @@ A.repSS=id=>{const r=ssGet(id),s=ssStats(r),cur=r.cur||'JOD',ys=ssYears(r);
    (ys.length?'<h3>📈 الأجر الخاضع لكل سنة</h3>'+rt([{l:'السنة',k:'y'},{l:'الأجر',n:1,f:x=>fmt(x.w)},{l:'المطلوب ≈',n:1,f:x=>fmt(x.w*(+r.rate||0)/100*12)},{l:'المدفوع',n:1,f:x=>fmt(s.byY[x.y]||0)}],ys.map(y=>({y,w:+r.wages[y]}))):'')+
    '<h3>🧾 الدفعات</h3>'+rt([{l:'التاريخ',k:'date'},{l:'البيان',f:t=>esc(t.desc||'')},{l:'من',f:t=>esc(t.frm?legName(t.frm):'قيد تاريخي')},{l:'ملاحظة',f:t=>esc(t.note||'')},{l:'المبلغ',n:1,f:t=>fmt(t.to.amt)}],s.P))};
 A.attRefreshSS=A.attRefresh;A.attRefresh=(t,rid)=>{A.attRefreshSS(t,rid);if(t==='ss')render()};
+
+/* ========= 🏛 L177: كشف حساب الضمان (مستوحى من شاشات الضمان) =========
+   رصيد افتتاحي من كشف الضمان (ممكن بالسالب = عليك) بتاريخه، + كل دفعة بعده، − اقتطاع شهري كل 1 بالشهر
+   (الأجر الخاضع لسنة الشهر × النسبة). السنة اللي ما إلها أجر = أجر السنة اللي قبلها + الزيادة السنوية (افتراضي 10%). */
+const ssInc=r=>r.inc==null||r.inc===''?10:+r.inc;
+ssWageOf=(r,y)=>{const ys=ssYears(r).filter(x=>x<=y);if(!ys.length)return +r.wage0||0;const ly=ys[ys.length-1];return +r.wages[ly]*Math.pow(1+ssInc(r)/100,y-ly)};
+const ssMoDed=(r,y)=>ssWageOf(r,y)*(+r.rate||0)/100;
+function ssLedger(r,upto){upto=upto||today();if(!r.balAt)return null;const L=[];let b=+r.bal0||0;
+  const P=ssPays(r).filter(t=>t.date>r.balAt);let d=new Date(r.balAt+'T00:00:00');d=new Date(d.getFullYear(),d.getMonth()+1,1);
+  const ev=[];P.forEach(t=>ev.push({d:t.date,k:'p',a:+t.to.amt||0,s:t.desc||'دفعة'}));
+  for(;;){const s=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01';if(s>upto)break;ev.push({d:s,k:'m',a:ssMoDed(r,d.getFullYear()),s:'اقتطاع '+s.slice(0,7)});d=new Date(d.getFullYear(),d.getMonth()+1,1)}
+  ev.sort((a,b)=>a.d.localeCompare(b.d)||(a.k==='m'?-1:1));ev.forEach(e=>{b+=e.k==='p'?e.a:-e.a;L.push({...e,b})});return{L,bal:b}}
+/* لغاية أي شهر بيكفي الرصيد */
+function ssRunOut(r){const g=ssLedger(r);if(!g)return null;let b=g.bal;if(b<=0)return {m:today().slice(0,7),now:1};const t=new Date(today()+'T00:00:00');let d=new Date(t.getFullYear(),t.getMonth()+1,1);
+  for(let i=0;i<600;i++){b-=ssMoDed(r,d.getFullYear());if(b<0)return {m:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};d=new Date(d.getFullYear(),d.getMonth()+1,1)}return null}
+SS_FIELDS.push({k:'bal0',l:'رصيد الحساب حسب آخر كشف (بالسالب إذا عليك)',t:'number'},{k:'balAt',l:'تاريخ تسوية هالرصيد',t:'date'},{k:'inc',l:'الزيادة السنوية على الأجر %',t:'number',d:10});
+function ssPanel(r){const cur=r.cur||'JOD',y=+today().slice(0,4),w=ssWageOf(r,y),mo=ssMoDed(r,y),g=ssLedger(r),ro=ssRunOut(r),s=ssStats(r);
+  const box=(t,v,u,ic)=>`<div class="sskp"><div class="mut">${t}</div><div style="font-size:26px">${ic}</div><b>${v}</b><small class="mut">${u}</small></div>`;
+  return `<section class="panel ssacc"><h3>🧾 كشف حساب ${esc(r.name)}</h3>
+   ${g?'':`<div class="note">حط «رصيد الحساب حسب آخر كشف» و«تاريخ تسوية هالرصيد» من ✏️ البيانات عشان يشتغل الكشف.</div>`}
+   <div class="ssg">${box('الأجر '+y,fmt(w),cur,'💵')}${box('اقتطاع شهري',fmt(mo),cur+' · '+(+r.rate||0)+'%','🥧')}${box('الرصيد اليوم',g?`<span class="${g.bal<0?'neg':'pos'}">${fmt(g.bal)}</span>`:'—',g?(g.bal<0?'عليك':'إلك'):'',  '💰')}${box('عدد الاشتراكات',fmt(s.months,0),'شهر','🔢')}</div>
+   ${ro?`<div class="note" style="border-color:${ro.now?'#e05a5a':'#e6a23c'}">${ro.now?'⚠ <b>الرصيد خلص</b> — لازم تحوّل للضمان.':'⏳ الرصيد بيكفي لغاية <b>'+esc(ro.m)+'</b> تقريباً، بعدها بيصير بالسالب.'}</div>`:''}
+   ${g?`<details class="more" open><summary>📅 الحركات الشهرية (آخر 12)</summary>${table([{l:'التاريخ',f:x=>esc(x.d)},{l:'البيان',f:x=>esc(x.s)},{l:'تحويل',n:1,f:x=>x.k==='p'?fmt(x.a):''},{l:'اقتطاع',n:1,f:x=>x.k==='m'?fmt(x.a):''},{l:'الرصيد',n:1,f:x=>`<span class="${x.b<0?'neg':''}">${fmt(x.b)}</span>`}],g.L.slice(-12).reverse())}</details>`:''}
+   <div class="tool"><button class="btn sm" onclick="A.ssPay('${r.id}')">💸 حوّلت للضمان</button><button class="btn sec sm" onclick="A.repSSacc('${r.id}')">🖨 كشف الحساب</button></div></section>`}
+{const o=R.ss;R.ss=(...a)=>{let h=o(...a);SSL().forEach(r=>{const k=`onclick="A.repSS('${r.id}')">🖨 تقرير</button></div></div>`;const i=h.indexOf(k);if(i<0)return;const j=h.indexOf('</div>',h.indexOf('<div class="kpis"',i));
+  const e=h.indexOf('<div class="sumlist"',i);h=h.slice(0,e)+ssPanel(r)+h.slice(e)});return h}}
+A.repSSacc=id=>{const r=ssGet(id),g=ssLedger(r);if(!g)return info('حط رصيد الكشف وتاريخه أول.');const cur=r.cur||'JOD';
+  repWin('كشف حساب – '+r.name,'من '+r.balAt+' لغاية '+today()+' · '+cur,`<div style="margin:6px 0"><b>الرصيد الافتتاحي:</b> ${fmt(+r.bal0||0)}</div>`+rt([{l:'التاريخ',k:'d'},{l:'البيان',f:x=>esc(x.s)},{l:'تحويل',f:x=>x.k==='p'?fmt(x.a):''},{l:'اقتطاع',f:x=>x.k==='m'?fmt(x.a):''},{l:'الرصيد',f:x=>fmt(x.b)}],g.L)+`<h3 style="margin:12px 0 0">الرصيد اليوم: ${fmt(g.bal)} ${cur} ${g.bal<0?'(عليك)':''}</h3>`)};
+{const o=getAlerts;getAlerts=function(){const al=o.apply(this,arguments);try{SSL().forEach(r=>{const ro=ssRunOut(r);if(!ro)return;
+  if(ro.now)al.unshift({lvl:'bad',msg:`🏛 رصيد ${r.name} خلص (${fmt(ssLedger(r).bal)} ${r.cur||'JOD'}) — لازم تحوّل`,act:"go('ss')"});
+  else if(ro.m<=new Date(Date.now()+40*864e5).toISOString().slice(0,7))al.push({lvl:'',msg:`🏛 رصيد ${r.name} بيخلص ${ro.m}`,act:"go('ss')"})})}catch(e){}return al}}
+document.head.insertAdjacentHTML('beforeend','<style>.ssg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}.sskp{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;display:flex;flex-direction:column;gap:2px}.sskp b{font-size:20px}</style>');
 
 /* ========= ✈️ السفرات =========
    كل سفرة: الوجهة، التواريخ، مين سافر، الهدف، الميزانية، أسعار صرف خاصة فيها.
@@ -7826,7 +7858,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L176';
+const APP_VER='L177';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
