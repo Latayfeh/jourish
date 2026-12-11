@@ -7722,7 +7722,7 @@ const piDate=s=>{const m=String(s||'').trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[
 function piParse(txt){const R=[],bad=[];String(txt||'').split(/\r?\n/).forEach((ln,i)=>{if(!ln.trim())return;const c=ln.split('\t').map(x=>x.trim());const di=c.findIndex(x=>piDate(x));if(di<0){if(i>0||!/تاريخ|التفاصيل/.test(ln))bad.push(ln.slice(0,60));return}
   const d=piDate(c[di]),desc=c.slice(0,di).filter(x=>x&&!/^\d+$/.test(x)).join(' ')||'—',note=c[di+1]||'',dr=piNum(c[di+2]),cr=piNum(c[di+3]);if(!dr&&!cr){bad.push(ln.slice(0,60));return}
   R.push({d,desc,note,dr,cr,un:/غير محاسب/.test(note)||(dr>0&&Math.abs(dr-cr)<0.005)})});return {R,bad}}
-A.pxImp=pid=>{const p=person(pid);if(!p)return;openForm('📥 استيراد حساب '+p.name+' من إكسل',[{k:'txt',l:'الصق الصفوف هون (من إكسل: التفاصيل، التاريخ، ملاحظات، مدين، دائن)',t:'textarea',req:1},{k:'cur',l:'العملة',t:'select',o:curOpts},{k:'un',l:'الصفوف «غير محاسب عليه»',t:'select',o:[{v:'skip',l:'تجاهلها (مدين = دائن، ما بتغيّر الرصيد)'},{v:'keep',l:'سجّلها كمان'}]}],{cur:p.cur||'AED',un:'skip'},o=>{UI.pxp={pid,o};setTimeout(()=>A.pxImpGo(),60)})};
+A.pxImp=pid=>{const p=person(pid);if(!p)return;openForm('📥 استيراد حساب '+p.name+' من إكسل',[{k:'txt',l:'الصق الصفوف هون (من إكسل: التفاصيل، التاريخ، ملاحظات، مدين، دائن)',t:'textarea',req:1},{k:'cur',l:'العملة',t:'select',o:curOpts},{k:'un',l:'الصفوف «غير محاسب عليه»',t:'select',o:()=>[{v:'skip',l:'تجاهلها (مدين = دائن، ما بتغيّر الرصيد)'},{v:'keep',l:'سجّلها كمان'}]}],{cur:p.cur||'AED',un:'skip'},o=>{UI.pxp={pid,o};setTimeout(()=>A.pxImpGo(),60)})};
 A.pxImpGo=async()=>{const U=UI.pxp;UI.pxp=null;if(!U)return;const p=person(U.pid),{R,bad}=piParse(U.o.txt),cur=U.o.cur||'AED',use=R.filter(r=>U.o.un==='keep'||!r.un);
   if(!use.length)return info('ما لقينا صفوف صالحة. تأكد إنك نسخت الأعمدة: التفاصيل، التاريخ، ملاحظات، مدين، دائن.');
   const dr=sum(use,r=>r.dr),cr=sum(use,r=>r.cr);
@@ -7734,7 +7734,7 @@ A.pxImpGo=async()=>{const U=UI.pxp;UI.pxp=null;if(!U)return;const p=person(U.pid
 /* زر بصفحة الشخص */
 {const o=R.people;R.people=(...a)=>{const h=o(...a);if(!ST.person||!person(ST.person))return h;return `<div class="tool pximp"><button class="btn sec sm" type="button" onclick="A.pxImp('${ST.person}')">📥 استيراد حساب من إكسل</button></div>`+h}}
 /* 🔐 L194: استيراد من إكسل لصفحة بالخزنة (أو صفحة جديدة) — مدين = صرف، دائن = إيداع */
-A.sfImp=()=>{const s=SAFE(),p=sfPage(ST.sfp);openForm('📥 استيراد من إكسل للخزنة',[{k:'pg',l:'الصفحة',t:'select',o:[{v:'new',l:'＋ صفحة جديدة'}].concat(s.pages.map(x=>({v:x.id,l:x.name+' ('+x.cur+')'})))},{k:'nm',l:'اسم الصفحة الجديدة (مثلاً: حساب قديم – الاسم)',t:'text'},{k:'cur',l:'العملة (للصفحة الجديدة)',t:'select',o:curOpts},{k:'txt',l:'الصق الصفوف هون (التفاصيل، التاريخ، ملاحظات، مدين، دائن)',t:'textarea',req:1},{k:'un',l:'الصفوف «غير محاسب عليه»',t:'select',o:[{v:'skip',l:'تجاهلها (ما بتغيّر الرصيد)'},{v:'keep',l:'سجّلها كمان'}]}],{pg:p.id,cur:p.cur,un:'skip'},o=>{UI.sfi=o;setTimeout(()=>A.sfImpGo(),60)})};
+A.sfImp=()=>{const s=SAFE(),p=sfPage(ST.sfp);openForm('📥 استيراد من إكسل للخزنة',[{k:'pg',l:'الصفحة',t:'select',o:()=>[{v:'new',l:'＋ صفحة جديدة'}].concat(s.pages.map(x=>({v:x.id,l:x.name+' ('+x.cur+')'})))},{k:'nm',l:'اسم الصفحة الجديدة (مثلاً: حساب قديم – الاسم)',t:'text'},{k:'cur',l:'العملة (للصفحة الجديدة)',t:'select',o:curOpts},{k:'txt',l:'الصق الصفوف هون (التفاصيل، التاريخ، ملاحظات، مدين، دائن)',t:'textarea',req:1},{k:'un',l:'الصفوف «غير محاسب عليه»',t:'select',o:()=>[{v:'skip',l:'تجاهلها (ما بتغيّر الرصيد)'},{v:'keep',l:'سجّلها كمان'}]}],{pg:p.id,cur:p.cur,un:'skip'},o=>{UI.sfi=o;setTimeout(()=>A.sfImpGo(),60)})};
 A.sfImpGo=async()=>{const o=UI.sfi;UI.sfi=null;if(!o)return;const s=SAFE(),{R,bad}=piParse(o.txt),use=R.filter(r=>o.un==='keep'||!r.un);
   if(!use.length)return info('ما لقينا صفوف صالحة. انسخ الأعمدة: التفاصيل، التاريخ، ملاحظات، مدين، دائن.');
   if(o.pg==='new'&&!String(o.nm||'').trim())return info('اكتب اسم الصفحة الجديدة.');
@@ -8062,7 +8062,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L194';
+const APP_VER='L195';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
