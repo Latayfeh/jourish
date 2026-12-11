@@ -8067,9 +8067,10 @@ A.dyCurSet=async()=>{const c=dyCtry(),cs=cfgS().currencies;const r=await askForm
 {const o=askForm;askForm=(t,F,opt)=>{if(UI.dyCurDef){UI.dyCurDef=0;F.forEach(f=>{if(f.k==='cur'&&f.v===''){f.v=dyCurOf();f.o=f.o.filter(x=>x.v!=='')}})}return o(t,F,opt)}}
 
 /* 🧾 إدخال عدة مصاريف دفعة وحدة */
-function dyRowH(i){return `<div class="jdmr" data-i="${i}"><input class="jdma" type="number" step="any" inputmode="decimal" placeholder="المبلغ" oninput="dyMTot()"><select class="jdmc" onchange="dyMCat(this)">${dyCatSel('')}</select><input class="jdmd" type="text" placeholder="تفاصيل (اختياري)"><button type="button" class="jdmx" title="شيل السطر" onclick="dyMDel(this)">✕</button></div>`}
+function dyRowH(i){return `<div class="jdmr" data-i="${i}"><input class="jdma" type="number" step="any" inputmode="decimal" placeholder="المبلغ" oninput="dyMTot()"><select class="jdmc" onchange="dyMCat(this)">${dyCatSel('')}</select><input class="jdmd" type="text" placeholder="تفاصيل (اختياري)"><input class="jdmdt" type="date" title="تاريخ هالمصروف" value="${(document.getElementById('jdmdate')||{}).value||today()}" onchange="this.dataset.touched=1"><button type="button" class="jdmx" title="شيل السطر" onclick="dyMDel(this)">✕</button></div>`}
 function dyMTot(){const R=[...document.querySelectorAll('.jdmr')],v=R.map(r=>num(r.querySelector('.jdma').value)).filter(x=>x>0),t=v.reduce((s,x)=>s+x,0),e=document.getElementById('jdmt');if(e)e.textContent=v.length?`${v.length} مصروف · المجموع ${fmt(Math.round(t*100)/100)} ${document.getElementById('jdmcur').value}`:'';const b=document.getElementById('jdmok');if(b)b.textContent=v.length>1?`سجّل ${v.length} مصاريف`:'سجّل';
   const last=R[R.length-1];if(last&&num(last.querySelector('.jdma').value)>0&&R.length<30)dyMAdd()}
+function dyMDate(v){document.querySelectorAll('.jdmdt').forEach(i=>{if(!i.dataset.touched)i.value=v})}
 function dyMAdd(){const b=document.getElementById('jdmrows');if(!b)return;const i=b.children.length;b.insertAdjacentHTML('beforeend',dyRowH(i))}
 function dyMDel(x){const r=x.closest('.jdmr'),b=r.parentNode;if(b.children.length>1)r.remove();else{r.querySelector('.jdma').value='';r.querySelector('.jdmd').value=''}dyMTot()}
 async function dyMCat(s){if(s.value!=='__new')return;const v=prompt('اسم البند الجديد');const n=norm(v||'');if(!n){s.value='';return}learn('cats',n);const o=document.createElement('option');o.value=n;o.textContent=n;s.insertBefore(o,s.querySelector('option[value="__new"]'));s.value=n}
@@ -8078,15 +8079,15 @@ A.dyMulti=()=>{if(!S.accounts.length)return info('أضف حساب واحد عل�
   const sO=dyAccO(0,src).map(o=>`<option value="${esc(o.v)}" ${o.v===src?'selected':''}>${esc(o.l)}</option>`).join('');
   UI.res=null;dlg(`<form id="jdmf" novalidate><div class="dhd"><h3>🧾 صرفت${c?` <small class="mut">· ${esc(ctry(c))}</small>`:''}</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
    <div class="note">اكتب كل مصروف بسطر. أول ما تعبّي المبلغ بيطلع سطر جديد لحاله. كلهم بيتسجلوا <b>مسودات</b> لحد ما ترحّلهم.</div>
-   <div class="jdmh"><label>من وين؟<select id="jdmsrc" onchange="dyMSrc(this)">${sO}</select></label><label>العملة<select id="jdmcur" onchange="this.dataset.touched=1;dyMTot()">${cs.map(x=>`<option ${x===cur?'selected':''}>${x}</option>`).join('')}</select></label><label>التاريخ<input id="jdmdate" type="date" value="${today()}"></label></div>
+   <div class="jdmh"><label>من وين؟<select id="jdmsrc" onchange="dyMSrc(this)">${sO}</select></label><label>العملة<select id="jdmcur" onchange="this.dataset.touched=1;dyMTot()">${cs.map(x=>`<option ${x===cur?'selected':''}>${x}</option>`).join('')}</select></label><label>التاريخ (لكل الأسطر)<input id="jdmdate" type="date" value="${today()}" onchange="dyMDate(this.value)"></label></div>
    <div id="jdmrows">${dyRowH(0)}</div><button type="button" class="btn sec sm" onclick="dyMAdd()">＋ سطر</button> <span id="jdmt" class="mut"></span>
    <div class="err" id="jdmerr"></div><div class="dft"><button class="btn" id="jdmok" type="submit">سجّل</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div></form>`);
   setTimeout(()=>{const f=document.querySelector('.jdma');f&&f.focus()},40);
   $('#jdmf').onsubmit=ev=>{ev.preventDefault();const s=$('#jdmsrc').value,cu=$('#jdmcur').value,dt=$('#jdmdate').value||today();
-    const rows=[...document.querySelectorAll('.jdmr')].map(r=>({amt:num(r.querySelector('.jdma').value),cat:r.querySelector('.jdmc').value,desc:norm(r.querySelector('.jdmd').value||'')})).filter(r=>r.amt>0);
+    const rows=[...document.querySelectorAll('.jdmr')].map(r=>({amt:num(r.querySelector('.jdma').value),cat:r.querySelector('.jdmc').value,desc:norm(r.querySelector('.jdmd').value||''),date:r.querySelector('.jdmdt').value})).filter(r=>r.amt>0);
     if(!rows.length){$('#jdmerr').textContent='اكتب مبلغ واحد على الأقل';return}
     const bad=[...document.querySelectorAll('.jdma')].some(i=>i.value.trim()&&!(num(i.value)>0));if(bad){$('#jdmerr').textContent='في مبلغ مش صحيح';return}
-    const a=dyAcc(s),L=rows.map(r=>({id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'exp',amt:r.amt,src:s,dst:'',cat:r.cat==='__new'?'':r.cat,desc:r.desc,cur:cu,curSet:!!(a&&a.cur!==cu),date:dt,note:''}));
+    const a=dyAcc(s),L=rows.map(r=>({id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'exp',amt:r.amt,src:s,dst:'',cat:r.cat==='__new'?'':r.cat,desc:r.desc,cur:cu,curSet:!!(a&&a.cur!==cu),date:r.date||dt,note:''}));
     L.forEach(o=>{dyGuess(o);DY().push(o)});const d=dyCfg();d.last=d.last||{};if(s)d.last.src=s;
     let p=0;if(d.mode==='now')L.forEach(o=>{p+=dyPost1(o)});dlgClose();save();render();
     toast(p?`✓ ${p} ترحّلت${L.length>p?` · ${L.length-p} مسودة`:''}`:`✓ ${L.length>1?L.length+' مصاريف انسجلت':'انسجلت'} مسودة`)}};
@@ -8099,11 +8100,11 @@ A.dyOne=A.dyNew;A.dyNew=k=>k==='exp'?A.dyMulti():A.dyOne(k);
 {const st=document.createElement('style');st.textContent=`.jdct{align-items:center}.jdct .chip{cursor:pointer;border:1.5px solid transparent;padding:6px 12px}
 .jdct .jdcc.on{background:var(--pri,#2563eb);color:#fff;font-weight:700;border-color:var(--pri,#2563eb);box-shadow:0 2px 8px rgba(37,99,235,.35)}
 .jdct .jdcc:not(.on){background:transparent;border-color:var(--line,#ccc);color:inherit;opacity:.85}.jdct .jdcc small{opacity:.8;font-size:11px}
-.jdmh{display:grid;grid-template-columns:2fr 1fr 1.2fr;gap:8px;margin:8px 0}.jdmh label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.dlg [role=dialog]:has(#jdmf){max-width:860px;width:96vw}.jdmh{display:grid;grid-template-columns:2fr 1fr 1.2fr;gap:8px;margin:8px 0}.jdmh label{display:flex;flex-direction:column;gap:4px;font-size:13px}
 #jdmrows{display:flex;flex-direction:column;gap:8px;margin:6px 0 8px;max-height:52vh;overflow:auto}
-.jdmr{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1fr) 32px;gap:6px;align-items:center;padding:6px;border:1px solid var(--line,#ddd);border-radius:10px}
+.jdmr{display:grid;grid-template-columns:110px minmax(0,1.3fr) minmax(0,1fr) 150px 32px;gap:6px;align-items:center;padding:6px;border:1px solid var(--line,#ddd);border-radius:10px}
 .jdmr input,.jdmr select{min-width:0;width:100%}.jdmx{border:0;background:transparent;color:var(--neg,#c00);font-size:16px;cursor:pointer}
-@media(max-width:640px){.jdmh{grid-template-columns:1fr 1fr}.jdmh label:first-child{grid-column:1/-1}.jdmr{grid-template-columns:100px minmax(0,1fr) 28px}.jdmd{grid-column:1/3;grid-row:2}}`;document.head.appendChild(st)}
+@media(max-width:640px){.jdmh{grid-template-columns:1fr 1fr}.jdmh label:first-child{grid-column:1/-1}.jdmr{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 28px}.jdmd{grid-column:1/2;grid-row:2}.jdmdt{grid-column:2/4;grid-row:2}}`;document.head.appendChild(st)}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -8422,7 +8423,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L206';
+const APP_VER='L207';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
