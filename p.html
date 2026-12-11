@@ -7809,7 +7809,7 @@ function dyMiss(d){const T=TY[d.k];if(!T)return 'نوع غير معروف';if(!(
 function dyNeedFull(d){if(d.hb)return 1;const a=dyAcc(d.src),b=dyAcc(d.dst);if(a&&a.cur!==d.cur)return 1;if(b&&b.cur!==d.cur)return 1;return 0}
 function dyTx(d){const T=TY[d.k],t={id:d.tid||(d.tid=uid()),date:d.date,desc:d.desc||'',type:d.k,note:d.note||'',cat:d.cat||'',fee:0,daily:d.id};
   if(T.f)t.frm={kind:T.f,id:d.src,amt:+d.amt,cur:d.cur};if(T.t)t.to={kind:T.t,id:d.dst,amt:+d.amt,cur:d.cur};if(T.f&&T.t)t.rate=1;
-  t.aed=Math.round(toAED(+d.amt,d.cur,d.date)*100)/100;if(t.cat)learn('cats',t.cat);return t}
+  if(d.mem&&d.k==='exp')t.mem=d.mem;if(d.trip)t.trip=d.trip;t.aed=Math.round(toAED(+d.amt,d.cur,d.date)*100)/100;if(t.cat)learn('cats',t.cat);return t}
 function dyPost1(d){if(d.st==='p')return 0;if(dyMiss(d)||dyNeedFull(d))return 0;dyLearn(d);const t=dyTx(d);S.tx.push(t);d.st='p';d.tx=t.id;d.pd=today();return 1}
 /* 🧾 النموذج السريع */
 async function dyForm(k,d){d=d||{};const T=TY[k],accs=S.accounts.filter(a=>!a.closed),ppl=dyPeople(),cs=cfgS().currencies;
@@ -7840,7 +7840,7 @@ A.dyDel=async id=>{const d=DY().find(x=>x.id===id);if(!d)return;if(d.st==='p')re
 A.dyPost=id=>{const d=DY().find(x=>x.id===id);if(!d)return;const m=dyMiss(d);if(m)return info('ناقصها: '+m+'. عدّلها أول.');
   if(dyNeedFull(d))return A.dyFull(id);dyPost1(d);save();render();toast('✓ ترحّلت',()=>A.dyUnpost(id,1))};
 /* الترحيل المفصّل: نموذج الحركة الكامل معبّى (عملتين، رسوم، عهدة، الحبايل…) */
-A.dyFull=id=>{const d=DY().find(x=>x.id===id);if(!d)return;const T=TY[d.k],pre={type:d.k,date:d.date,desc:d.desc,note:d.note,cat:d.cat};
+A.dyFull=id=>{const d=DY().find(x=>x.id===id);if(!d)return;const T=TY[d.k],pre={type:d.k,date:d.date,desc:d.desc,note:d.note,cat:d.cat,mem:d.mem||'',trip:d.trip||''};
   if(T.f)pre.frm={kind:T.f,id:d.src,amt:+d.amt,cur:d.cur};if(T.t){const b=dyAcc(d.dst);pre.to={kind:T.t,id:d.dst,amt:T.f?0:+d.amt,cur:T.t==='acct'&&b?b.cur:d.cur}}
   UI.dyPosting={id,n:S.tx.length};openEntry(null,pre)};
 {const o=entSave;entSave=async function(){const P=UI.dyPosting;const r=await o.apply(this,arguments);
@@ -7863,7 +7863,7 @@ ${full} بدها ترحيل مفصّل (عملة مختلفة) — رحّلها 
 /* الفترة والفرز */
 const dyRange=()=>{const f=ST.dyF||'all',t=today();if(f==='today')return[t,t];if(f==='week'){const d=new Date(t);d.setDate(d.getDate()-((d.getDay()+1)%7));return[d.toISOString().slice(0,10),t]}
   if(f==='month')return[t.slice(0,8)+'01',t];if(f==='custom')return[ST.dyA||'0000',ST.dyB||'9999'];return['0000','9999']};
-const dySel=()=>{const[a,b]=dyRange(),s=ST.dyS||'d';return DY().filter(d=>d.date>=a&&d.date<=b&&(s==='all'||(s==='p'?d.st==='p':d.st!=='p'))).sort((x,y)=>(y.date+y.ts).localeCompare(x.date+x.ts))};
+const dySel=()=>{const[a,b]=dyRange(),s=ST.dyS||'d';const sc=ST.dySec||'me';return DY().filter(d=>d.date>=a&&d.date<=b&&(s==='all'||(s==='p'?d.st==='p':d.st!=='p'))&&(!sc||sc==='all'||typeof dySecOf!=='function'||dySecOf(d)===sc)).sort((x,y)=>(y.date+y.ts).localeCompare(x.date+x.ts))};
 A.dyF=v=>{ST.dyF=v;render()};A.dyS=v=>{ST.dyS=v;render()};
 A.dyCustom=async()=>{const r=await askForm('📅 فترة',[{k:'a',l:'من',t:'date',v:ST.dyA||today().slice(0,8)+'01'},{k:'b',l:'لغاية',t:'date',v:ST.dyB||today()}]);if(!r)return;ST.dyA=r.a;ST.dyB=r.b;ST.dyF='custom';render()};
 A.dyMode=async()=>{const c=dyCfg();const r=await askForm('⚙️ طريقة الترحيل',[{k:'m',l:'لما أسجّل حركة',t:'select',o:[{v:'manual',l:'تضل مسودة، وأنا برحّلها (آخر الأسبوع أو الشهر)'},{v:'now',l:'تترحّل فوراً إذا كانت كاملة'}],v:c.mode},
@@ -7891,13 +7891,13 @@ R.daily=()=>{if(typeof stPersLocked==='function'&&stPersLocked())return `<sectio
 /* 🖨 تقرير المرحّل / غير المرحّل */
 A.dyRep=async()=>{const r=await askForm('🖨 تقرير اليومية',[{k:'s',l:'الحالة',t:'select',o:[{v:'d',l:'🟡 غير المرحّل بس'},{v:'p',l:'🟢 المرحّل بس'},{v:'all',l:'الكل (مع الحالة)'}],v:ST.dyS||'d'},
   {k:'a',l:'من',t:'date',v:dyRange()[0]==='0000'?'':dyRange()[0]},{k:'b',l:'لغاية',t:'date',v:dyRange()[1]==='9999'?today():dyRange()[1]},
-  {k:'g',l:'الترتيب',t:'select',o:[{v:'date',l:'حسب التاريخ'},{v:'cat',l:'حسب البند'},{v:'src',l:'حسب الحساب (من وين انصرفت ووين دخلت)'}],v:'date'}],{ok:'اطلع التقرير'});if(!r)return;
+  {k:'g',l:'الترتيب',t:'select',o:[{v:'date',l:'حسب التاريخ'},{v:'cat',l:'حسب البند'},{v:'src',l:'حسب الحساب (من وين انصرفت ووين دخلت)'},{v:'sec',l:'حسب القسم (شخصي، عائلة، سفرة، بناء)'}],v:'date'}],{ok:'اطلع التقرير'});if(!r)return;
   const a=r.a||'0000',b=r.b||'9999',L=DY().filter(d=>d.date>=a&&d.date<=b&&(r.s==='all'||(r.s==='p'?d.st==='p':d.st!=='p'))).sort((x,y)=>x.date.localeCompare(y.date)||x.ts-y.ts);
   if(!L.length)return info('ما في حركات بهالشروط.');
   const cols=[{l:'التاريخ',k:'date'},{l:'النوع',f:d=>DYK[d.k][0]+' '+DYK[d.k][1]},{l:'البند / التفاصيل',f:d=>esc([d.cat,d.desc].filter(Boolean).join(' · '))},{l:'من ← إلى',f:d=>esc([dyLegName(d,'f'),dyLegName(d,'t')].filter(Boolean).join(' ← '))},
     {l:'طالع',n:1,f:d=>d.k==='exp'||d.k==='t_pay'?fmt(d.amt)+' '+d.cur:''},{l:'داخل',n:1,f:d=>d.k==='inc'||d.k==='t_recv'?fmt(d.amt)+' '+d.cur:''},{l:'تحويل',n:1,f:d=>d.k==='t_acct'?fmt(d.amt)+' '+d.cur:''},
     ...(r.s==='all'?[{l:'الحالة',f:d=>d.st==='p'?'مرحّلة '+(d.pd||''):'مسودة'}]:[]),{l:'ملاحظة',f:d=>esc(d.note||'')}];
-  const key=r.g==='cat'?d=>d.cat||'(بدون بند)':r.g==='src'?d=>(TY[d.k].f==='acct'?dyLegName(d,'f'):TY[d.k].t==='acct'?dyLegName(d,'t'):'')||'(بدون حساب)':null;
+  const key=r.g==='sec'?d=>{const x=DYSEC.find(z=>z[0]===dySecOf(d));return x[1]+' '+x[2]}:r.g==='cat'?d=>d.cat||'(بدون بند)':r.g==='src'?d=>(TY[d.k].f==='acct'?dyLegName(d,'f'):TY[d.k].t==='acct'?dyLegName(d,'t'):'')||'(بدون حساب)':null;
   const totTb=X=>{const T=dyTot(X);return kp(Object.keys(T).flatMap(k=>[['💸 طالع ('+k+')',fmt(T[k].out)],['📥 داخل ('+k+')',fmt(T[k].inn)],...(T[k].mv?[['🔁 تحويلات ('+k+')',fmt(T[k].mv)]]:[])]))};
   let body='';if(key){const G={};L.forEach(d=>(G[key(d)]=G[key(d)]||[]).push(d));Object.keys(G).sort().forEach(g=>{body+=`<h4>${esc(g)} <small>(${G[g].length})</small></h4>${rt(cols,G[g])}${totTb(G[g])}`})}else body=rt(cols,L);
   const nm={d:'🟡 غير المرحّل',p:'🟢 المرحّل',all:'كل الحركات'}[r.s];
@@ -7971,10 +7971,10 @@ const dyIsCash=a=>/نقد|كاش|cash/i.test((a.bank||'')+' '+(a.name||''))||a.t
 const dyDef=c=>{const id=((dyCfg().def||{})[c||dyCtry()]);return dyAcc(id)?id:''};
 /* ترتيب الحسابات: دولة اليومية أول، والكاش أول، وكل حساب عليه علم دولته */
 function dyAccO(){const c=dyCtry(),L=S.accounts.filter(a=>!a.closed).slice().sort((x,y)=>(x.country===c?0:1)-(y.country===c?0:1)||String(x.country).localeCompare(String(y.country))||(dyIsCash(x)?0:1)-(dyIsCash(y)?0:1));
-  return[{v:'',l:'— اختار —'},...L.map(a=>({v:a.id,l:(a.country?flag(a.country)+' ':'')+(dyIsCash(a)?'💵 ':'')+accLabel(a)+' ('+a.cur+')'}))]}
+  return[{v:'',l:'— اختار —'},...L.map(a=>({v:a.id,l:(a.country?ctry(a.country)+' · ':'')+(dyIsCash(a)?'💵 ':'')+accLabel(a)+' ('+a.cur+')'}))]}
 A.dyCtry=c=>{dyCfg().ctry=c;save();render()};
 A.dyDefs=async()=>{const L=dyCtrys();if(!L.length)return info('ما في حسابات.');const d=dyCfg();d.def=d.def||{};
-  const r=await askForm('🌍 الحساب الافتراضي لكل دولة',L.map(c=>({k:c,l:flag(c)+' '+ctry(c),t:'select',o:[{v:'',l:'— بدون (آخر حساب استعملته) —'},...S.accounts.filter(a=>!a.closed&&a.country===c).sort((x,y)=>(dyIsCash(x)?0:1)-(dyIsCash(y)?0:1)).map(a=>({v:a.id,l:(dyIsCash(a)?'💵 ':'')+accLabel(a)+' ('+a.cur+')'}))],v:d.def[c]||''})),
+  const r=await askForm('🌍 الحساب الافتراضي لكل دولة',L.map(c=>({k:c,l:ctry(c),t:'select',o:[{v:'',l:'— بدون (آخر حساب استعملته) —'},...S.accounts.filter(a=>!a.closed&&a.country===c).sort((x,y)=>(dyIsCash(x)?0:1)-(dyIsCash(y)?0:1)).map(a=>({v:a.id,l:(dyIsCash(a)?'💵 ':'')+accLabel(a)+' ('+a.cur+')'}))],v:d.def[c]||''})),
     {note:'لما تكون بهالدولة وتسجّل «صرفت»، الحساب هاد بيطلع مختار لحاله. الأفضل تختار الكاش.'});if(!r)return;L.forEach(c=>{d.def[c]=r[c]||''});save();render();toast('✓ انحفظ')};
 {const o=R.daily;R.daily=(...a)=>{let h=o(...a);const L=dyCtrys();if(!h.includes('dyhd'))return h;const cur=dyCtry(),df=dyDef(cur),a2=dyAcc(df);
   const bar=`<div class="dyct">${L.length>1?L.map(c=>`<button class="chip ${c===cur?'on':''}" onclick="A.dyCtry('${c}')">${flag(c)} ${esc(ctry(c))}</button>`).join(''):''}<button class="chip" onclick="A.dyDefs()">💵 الافتراضي: ${a2?esc(accLabel(a2)):'ما اخترت'}</button></div>`;
@@ -7985,6 +7985,42 @@ A.dyDefs=async()=>{const L=dyCtrys();if(!L.length)return info('ما في حسا�
 function dyCatO(cur){const n={};S.tx.forEach(t=>{if(t.cat)n[t.cat]=(n[t.cat]||0)+1});DY().forEach(d=>{if(d.cat)n[d.cat]=(n[d.cat]||0)+1});
   const L=[...new Set([...(cfgS().cats||[]),...Object.keys(n)])].filter(Boolean).sort((a,b)=>(n[b]||0)-(n[a]||0)||a.localeCompare(b,'ar'));if(cur&&!L.includes(cur))L.unshift(cur);
   return[{v:'',l:'— بدون بند —'},...L.map(c=>({v:c,l:c})),{v:'__new',l:'＋ بند جديد…'}]}
+
+/* ========= 🗂 L204: الأقسام فوق جنب بعض — بتختار القسم، وبيطلعلك أزرار الإدخال الخاصة فيه ========= */
+const dyTrips=()=>(S.trips||[]).slice().sort((a,b)=>(b.from||'').localeCompare(a.from||''));
+const DYSEC=[['me','👤','شخصي'],['fam','👨‍👩‍👧','العائلة'],['trip','✈️','سفرة'],['hb','🏗','البناء']];
+const dySecOf=d=>d.hb?'hb':d.trip?'trip':d.mem?'fam':'me';
+A.dySec=v=>{ST.dySec=v;render()};
+/* العائلة: مصروف على فرد (بيطلع بمصاريف الأفراد) */
+A.dyFam=async()=>{const M=members();if(!M.length)return info('ما في أفراد عائلة. ضيفهم من «🧑‍🤝‍🧑 أفراد العائلة».');if(!S.accounts.length)return info('أضف حساب واحد على الأقل أول.');
+  const r=await askForm('👨‍👩‍👧 مصروف على فرد',[{k:'amt',l:'المبلغ',t:'number',req:1,v:''},{k:'mem',l:'على مين؟',t:'select',o:M.map(p=>({v:p.id,l:p.name})),v:ST.dyMem||M[0].id},
+    {k:'src',l:'من وين؟',t:'select',o:dyAccO(),v:dyDef()||(dyCfg().last||{}).src||''},{k:'cat',l:'على شو؟ (البند)',t:'select',o:dyCatO(''),v:''},{k:'desc',l:'تفاصيل',t:'text',v:''},{k:'date',l:'التاريخ',t:'date',v:today()}],
+    {ok:'سجّل',note:'بتنسجل مسودة، وبعد الترحيل بتطلع بمصاريف هالفرد.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});if(!r)return;
+  if(r.cat==='__new'){const n=await askForm('＋ بند جديد',[{k:'c',l:'اسم البند',t:'text',req:1,v:''}]);r.cat=n?norm(n.c):'';if(r.cat)learn('cats',r.cat)}
+  ST.dyMem=r.mem;const a=dyAcc(r.src);const o={id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'exp',mem:r.mem,amt:num(r.amt),src:r.src,dst:'',cat:r.cat||'',desc:r.desc||'',cur:a?a.cur:(cfgS().currencies||[])[0],date:r.date||today(),note:''};
+  DY().push(o);if(dyCfg().mode==='now'&&dyPost1(o)){save();render();return toast('✓ انسجلت وترحّلت')}save();render();toast('✓ انسجلت مسودة على '+pName(r.mem))};
+/* السفرة: مصروف على سفرة (بيطلع بتقرير السفرة) */
+A.dyTrip=async()=>{const L=dyTrips();if(!L.length)return info('ما في سفرات. ضيف سفرة من «✈️ السفرات».');const t=today(),cur=L.find(x=>x.from&&x.to&&t>=x.from&&t<=x.to);
+  const r=await askForm('✈️ مصروف سفرة',[{k:'amt',l:'المبلغ',t:'number',req:1,v:''},{k:'trip',l:'أي سفرة؟',t:'select',o:L.map(x=>({v:x.id,l:(x.name||'سفرة')+(x.from?' ('+x.from+')':'')})),v:(cur||L[0]).id},
+    {k:'src',l:'من وين؟',t:'select',o:dyAccO(),v:dyDef()||(dyCfg().last||{}).src||''},{k:'cat',l:'على شو؟',t:'select',o:dyCatO(''),v:''},{k:'desc',l:'تفاصيل',t:'text',v:''},{k:'date',l:'التاريخ',t:'date',v:today()}],
+    {ok:'سجّل',note:'بتنسجل مسودة، وبعد الترحيل بتنحسب على السفرة.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});if(!r)return;
+  if(r.cat==='__new'){const n=await askForm('＋ بند جديد',[{k:'c',l:'اسم البند',t:'text',req:1,v:''}]);r.cat=n?norm(n.c):'';if(r.cat)learn('cats',r.cat)}
+  const a=dyAcc(r.src);const o={id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'exp',trip:r.trip,amt:num(r.amt),src:r.src,dst:'',cat:r.cat||'',desc:r.desc||'',cur:a?a.cur:(cfgS().currencies||[])[0],date:r.date||today(),note:''};
+  DY().push(o);if(dyCfg().mode==='now'&&dyPost1(o)){save();render();return toast('✓ انسجلت وترحّلت')}save();render();toast('✓ انسجلت مسودة على السفرة')};
+/* الشاشة: مربعات الأقسام فوق، والأزرار حسب القسم، والقائمة بتتفلتر بالقسم */
+{const o=R.daily;R.daily=(...a)=>{let h=o(...a);if(!h.includes('dyhd'))return h;const sec=ST.dySec||'me',n=k=>DY().filter(d=>d.st!=='p'&&dySecOf(d)===k).length;
+  const tiles=`<div class="dysec">${DYSEC.map(([k,ic,l])=>`<button class="dyt ${sec===k?'on':''}" onclick="A.dySec('${k}')"><span>${ic}</span>${l}${n(k)?`<i>${n(k)}</i>`:''}</button>`).join('')}<button class="dyt ${sec==='all'?'on':''}" onclick="A.dySec('all')"><span>📋</span>الكل</button></div>`;
+  const i=h.indexOf('<div class="dyqs">'),j=h.indexOf('</div>',h.indexOf('dyq ln',i))+6;let qs=h.slice(i,j);
+  if(sec==='fam')qs=`<div class="dyqs"><button class="dyq" onclick="A.dyFam()"><span>👨‍👩‍👧</span>مصروف على فرد</button><button class="dyq" onclick="A.dyNew('t_pay')"><span>💸</span>أعطيت فرد</button></div>`;
+  else if(sec==='trip')qs=`<div class="dyqs"><button class="dyq" onclick="A.dyTrip()"><span>✈️</span>مصروف سفرة</button></div>`;
+  else if(sec==='hb')qs=dyHbOn()?`<div class="dyqs"><button class="dyq" onclick="A.dyHb()"><span>🏗</span>دفعة لصنايعي أو مورّد</button></div>`:`<div class="note">🏗 الحبايل مش مربوطة بالموقع، فما بتقدر تسجّل دفعات البناء من هون. اربطها من «🛠 الإعدادات».</div>`;
+  else qs=qs.replace(/<button class="dyq" onclick="A\.dyHb\(\)">.*?<\/button>/,'');
+  return h.slice(0,i)+tiles+qs+h.slice(j)}}
+{const st=document.createElement('style');st.textContent=`
+.dysec{display:grid;width:100%;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0 4px}
+.dyt{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--card,#fff);font:inherit;font-size:.85em;font-weight:600;cursor:pointer;color:inherit}
+.dyt span{font-size:22px}.dyt.on{border-color:var(--acc,#7a1f3d);box-shadow:0 0 0 2px var(--acc,#7a1f3d) inset}
+.dyt i{position:absolute;top:2px;inset-inline-end:4px;font-style:normal;background:#c0392b;color:#fff;border-radius:10px;padding:0 5px;font-size:.75em}`;document.head.appendChild(st)}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -8303,7 +8339,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L203';
+const APP_VER='L204';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
