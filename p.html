@@ -7797,7 +7797,7 @@ const DY=()=>S.daily||(S.daily=[]);
 const DYK={exp:['🧾','صرفت'],inc:['💰','قبضت'],t_acct:['🔁','حوّلت بين حساباتي'],t_pay:['💸','دفعت لشخص'],t_recv:['📥','استلمت من شخص']};
 const dyCfg=()=>{const c=cfgS();c.daily=c.daily||{mode:'manual'};return c.daily};
 const dyAcc=id=>S.accounts.find(a=>a.id===id);
-const dyPeople=()=>S.people.filter(p=>p.kind!=='item').slice().sort(byName);
+const dyPeople=()=>(UI.dyFamOnly&&typeof members==='function'?members():S.people.filter(p=>p.kind!=='item')).slice().sort(byName);
 const dyLeg=(d,side)=>{const T=TY[d.k];const kind=side==='f'?T.f:T.t,id=side==='f'?d.src:d.dst;if(!kind)return null;return{kind,id}};
 const dyLegName=(d,side)=>{const l=dyLeg(d,side);if(!l||!l.id)return '';return l.kind==='acct'?accLabel(dyAcc(l.id)):pName(l.id)};
 /* شو ناقص لترحيل مباشر؟ (فاضي = جاهزة) */
@@ -7815,12 +7815,12 @@ function dyPost1(d){if(d.st==='p')return 0;if(dyMiss(d)||dyNeedFull(d))return 0;
 async function dyForm(k,d){d=d||{};const T=TY[k],accs=S.accounts.filter(a=>!a.closed),ppl=dyPeople(),cs=cfgS().currencies;
   const last=dyCfg().last||{},accO=typeof dyAccO==='function'?dyAccO():[{v:'',l:'— اختار —'},...accs.map(a=>({v:a.id,l:accLabel(a)+' ('+a.cur+')'}))],pplO=[{v:'',l:'— اختار —'},...ppl.map(p=>({v:p.id,l:p.name}))];
   const F=[{k:'amt',l:'المبلغ',t:'number',req:1,v:d.amt||''}];
-  if(T.f)F.push({k:'src',l:T.f==='acct'?'من وين؟ (الحساب أو الكاش)':'من مين؟',t:'select',o:T.f==='acct'?accO:pplO,v:d.src??(T.f==='acct'?(typeof dyDef==='function'&&dyDef())||last.src||'':'')});
-  if(T.t)F.push({k:'dst',l:T.t==='acct'?'لوين؟ (أي حساب)':'لمين؟',t:'select',o:T.t==='acct'?accO:pplO,v:d.dst??(T.t==='acct'&&k!=='t_acct'?last.dst||'':'')});
+  if(T.f)F.push({k:'src',l:T.f==='acct'?'من وين؟ (الحساب أو الكاش)':'من مين؟',t:'select',o:T.f==='acct'?dyAccO(0,d.src):pplO,v:d.src??(T.f==='acct'?(typeof dyDef==='function'&&dyDef())||last.src||'':'')});
+  if(T.t)F.push({k:'dst',l:T.t==='acct'?'لوين؟ (أي حساب)':'لمين؟',t:'select',o:T.t==='acct'?dyAccO(1):pplO,v:d.dst??(T.t==='acct'&&k!=='t_acct'?last.dst||'':'')});
   if(k==='exp'||k==='inc')F.push({k:'cat',l:k==='exp'?'على شو؟ (البند)':'شو هالدخل؟',t:'select',o:dyCatO(d.cat),v:d.cat||''});
   F.push({k:'desc',l:'تفاصيل (اختياري)',t:'text',v:d.desc||''},{k:'cur',l:'العملة',t:'select',o:[{v:'',l:'عملة الحساب'},...cs.map(c=>({v:c,l:c}))],v:d.id?d.cur:''},{k:'date',l:'التاريخ',t:'date',v:d.date||today()},{k:'note',l:'ملاحظة',t:'text',v:d.note||''});
   const r=await askForm((d.id?'✏️ ':'')+DYK[k][0]+' '+DYK[k][1],F,{ok:d.id?'حفظ التعديل':'سجّل',note:'بتنسجل <b>مسودة</b> باليومية، وما بتأثر على أي رصيد لحد ما ترحّلها.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});
-  if(!r)return null;if(r.cat==='__new'){const n=await askForm('＋ بند جديد',[{k:'c',l:'اسم البند',t:'text',req:1,v:''}]);r.cat=n?norm(n.c):'';if(r.cat)learn('cats',r.cat)}const a=dyAcc(r.src)||dyAcc(r.dst);const cur=r.cur||(a?a.cur:(d.cur||cs[0]));
+  if(!r)return null;if(r.src==='__more')r.src=await dyMore(r.src);if(r.cat==='__new'){const n=await askForm('＋ بند جديد',[{k:'c',l:'اسم البند',t:'text',req:1,v:''}]);r.cat=n?norm(n.c):'';if(r.cat)learn('cats',r.cat)}const a=dyAcc(r.src)||dyAcc(r.dst);const cur=r.cur||(a?a.cur:(d.cur||cs[0]));
   const o=Object.assign(d,{k,amt:num(r.amt),src:r.src||'',dst:r.dst||'',cat:norm(r.cat||''),desc:r.desc||'',cur,curSet:!!r.cur,date:r.date||today(),note:r.note||''});
   if(!o.id){o.id=uid();o.tid=uid();o.st='d';o.ts=Date.now();DY().push(o)}
   dyGuess(o);const c=dyCfg();c.last=c.last||{};if(T.f==='acct'&&o.src)c.last.src=o.src;if(T.t==='acct'&&k==='inc'&&o.dst)c.last.dst=o.dst;
@@ -7871,23 +7871,23 @@ A.dyMode=async()=>{const c=dyCfg();const r=await askForm('⚙️ طريقة ال
 const dyAmtS=d=>{const s=d.k==='exp'||d.k==='t_pay'?'neg':d.k==='t_acct'?'mut':'pos';return `<b class="${s}">${fmt(d.amt)} ${esc(d.cur)}</b>`};
 const dyWhat=d=>esc(d.cat||d.desc||DYK[d.k][1])+(d.cat&&d.desc?` <small class="mut">· ${esc(d.desc)}</small>`:'');
 const dyRoute=d=>{const a=dyLegName(d,'f'),b=dyLegName(d,'t');return esc([a,b].filter(Boolean).join(' ← '))||'<span class="neg">بدون حساب</span>'};
-function dyStat(d){if(d.st==='p')return `<span class="dyst dsP">🟢 مرحّلة</span>`;const m=dyMiss(d);if(m)return `<span class="dyst dsX">⚠ ناقص: ${esc(m)}</span>`;if(dyNeedFull(d))return `<span class="dyst dsF">📝 بدها ترحيل مفصّل</span>`;return `<span class="dyst dsD">🟡 مسودة</span>`}
-function dyCard(d){const p=d.st==='p';return `<div class="dyc ${p?'is-p':''}"><div class="dy1"><span class="dyi">${DYK[d.k][0]}</span><div class="dyw"><div>${dyWhat(d)}</div><small class="mut">${esc(d.date)} · ${dyRoute(d)}</small></div><div class="dya">${dyAmtS(d)}</div></div>
-  <div class="dy2">${dyStat(d)}<span class="dyb">${p?`<button class="btn sm sec" onclick="A.dyUnpost('${d.id}')">↩ رجّعها</button>`:`${!dyMiss(d)?`<button class="btn sm" onclick="A.dyPost('${d.id}')">${dyNeedFull(d)?'📝 رحّل بالتفصيل':'✅ رحّل'}</button>`:''}${!dyMiss(d)&&!dyNeedFull(d)?`<button class="btn sm sec" title="افتح نموذج الحركة الكامل" onclick="A.dyFull('${d.id}')">📝</button>`:''}<button class="btn sm sec" onclick="A.dyEdit('${d.id}')">✏️</button><button class="btn sm sec" onclick="A.dyDel('${d.id}')" aria-label="حذف">🗑</button>`}</span></div>${d.note?`<div class="mut dy3">📝 ${esc(d.note)}</div>`:''}</div>`}
+function dyStat(d){if(d.st==='p')return `<span class="jdst dsP">🟢 مرحّلة</span>`;const m=dyMiss(d);if(m)return `<span class="jdst dsX">⚠ ناقص: ${esc(m)}</span>`;if(dyNeedFull(d))return `<span class="jdst dsF">📝 بدها ترحيل مفصّل</span>`;return `<span class="jdst dsD">🟡 مسودة</span>`}
+function dyCard(d){const p=d.st==='p';return `<div class="jdc ${p?'is-p':''}"><div class="jd1"><span class="jdi">${DYK[d.k][0]}</span><div class="jdw"><div>${dyWhat(d)}</div><small class="mut">${esc(d.date)} · ${dyRoute(d)}</small></div><div class="jda">${dyAmtS(d)}</div></div>
+  <div class="jd2">${dyStat(d)}<span class="jdb">${p?`<button class="btn sm sec" onclick="A.dyUnpost('${d.id}')">↩ رجّعها</button>`:`${!dyMiss(d)?`<button class="btn sm" onclick="A.dyPost('${d.id}')">${dyNeedFull(d)?'📝 رحّل بالتفصيل':'✅ رحّل'}</button>`:''}${!dyMiss(d)&&!dyNeedFull(d)?`<button class="btn sm sec" title="افتح نموذج الحركة الكامل" onclick="A.dyFull('${d.id}')">📝</button>`:''}<button class="btn sm sec" onclick="A.dyEdit('${d.id}')">✏️</button><button class="btn sm sec" onclick="A.dyDel('${d.id}')" aria-label="حذف">🗑</button>`}</span></div>${d.note?`<div class="mut jd3">📝 ${esc(d.note)}</div>`:''}</div>`}
 function dyTot(L){const T={};L.forEach(d=>{const x=T[d.cur]=T[d.cur]||{out:0,inn:0,mv:0};if(d.k==='exp'||d.k==='t_pay')x.out+=+d.amt;else if(d.k==='t_acct')x.mv+=+d.amt;else x.inn+=+d.amt});return T}
 R.daily=()=>{if(typeof stPersLocked==='function'&&stPersLocked())return `<section class="panel"><h3>📥 اليومية</h3><div class="mut">🔒 اليومية فيها حركات فلوسك، وهي مقفولة مع «👤 الشؤون الشخصية».</div><div class="row"><button class="btn" onclick="UI.pinAfter=()=>go('daily');go('accounts')">🔓 افتح</button></div></section>`;
   const c=dyCfg(),all=DY(),dr=all.filter(d=>d.st!=='p'),t=today(),L=dySel(),T=dyTot(L),f=ST.dyF||'all',s=ST.dyS||'d';
   const tdOut=groupSum(all.filter(d=>d.date===t&&(d.k==='exp'||d.k==='t_pay')),d=>d.cur,d=>+d.amt);
-  const btn=(k)=>`<button class="dyq" onclick="A.dyNew('${k}')"><span>${DYK[k][0]}</span>${DYK[k][1]}</button>`;
+  const btn=(k)=>`<button class="jdq" onclick="A.dyNew('${k}')"><span>${DYK[k][0]}</span>${DYK[k][1]}</button>`;
   const chip=(v,l,cur,fn)=>`<button class="chip ${cur===v?'on':''}" onclick="${fn}('${v}')">${l}</button>`;
-  return `<section class="panel dyhd"><h3>📥 اليومية <small class="mut">كل حركة فلوس من هون، وبعدين بترحّلها لمكانها</small></h3>
-   <div class="dyqs">${['exp','inc','t_pay','t_recv','t_acct'].map(btn).join('')}<button class="dyq ln" onclick="A.dyLine()"><span>⚡</span>اكتبها بسطر</button></div>
+  return `<section class="panel jdhd"><h3>📥 اليومية <small class="mut">كل حركة فلوس من هون، وبعدين بترحّلها لمكانها</small></h3>
+   <div class="jdqs">${['exp','inc','t_pay','t_recv','t_acct'].map(btn).join('')}<button class="jdq ln" onclick="A.dyLine()"><span>⚡</span>اكتبها بسطر</button></div>
    ${kp([['💸 صرفت اليوم',Object.keys(tdOut).map(k=>fmt(tdOut[k])+' '+k).join(' · ')||'0'],['🟡 مسودات مستنية',dr.length],['⚙️ الترحيل',c.mode==='now'?'فوري':'يدوي']])}</section>
-  <section class="panel"><div class="dyfl">${chip('today','اليوم',f,'A.dyF')}${chip('week','هالأسبوع',f,'A.dyF')}${chip('month','هالشهر',f,'A.dyF')}${chip('all','الكل',f,'A.dyF')}<button class="chip ${f==='custom'?'on':''}" onclick="A.dyCustom()">📅 ${f==='custom'?esc(ST.dyA+' ← '+ST.dyB):'فترة'}</button>
+  <section class="panel"><div class="jdfl">${chip('today','اليوم',f,'A.dyF')}${chip('week','هالأسبوع',f,'A.dyF')}${chip('month','هالشهر',f,'A.dyF')}${chip('all','الكل',f,'A.dyF')}<button class="chip ${f==='custom'?'on':''}" onclick="A.dyCustom()">📅 ${f==='custom'?esc(ST.dyA+' ← '+ST.dyB):'فترة'}</button>
      <span class="sep"></span>${chip('d','🟡 غير مرحّل',s,'A.dyS')}${chip('p','🟢 مرحّل',s,'A.dyS')}${chip('all','الكل',s,'A.dyS')}</div>
-   <div class="row dyact">${s!=='p'&&L.some(d=>d.st!=='p')?`<button class="btn" onclick="A.dyPostAll()">✅ رحّل الكل (${L.filter(d=>d.st!=='p'&&!dyMiss(d)&&!dyNeedFull(d)).length})</button>`:''}<button class="btn sec" onclick="A.dyRep()">🖨 تقرير</button><button class="btn sec" onclick="A.dyMode()">⚙️ طريقة الترحيل</button></div>
-   ${Object.keys(T).length?`<div class="mut dysum">${Object.keys(T).map(k=>`<b>${k}</b>: صرف ${fmt(T[k].out)} · قبض ${fmt(T[k].inn)}${T[k].mv?` · تحويلات ${fmt(T[k].mv)}`:''}`).join(' &nbsp;|&nbsp; ')}</div>`:''}
-   <div class="dyl">${L.map(dyCard).join('')||`<div class="mut" style="text-align:center;padding:24px">${s==='p'?'ما في حركات مرحّلة بهالفترة.':'ما في مسودات. سجّل أول حركة من الأزرار فوق.'}</div>`}</div></section>`};
+   <div class="row jdact">${s!=='p'&&L.some(d=>d.st!=='p')?`<button class="btn" onclick="A.dyPostAll()">✅ رحّل الكل (${L.filter(d=>d.st!=='p'&&!dyMiss(d)&&!dyNeedFull(d)).length})</button>`:''}<button class="btn sec" onclick="A.dyRep()">🖨 تقرير</button><button class="btn sec" onclick="A.dyMode()">⚙️ طريقة الترحيل</button></div>
+   ${Object.keys(T).length?`<div class="mut jdsum">${Object.keys(T).map(k=>`<b>${k}</b>: صرف ${fmt(T[k].out)} · قبض ${fmt(T[k].inn)}${T[k].mv?` · تحويلات ${fmt(T[k].mv)}`:''}`).join(' &nbsp;|&nbsp; ')}</div>`:''}
+   <div class="jdl">${L.map(dyCard).join('')||`<div class="mut" style="text-align:center;padding:24px">${s==='p'?'ما في حركات مرحّلة بهالفترة.':'ما في مسودات. سجّل أول حركة من الأزرار فوق.'}</div>`}</div></section>`};
 /* 🖨 تقرير المرحّل / غير المرحّل */
 A.dyRep=async()=>{const r=await askForm('🖨 تقرير اليومية',[{k:'s',l:'الحالة',t:'select',o:[{v:'d',l:'🟡 غير المرحّل بس'},{v:'p',l:'🟢 المرحّل بس'},{v:'all',l:'الكل (مع الحالة)'}],v:ST.dyS||'d'},
   {k:'a',l:'من',t:'date',v:dyRange()[0]==='0000'?'':dyRange()[0]},{k:'b',l:'لغاية',t:'date',v:dyRange()[1]==='9999'?today():dyRange()[1]},
@@ -7911,21 +7911,21 @@ function dySync(){if(!S||!S.daily)return;const ids=new Set(S.tx.map(t=>t.id));S.
 /* القائمة + زر بالرئيسية */
 {PAGES.splice(1,0,['daily','📥 اليومية']);const g=NAVG[0];if(g&&!g[1].includes('daily'))g[1].splice(1,0,'daily')}
 {const o=R.dash;R.dash=(...a)=>{const h=o(...a);if(typeof stPersLocked==='function'&&stPersLocked())return h;const n=DY().filter(d=>d.st!=='p').length;
-  return `<div class="dydash"><button class="btn" onclick="go('daily')">📥 اليومية${n?` <span class="bdg">${n} مسودة</span>`:''}</button><button class="btn sec" onclick="A.dyNew('exp')">🧾 صرفت</button><button class="btn sec" onclick="A.dyLine()">⚡ بسطر</button></div>`+h}}
+  return `<div class="jddash"><button class="btn" onclick="go('daily')">📥 اليومية${n?` <span class="bdg">${n} مسودة</span>`:''}</button><button class="btn sec" onclick="A.dyNew('exp')">🧾 صرفت</button><button class="btn sec" onclick="A.dyLine()">⚡ بسطر</button></div>`+h}}
 {const st=document.createElement('style');st.textContent=`
-.dyqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;margin:8px 0 12px}
-.dyq{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border:1px solid var(--line,#ddd);border-radius:14px;background:var(--card,#fff);font:inherit;font-weight:600;cursor:pointer;min-height:76px}
-.dyq span{font-size:26px}.dyq:active{transform:scale(.97)}.dyq.ln{border-style:dashed}
-.dyfl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.dyfl .sep{flex:0 0 12px}
-.dyact{margin:10px 0}.dysum{margin:6px 0 10px}
-.dyl{display:flex;flex-direction:column;gap:8px}
-.dyc{border:1px solid var(--line,#ddd);border-radius:12px;padding:10px 12px;background:var(--card,#fff)}.dyc.is-p{opacity:.8}
-.dy1{display:flex;gap:10px;align-items:center}.dyi{font-size:22px}.dyw{flex:1;min-width:0}.dyw>div{font-weight:600;background:none}.dyw{background:none}.dya{white-space:nowrap;font-size:1.05em}
-.dy2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}.dyb{display:flex;gap:6px;flex-wrap:wrap}
-.dy3{margin-top:6px;font-size:.9em}
-.dyst{font-size:.85em;padding:2px 8px;border-radius:20px}.dyst.dsP{background:#e6f6ec;color:#17773f}.dyst.dsD{background:#fff6dc;color:#8a6200}.dyst.dsX{background:#fde8e8;color:#a32020}.dyst.dsF{background:#e9f0ff;color:#2a56b8}
-.dmsg{white-space:pre-line}.dydash{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.dydash .bdg{background:#fff;color:#c0392b;border-radius:20px;padding:0 7px;margin-inline-start:6px;font-size:.85em}
-@media(max-width:600px){.dyqs{grid-template-columns:repeat(3,1fr)}.dyq{min-height:70px;font-size:.9em;padding:10px 4px}.dyb .btn{padding:6px 10px}}`;document.head.appendChild(st)}
+.jdqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;margin:8px 0 12px}
+.jdq{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border:1px solid var(--line,#ddd);border-radius:14px;background:var(--card,#fff);font:inherit;font-weight:600;cursor:pointer;min-height:76px}
+.jdq span{font-size:26px}.jdq:active{transform:scale(.97)}.jdq.ln{border-style:dashed}
+.jdfl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.jdfl .sep{flex:0 0 12px}
+.jdact{margin:10px 0}.jdsum{margin:6px 0 10px}
+.jdl{display:flex;flex-direction:column;gap:8px}
+.jdc{border:1px solid var(--line,#ddd);border-radius:12px;padding:10px 12px;background:var(--card,#fff)}.jdc.is-p{opacity:.8}
+.jd1{display:flex;gap:10px;align-items:center}.jdi{font-size:22px}.jdw{flex:1;min-width:0}.jdw>div{font-weight:600;background:none}.jdw{background:none}.jda{white-space:nowrap;font-size:1.05em}
+.jd2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}.jdb{display:flex;gap:6px;flex-wrap:wrap}
+.jd3{margin-top:6px;font-size:.9em}
+.jdst{font-size:.85em;padding:2px 8px;border-radius:20px}.jdst.dsP{background:rgba(34,165,101,.15);color:#22a565}.jdst.dsD{background:rgba(230,162,60,.18);color:#c98a1c}.jdst.dsX{background:rgba(220,60,60,.15);color:#e05555}.jdst.dsF{background:rgba(79,140,255,.15);color:#4f8cff}
+.dmsg{white-space:pre-line}.jddash{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.jddash .bdg{background:#c0392b;color:#fff;border-radius:20px;padding:0 7px;margin-inline-start:6px;font-size:.85em}
+@media(max-width:600px){.jdqs{grid-template-columns:repeat(3,1fr)}.jdq{min-height:70px;font-size:.9em;padding:10px 4px}.jdb .btn{padding:6px 10px}}`;document.head.appendChild(st)}
 /* ========= 📥 L203: اليومية — المرحلة 2 ========= */
 /* 🧠 اقتراح الحساب: بيتعلّم أي حساب بتستعمل لكل بند، وإذا ما اخترت حساب بيختاره لحاله */
 function dyLearn(d){if(!d.cat)return;const T=TY[d.k];if(!T)return;const c=dyCfg();c.map=c.map||{};const k=nz(d.cat);
@@ -7945,7 +7945,7 @@ A.dyHb=async()=>{if(!S.accounts.length)return info('أضف حساب واحد ع�
   const accs=S.accounts.filter(a=>!a.closed),last=dyCfg().last||{};
   const r=await askForm('🏗 دفعة للبناء',[{k:'amt',l:'المبلغ',t:'number',req:1,v:''},{k:'dst',l:'لمين؟ (صنايعي أو مورّد)',t:'select',o:[{v:'',l:'— اختار —'},...ppl.map(p=>({v:p.id,l:p.name}))],v:''},
     {k:'src',l:'من وين؟',t:'select',o:dyAccO(),v:dyDef()||last.src||''},{k:'desc',l:'تفاصيل',t:'text',v:''},{k:'date',l:'التاريخ',t:'date',v:today()}],
-    {ok:'سجّل',note:'بتنسجل مسودة. لما ترحّلها بيفتح نموذج الحركة الكامل، وبتنسجل بالحبايل كمان.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});if(!r)return;
+    {ok:'سجّل',note:'بتنسجل مسودة. لما ترحّلها بيفتح نموذج الحركة الكامل، وبتنسجل بالحبايل كمان.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});if(!r)return;if(r.src==='__more')r.src=await dyMore(r.src);
   const a=dyAcc(r.src);DY().push({id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'t_pay',hb:1,amt:num(r.amt),src:r.src,dst:r.dst,cat:'',desc:r.desc||'',cur:a?a.cur:(cfgS().currencies||[])[0],date:r.date||today(),note:''});save();render();toast('✓ انسجلت مسودة للبناء')};
 /* 📊 ملخص الأسبوع (من اليومية، مرحّل وغير مرحّل) */
 function dyWeek(){const[a,b]=(()=>{const t=today(),d=new Date(t);d.setDate(d.getDate()-((d.getDay()+1)%7));return[d.toISOString().slice(0,10),t]})();
@@ -7954,32 +7954,32 @@ function dyWeek(){const[a,b]=(()=>{const t=today(),d=new Date(t);d.setDate(d.get
   return{n:L.length,out,inn,top:Object.entries(C).sort((x,y)=>y[1]-x[1]).slice(0,3)}}
 /* ربط بالواجهة */
 {const oc=dyCard;dyCard=function(d){let h=oc(d);const n=dyAttN(d);
-  if(d.hb)h=h.replace(`<span class="dyi">${DYK[d.k][0]}</span>`,'<span class="dyi">🏗</span>');
+  if(d.hb)h=h.replace(`<span class="jdi">${DYK[d.k][0]}</span>`,'<span class="jdi">🏗</span>');
   const extra=`${n?`<button class="btn sm sec" onclick="A.dyAtt('${d.id}')">📎 ${n}</button>`:''}${d.st!=='p'?`<button class="btn sm sec" title="صورة الفاتورة" onclick="A.dyCam('${d.id}')">📷</button>`:''}`;
-  h=h.replace('<span class="dyb">','<span class="dyb">'+extra);
-  if(d.guess&&d.st!=='p')h=h.replace('<div class="dy2">','<div class="mut dy3">🧠 اخترت الحساب حسب آخر مرة صرفت على هالبند — عدّله إذا مش صح</div><div class="dy2">');return h}}
-{const o=R.daily;R.daily=(...a)=>{let h=o(...a);if(dyHbOn())h=h.replace('<button class="dyq ln"',`<button class="dyq" onclick="A.dyHb()"><span>🏗</span>للبناء</button><button class="dyq ln"`);
-  if(!h.includes('dyhd'))return h;const w=dyWeek();
-  return h.replace('</section>',`<div class="dywk"><b>📊 هالأسبوع</b> · ${w.n} حركة · <span class="neg">صرفت ${fmt(Math.round(w.out))} AED</span> · <span class="pos">قبضت ${fmt(Math.round(w.inn))} AED</span>${w.top.length?`<br><small class="mut">أكثر بنود: ${w.top.map(([c,v])=>esc(c)+' '+fmt(Math.round(v))).join(' · ')}</small>`:''}</div></section>`)}}
-{const o=R.dash;R.dash=(...a)=>{let h=o(...a);if(!h.includes('class="dydash"'))return h;const w=dyWeek();if(!w.n)return h;
-  return h.replace('</div>',`<span class="dywk2">📊 هالأسبوع: <b class="neg">${fmt(Math.round(w.out))}</b> صرف · <b class="pos">${fmt(Math.round(w.inn))}</b> قبض (AED)</span></div>`)}}
-{const st=document.createElement('style');st.textContent=`.dywk{margin-top:10px;padding:8px 12px;border-radius:10px;background:var(--soft,#f6f7f9);line-height:1.8}.dywk2{align-self:center;font-size:.9em}`;document.head.appendChild(st)}
+  h=h.replace('<span class="jdb">','<span class="jdb">'+extra);
+  if(d.guess&&d.st!=='p')h=h.replace('<div class="jd2">','<div class="mut jd3">🧠 اخترت الحساب حسب آخر مرة صرفت على هالبند — عدّله إذا مش صح</div><div class="jd2">');return h}}
+{const o=R.daily;R.daily=(...a)=>{let h=o(...a);if(dyHbOn())h=h.replace('<button class="jdq ln"',`<button class="jdq" onclick="A.dyHb()"><span>🏗</span>للبناء</button><button class="jdq ln"`);
+  if(!h.includes('jdhd'))return h;const w=dyWeek();
+  return h.replace('</section>',`<div class="jdwk"><b>📊 هالأسبوع</b> · ${w.n} حركة · <span class="neg">صرفت ${fmt(Math.round(w.out))} AED</span> · <span class="pos">قبضت ${fmt(Math.round(w.inn))} AED</span>${w.top.length?`<br><small class="mut">أكثر بنود: ${w.top.map(([c,v])=>esc(c)+' '+fmt(Math.round(v))).join(' · ')}</small>`:''}</div></section>`)}}
+{const o=R.dash;R.dash=(...a)=>{let h=o(...a);if(!h.includes('class="jddash"'))return h;const w=dyWeek();if(!w.n)return h;
+  return h.replace('</div>',`<span class="jdwk2">📊 هالأسبوع: <b class="neg">${fmt(Math.round(w.out))}</b> صرف · <b class="pos">${fmt(Math.round(w.inn))}</b> قبض (AED)</span></div>`)}}
+{const st=document.createElement('style');st.textContent=`.jdwk{margin-top:10px;padding:8px 12px;border-radius:10px;background:rgba(127,127,127,.12);line-height:1.8}.jdwk2{align-self:center;font-size:.9em}`;document.head.appendChild(st)}
 /* 🌍 L203: مصدر الصرف حسب الدولة + حساب افتراضي لكل دولة (متل الكاش) */
 const dyCtrys=()=>[...new Set(S.accounts.filter(a=>!a.closed).map(a=>a.country).filter(Boolean))];
-const dyCtry=()=>{const c=dyCfg(),L=dyCtrys();if(!L.includes(c.ctry))c.ctry=L[0]||'';return c.ctry};
+const dyCtry=()=>{const c=dyCfg(),L=dyCtrys();if(!L.includes(c.ctry))c.ctry=L.find(x=>/UAE|Emirat|الإمارات/i.test(x))||L[0]||'';return c.ctry};
 const dyIsCash=a=>/نقد|كاش|cash/i.test((a.bank||'')+' '+(a.name||''))||a.type==='cash';
 const dyDef=c=>{const id=((dyCfg().def||{})[c||dyCtry()]);return dyAcc(id)?id:''};
 /* ترتيب الحسابات: دولة اليومية أول، والكاش أول، وكل حساب عليه علم دولته */
-function dyAccO(){const c=dyCtry(),L=S.accounts.filter(a=>!a.closed).slice().sort((x,y)=>(x.country===c?0:1)-(y.country===c?0:1)||String(x.country).localeCompare(String(y.country))||(dyIsCash(x)?0:1)-(dyIsCash(y)?0:1));
-  return[{v:'',l:'— اختار —'},...L.map(a=>({v:a.id,l:(a.country?ctry(a.country)+' · ':'')+(dyIsCash(a)?'💵 ':'')+accLabel(a)+' ('+a.cur+')'}))]}
+function dyAccO(all,keep){const c=dyCtry(),L=S.accounts.filter(a=>!a.closed&&(all||!c||a.country===c||a.id===keep)).slice().sort((x,y)=>(x.country===c?0:1)-(y.country===c?0:1)||String(x.country).localeCompare(String(y.country))||(dyIsCash(x)?0:1)-(dyIsCash(y)?0:1));
+  return[{v:'',l:'— اختار —'},...L.map(a=>({v:a.id,l:(a.country?ctry(a.country)+' · ':'')+(dyIsCash(a)?'💵 ':'')+accLabel(a)+' ('+a.cur+')'})),...(!all&&S.accounts.some(a=>!a.closed&&a.country!==c)?[{v:'__more',l:'🌍 مصدر من دولة تانية…'}]:[])]}
 A.dyCtry=c=>{dyCfg().ctry=c;save();render()};
 A.dyDefs=async()=>{const L=dyCtrys();if(!L.length)return info('ما في حسابات.');const d=dyCfg();d.def=d.def||{};
   const r=await askForm('🌍 الحساب الافتراضي لكل دولة',L.map(c=>({k:c,l:ctry(c),t:'select',o:[{v:'',l:'— بدون (آخر حساب استعملته) —'},...S.accounts.filter(a=>!a.closed&&a.country===c).sort((x,y)=>(dyIsCash(x)?0:1)-(dyIsCash(y)?0:1)).map(a=>({v:a.id,l:(dyIsCash(a)?'💵 ':'')+accLabel(a)+' ('+a.cur+')'}))],v:d.def[c]||''})),
     {note:'لما تكون بهالدولة وتسجّل «صرفت»، الحساب هاد بيطلع مختار لحاله. الأفضل تختار الكاش.'});if(!r)return;L.forEach(c=>{d.def[c]=r[c]||''});save();render();toast('✓ انحفظ')};
-{const o=R.daily;R.daily=(...a)=>{let h=o(...a);const L=dyCtrys();if(!h.includes('dyhd'))return h;const cur=dyCtry(),df=dyDef(cur),a2=dyAcc(df);
-  const bar=`<div class="dyct">${L.length>1?L.map(c=>`<button class="chip ${c===cur?'on':''}" onclick="A.dyCtry('${c}')">${flag(c)} ${esc(ctry(c))}</button>`).join(''):''}<button class="chip" onclick="A.dyDefs()">💵 الافتراضي: ${a2?esc(accLabel(a2)):'ما اخترت'}</button></div>`;
-  return h.replace('<div class="dyqs">',bar+'<div class="dyqs">')}}
-{const st=document.createElement('style');st.textContent=`.dyct{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}`;document.head.appendChild(st)}
+{const o=R.daily;R.daily=(...a)=>{let h=o(...a);const L=dyCtrys();if(!h.includes('jdhd'))return h;const cur=dyCtry(),df=dyDef(cur),a2=dyAcc(df);
+  const bar=`<div class="jdct">${L.length>1?L.map(c=>`<button class="chip ${c===cur?'on':''}" onclick="A.dyCtry('${c}')">${flag(c)} ${esc(ctry(c))}</button>`).join(''):''}<button class="chip" onclick="A.dyDefs()">💵 الافتراضي: ${a2?esc(accLabel(a2)):'ما اخترت'}</button></div>`;
+  return h.replace('<div class="jdqs">',bar+'<div class="jdqs">')}}
+{const st=document.createElement('style');st.textContent=`.jdct{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}`;document.head.appendChild(st)}
 
 /* 📂 البنود: كل بنود المصاريف (الأكثر استعمالاً أول) + بند جديد */
 function dyCatO(cur){const n={};S.tx.forEach(t=>{if(t.cat)n[t.cat]=(n[t.cat]||0)+1});DY().forEach(d=>{if(d.cat)n[d.cat]=(n[d.cat]||0)+1});
@@ -7996,7 +7996,7 @@ A.dyFam=async()=>{const M=members();if(!M.length)return info('ما في أفرا
   const r=await askForm('👨‍👩‍👧 مصروف على فرد',[{k:'amt',l:'المبلغ',t:'number',req:1,v:''},{k:'mem',l:'على مين؟',t:'select',o:M.map(p=>({v:p.id,l:p.name})),v:ST.dyMem||M[0].id},
     {k:'src',l:'من وين؟',t:'select',o:dyAccO(),v:dyDef()||(dyCfg().last||{}).src||''},{k:'cat',l:'على شو؟ (البند)',t:'select',o:dyCatO(''),v:''},{k:'desc',l:'تفاصيل',t:'text',v:''},{k:'date',l:'التاريخ',t:'date',v:today()}],
     {ok:'سجّل',note:'بتنسجل مسودة، وبعد الترحيل بتطلع بمصاريف هالفرد.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});if(!r)return;
-  if(r.cat==='__new'){const n=await askForm('＋ بند جديد',[{k:'c',l:'اسم البند',t:'text',req:1,v:''}]);r.cat=n?norm(n.c):'';if(r.cat)learn('cats',r.cat)}
+  if(r.src==='__more')r.src=await dyMore(r.src);if(r.cat==='__new'){const n=await askForm('＋ بند جديد',[{k:'c',l:'اسم البند',t:'text',req:1,v:''}]);r.cat=n?norm(n.c):'';if(r.cat)learn('cats',r.cat)}
   ST.dyMem=r.mem;const a=dyAcc(r.src);const o={id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'exp',mem:r.mem,amt:num(r.amt),src:r.src,dst:'',cat:r.cat||'',desc:r.desc||'',cur:a?a.cur:(cfgS().currencies||[])[0],date:r.date||today(),note:''};
   DY().push(o);if(dyCfg().mode==='now'&&dyPost1(o)){save();render();return toast('✓ انسجلت وترحّلت')}save();render();toast('✓ انسجلت مسودة على '+pName(r.mem))};
 /* السفرة: مصروف على سفرة (بيطلع بتقرير السفرة) */
@@ -8004,23 +8004,27 @@ A.dyTrip=async()=>{const L=dyTrips();if(!L.length)return info('ما في سفر�
   const r=await askForm('✈️ مصروف سفرة',[{k:'amt',l:'المبلغ',t:'number',req:1,v:''},{k:'trip',l:'أي سفرة؟',t:'select',o:L.map(x=>({v:x.id,l:(x.name||'سفرة')+(x.from?' ('+x.from+')':'')})),v:(cur||L[0]).id},
     {k:'src',l:'من وين؟',t:'select',o:dyAccO(),v:dyDef()||(dyCfg().last||{}).src||''},{k:'cat',l:'على شو؟',t:'select',o:dyCatO(''),v:''},{k:'desc',l:'تفاصيل',t:'text',v:''},{k:'date',l:'التاريخ',t:'date',v:today()}],
     {ok:'سجّل',note:'بتنسجل مسودة، وبعد الترحيل بتنحسب على السفرة.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});if(!r)return;
-  if(r.cat==='__new'){const n=await askForm('＋ بند جديد',[{k:'c',l:'اسم البند',t:'text',req:1,v:''}]);r.cat=n?norm(n.c):'';if(r.cat)learn('cats',r.cat)}
+  if(r.src==='__more')r.src=await dyMore(r.src);if(r.cat==='__new'){const n=await askForm('＋ بند جديد',[{k:'c',l:'اسم البند',t:'text',req:1,v:''}]);r.cat=n?norm(n.c):'';if(r.cat)learn('cats',r.cat)}
   const a=dyAcc(r.src);const o={id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'exp',trip:r.trip,amt:num(r.amt),src:r.src,dst:'',cat:r.cat||'',desc:r.desc||'',cur:a?a.cur:(cfgS().currencies||[])[0],date:r.date||today(),note:''};
   DY().push(o);if(dyCfg().mode==='now'&&dyPost1(o)){save();render();return toast('✓ انسجلت وترحّلت')}save();render();toast('✓ انسجلت مسودة على السفرة')};
 /* الشاشة: مربعات الأقسام فوق، والأزرار حسب القسم، والقائمة بتتفلتر بالقسم */
-{const o=R.daily;R.daily=(...a)=>{let h=o(...a);if(!h.includes('dyhd'))return h;const sec=ST.dySec||'me',n=k=>DY().filter(d=>d.st!=='p'&&dySecOf(d)===k).length;
-  const tiles=`<div class="dysec">${DYSEC.map(([k,ic,l])=>`<button class="dyt ${sec===k?'on':''}" onclick="A.dySec('${k}')"><span>${ic}</span>${l}${n(k)?`<i>${n(k)}</i>`:''}</button>`).join('')}<button class="dyt ${sec==='all'?'on':''}" onclick="A.dySec('all')"><span>📋</span>الكل</button></div>`;
-  const i=h.indexOf('<div class="dyqs">'),j=h.indexOf('</div>',h.indexOf('dyq ln',i))+6;let qs=h.slice(i,j);
-  if(sec==='fam')qs=`<div class="dyqs"><button class="dyq" onclick="A.dyFam()"><span>👨‍👩‍👧</span>مصروف على فرد</button><button class="dyq" onclick="A.dyNew('t_pay')"><span>💸</span>أعطيت فرد</button></div>`;
-  else if(sec==='trip')qs=`<div class="dyqs"><button class="dyq" onclick="A.dyTrip()"><span>✈️</span>مصروف سفرة</button></div>`;
-  else if(sec==='hb')qs=dyHbOn()?`<div class="dyqs"><button class="dyq" onclick="A.dyHb()"><span>🏗</span>دفعة لصنايعي أو مورّد</button></div>`:`<div class="note">🏗 الحبايل مش مربوطة بالموقع، فما بتقدر تسجّل دفعات البناء من هون. اربطها من «🛠 الإعدادات».</div>`;
-  else qs=qs.replace(/<button class="dyq" onclick="A\.dyHb\(\)">.*?<\/button>/,'');
+{const o=R.daily;R.daily=(...a)=>{let h=o(...a);if(!h.includes('jdhd'))return h;const sec=ST.dySec||'me',n=k=>DY().filter(d=>d.st!=='p'&&dySecOf(d)===k).length;
+  const tiles=`<div class="jdsec">${DYSEC.map(([k,ic,l])=>`<button class="jdt ${sec===k?'on':''}" onclick="A.dySec('${k}')"><span>${ic}</span>${l}${n(k)?`<i>${n(k)}</i>`:''}</button>`).join('')}<button class="jdt ${sec==='all'?'on':''}" onclick="A.dySec('all')"><span>📋</span>الكل</button></div>`;
+  const i=h.indexOf('<div class="jdqs">'),j=h.indexOf('</div>',h.indexOf('jdq ln',i))+6;let qs=h.slice(i,j);
+  if(sec==='fam')qs=`<div class="jdqs"><button class="jdq" onclick="A.dyFam()"><span>👨‍👩‍👧</span>مصروف على فرد</button><button class="jdq" onclick="A.dyFamPay()"><span>💸</span>أعطيت فرد</button></div>`;
+  else if(sec==='trip')qs=`<div class="jdqs"><button class="jdq" onclick="A.dyTrip()"><span>✈️</span>مصروف سفرة</button></div>`;
+  else if(sec==='hb')qs=dyHbOn()?`<div class="jdqs"><button class="jdq" onclick="A.dyHb()"><span>🏗</span>دفعة لصنايعي أو مورّد</button></div>`:`<div class="note">🏗 الحبايل مش مربوطة بالموقع، فما بتقدر تسجّل دفعات البناء من هون. اربطها من «🛠 الإعدادات».</div>`;
+  else qs=qs.replace(/<button class="jdq" onclick="A\.dyHb\(\)">.*?<\/button>/,'');
   return h.slice(0,i)+tiles+qs+h.slice(j)}}
 {const st=document.createElement('style');st.textContent=`
-.dysec{display:grid;width:100%;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0 4px}
-.dyt{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--card,#fff);font:inherit;font-size:.85em;font-weight:600;cursor:pointer;color:inherit}
-.dyt span{font-size:22px}.dyt.on{border-color:var(--acc,#7a1f3d);box-shadow:0 0 0 2px var(--acc,#7a1f3d) inset}
-.dyt i{position:absolute;top:2px;inset-inline-end:4px;font-style:normal;background:#c0392b;color:#fff;border-radius:10px;padding:0 5px;font-size:.75em}`;document.head.appendChild(st)}
+.jdsec{display:grid;width:100%;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0 4px}
+.jdt{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--card,#fff);font:inherit;font-size:.85em;font-weight:600;cursor:pointer;color:inherit}
+.jdt span{font-size:22px}.jdt.on{border-color:var(--acc,#7a1f3d);box-shadow:0 0 0 2px var(--acc,#7a1f3d) inset}
+.jdt i{position:absolute;top:2px;inset-inline-end:4px;font-style:normal;background:#c0392b;color:#fff;border-radius:10px;padding:0 5px;font-size:.75em}`;document.head.appendChild(st)}
+
+/* 🌍 L205: «مصدر من دولة تانية…» بيفتح كل الحسابات */
+async function dyMore(v){if(v!=='__more')return v;const r=await askForm('🌍 اختار المصدر',[{k:'a',l:'كل الحسابات (حسب الدولة)',t:'select',o:dyAccO(1),v:''}],{ok:'اختار'});return r&&r.a!=='__more'?r.a:''}
+A.dyFamPay=async()=>{UI.dyFamOnly=1;try{await A.dyNew('t_pay')}finally{UI.dyFamOnly=0}};
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -8339,7 +8343,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L204';
+const APP_VER='L205';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
