@@ -7756,6 +7756,19 @@ async function piReadFile(f){if(/\.(csv|txt|tsv)$/i.test(f.name)){const t=await 
 function piAddFile(){setTimeout(()=>{const ta=$('#f_txt');if(!ta||$('#pi_file'))return;ta.insertAdjacentHTML('beforebegin',`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 6px"><label class="btn sm" style="cursor:pointer">📁 ارفع ملف إكسل<input type="file" id="pi_file" accept=".xlsx,.xls,.xlsm,.csv,.txt" style="display:none"></label><small class="mut" id="pi_fst">أو الصق الصفوف تحت</small></div>`);
   $('#pi_file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const st=$('#pi_fst');st.textContent='⏳ عم نقرأ الملف…';try{const t=await piReadFile(f),n=piParse(t).R.length;ta.value=t;st.textContent=n?`✓ ${f.name}: ${n} صف جاهز — اضغط حفظ`:'ما لقينا صفوف فيها تاريخ ومبلغ بهالملف';}catch(err){st.textContent='ما قدرنا نقرأ الملف: '+(err.message||err)}}},80)}
 {const a=A.sfImp,b=A.pxImp;A.sfImp=(...x)=>{a(...x);piAddFile()};A.pxImp=(...x)=>{b(...x);piAddFile()}}
+/* 🧩 L197: منع التكرار بالخزنة — وقت الاستيراد بيتجاهل الحركات الموجودة أصلاً، وزر «🧩 المكرر» بالصفحة بيشيل النسخ الزيادة */
+const sfKey=m=>[m.page,m.type,m.date,(+m.amt||0).toFixed(2),String(m.desc||'').trim()].join('|');
+function sfDups(pid){const g={};SAFE().moves.filter(m=>m.page===pid).forEach(m=>{(g[sfKey(m)]=g[sfKey(m)]||[]).push(m)});return Object.values(g).filter(a=>a.length>1)}
+A.sfDupFix=async()=>{const s=SAFE(),p=sfPage(ST.sfp),D=sfDups(p.id);if(!D.length)return info('ما في حركات مكررة بصفحة «'+p.name+'» ✓');
+  const extra=D.reduce((n,a)=>n+a.length-1,0);
+  if(!(await ask(`بصفحة «${p.name}» في ${D.length} حركة إلها نسخ مكررة (نفس التاريخ والنوع والمبلغ والبيان)، يعني ${extra} نسخة زيادة.\nأمثلة:\n${D.slice(0,6).map(a=>'• '+a[0].date+' · '+(a[0].desc||'')+' · '+fmt(a[0].amt)+' ×'+a.length).join('\n')}\n\nبنخلّي نسخة وحدة من كل وحدة ومنشيل الباقي. إذا في حركتين حقيقيتين متطابقتين، رجّعها بزر التراجع.`,{title:'🧩 الحركات المكررة',ok:'شيل الزيادة'})))return;
+  const snap=JSON.stringify(s),kill=new Set();D.forEach(a=>a.slice(1).forEach(m=>kill.add(m.id)));s.moves=s.moves.filter(m=>!kill.has(m.id));save();render();toast('✓ انشالت '+kill.size+' نسخة مكررة',()=>{S.safe=JSON.parse(snap);save();render()})};
+{const o=A.sfImpGo;A.sfImpGo=async()=>{const U=UI.sfi;if(U&&U.pg&&U.pg!=='new'){const have=new Set(SAFE().moves.filter(m=>m.page===U.pg).map(sfKey)),{R}=piParse(U.txt);let n=0;
+    const keep=R.filter(r=>{const k=[['out',r.dr],['in',r.cr]].filter(x=>x[1]>0).every(([t,a])=>have.has(sfKey({page:U.pg,type:t,date:r.d,amt:a,desc:r.desc})));if(k)n++;return !k});
+    if(n){if(!keep.length){UI.sfi=null;return info('كل الصفوف موجودة أصلاً بهالصفحة، ما انضاف شي ✓')}
+      const rows=U.txt.split(/\r?\n/).filter(l=>{const p=piParse(l).R[0];return !p||keep.some(r=>r.d===p.d&&r.dr===p.dr&&r.cr===p.cr&&r.desc===p.desc)});U.txt=rows.join('\n');toast(n+' صف موجود أصلاً، تجاهلناه')}}
+  return o()}}
+{const o=R.safe;R.safe=(...a)=>{const h=o(...a),p=sfPage(ST.sfp),n=sfDups(p.id).length;return h.replace('<button class="btn sec sm" type="button" onclick="A.sfImp()">','<button class="btn sec sm '+(n?'red':'')+'" type="button" onclick="A.sfDupFix()">🧩 المكرر'+(n?' ('+n+')':'')+'</button><button class="btn sec sm" type="button" onclick="A.sfImp()">')}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -8074,7 +8087,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L196';
+const APP_VER='L197';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
