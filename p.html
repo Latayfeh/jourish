@@ -7775,6 +7775,21 @@ A.sfDupFix=async()=>{const s=SAFE(),p=sfPage(ST.sfp),D=sfDups(p.id);if(!D.length
 const sfForg=pid=>sum(SAFE().moves.filter(m=>m.page===pid&&m.type==='in'&&m.cat==='🤝 مسامحة'),m=>+m.amt||0);
 {const o=R.safe;R.safe=(...a)=>{const h=o(...a),p=sfPage(ST.sfp),f=sfForg(p.id);return f?h.replace('<div class="tool">',`<div class="note">🤝 مجموع اللي سامحت فيه بهالصفحة: <b>${fmt(f)} ${esc(p.cur)}</b> — مسجّل كمصروف ومسامحة، فما بيغيّر الرصيد.</div><div class="tool">`):h}}
 {const o=A.sfPrint;A.sfPrint=(...a)=>{o(...a);const p=sfPage(ST.sfp),f=sfForg(p.id),b=$('#paper .rpbody')||$('#paper');if(f&&b)b.insertAdjacentHTML('beforeend',`<p style="margin-top:10px">🤝 مجموع المسامحة: <b>${fmt(f)} ${esc(p.cur)}</b></p>`)}}
+/* 🔎 L200: فرز الخزنة متل فلتر الإكسل — حسب التصنيف/النوع/الفترة/كلمة، وكشف للنتيجة بمجاميعها. «🤝 المسامحة» فرز جاهز */
+A.sfFilter=async pre=>{const p=sfPage(ST.sfp),M=SAFE().moves.filter(m=>m.page===p.id),cats=[...new Set(M.map(m=>m.cat).filter(Boolean))].sort();
+  const r=pre||await askForm('🔎 فرز «'+p.name+'»',[{k:'cat',l:'التصنيف',t:'select',o:['(الكل)'].concat(cats),v:'(الكل)'},{k:'type',l:'النوع',t:'select',o:[{v:'',l:'الكل'},{v:'in',l:'إيداع بس'},{v:'out',l:'صرف بس'}],v:''},{k:'q',l:'كلمة بالبيان (اختياري)'},{k:'f',l:'من تاريخ',t:'date'},{k:'t',l:'لغاية تاريخ',t:'date'}],{ok:'اعرض'});if(!r)return;
+  const L=M.filter(m=>(!r.cat||r.cat==='(الكل)'||m.cat===r.cat)&&(!r.type||m.type===r.type)&&(!r.q||String(m.desc||'').includes(r.q)||String(m.cat||'').includes(r.q))&&(!r.f||m.date>=r.f)&&(!r.t||m.date<=r.t)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const inn=sum(L.filter(m=>m.type==='in'),m=>+m.amt||0),out=sum(L.filter(m=>m.type==='out'),m=>+m.amt||0),cur=p.cur;
+  const what=[r.cat&&r.cat!=='(الكل)'?'التصنيف: '+r.cat:'',r.type?(r.type==='in'?'إيداع بس':'صرف بس'):'',r.q?'كلمة: '+r.q:'',r.f||r.t?'الفترة: '+(r.f||'…')+' – '+(r.t||'…'):''].filter(Boolean).join(' · ')||'كل الحركات';
+  repWin((r.title||'فرز الخزنة')+' – '+p.name,what+' · '+cur,kp([['عدد الحركات',L.length],['إيداع',fmt(inn)],['صرف',fmt(out)],['الصافي',fmt(inn-out)]])+rt([{l:'التاريخ',k:'date'},{l:'البيان',f:m=>esc(String(m.desc||'').replace(/^🤝 مسامحة: /,''))},{l:'التصنيف',k:'cat'},{l:'إيداع',n:1,f:m=>m.type==='in'?fmt(m.amt):''},{l:'صرف',n:1,f:m=>m.type==='out'?fmt(m.amt):''}],L)+`<p><b>المجموع: إيداع ${fmt(inn)} · صرف ${fmt(out)} ${esc(cur)}</b></p>`)};
+A.sfForgRep=()=>A.sfFilter({cat:'🤝 مسامحة',title:'🤝 اللي سامحت فيه'});
+{const o=R.safe;R.safe=(...a)=>{let h=o(...a);h=h.replace('<button class="btn sec sm" onclick="A.sfPrint()">🖨 كشف</button>','<button class="btn sec sm" type="button" onclick="A.sfFilter()">🔎 فرز</button><button class="btn sec sm" onclick="A.sfPrint()">🖨 كشف</button>');
+  return h.replace('— مسجّل كمصروف ومسامحة، فما بيغيّر الرصيد.</div>','— مسجّل كمصروف ومسامحة، فما بيغيّر الرصيد. <button class="btn sec sm" type="button" onclick="A.sfForgRep()">📄 كشف المسامحة</button></div>')}}
+/* 🔎 L200: فرز على الشاشة نفسها — قائمة تصنيفات فوق الجدول (متل فلتر الإكسل)، والجدول والمجاميع بيتفلتروا */
+{const o=R.safe;R.safe=(...a)=>{const s=SAFE(),p=sfPage(ST.sfp),F=ST.sfCat||'';const M=s.moves.filter(m=>m.page===p.id),cats=[...new Set(M.map(m=>m.cat).filter(Boolean))].sort();
+  let h;if(F&&pinOpen()){const all=s.moves,op=p.open;s.moves=all.filter(m=>m.page!==p.id||m.cat===F);p.open=0;try{h=o(...a)}finally{s.moves=all;p.open=op}}else h=o(...a);
+  const bar=`<div class="sffl" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0"><b style="font-size:13px">🔎 فرز:</b><select onchange="ST.sfCat=this.value;render()" style="max-width:260px"><option value="">كل الحركات</option>${cats.map(c=>`<option ${c===F?'selected':''}>${esc(c)}</option>`).join('')}</select>${cats.includes('🤝 مسامحة')?`<button type="button" class="btn sm ${F==='🤝 مسامحة'?'':'sec'}" onclick="ST.sfCat='${F==='🤝 مسامحة'?'':'🤝 مسامحة'}';render()">🤝 المسامحة بس</button>`:''}${F?`<button type="button" class="btn sec sm" onclick="ST.sfCat='';render()">✕ شيل الفرز</button><button type="button" class="btn sec sm" onclick="A.sfFilter({cat:ST.sfCat})">🖨 كشف الفرز</button><span class="mut" style="font-size:12px">الأرقام فوق والجدول هلأ حسب الفرز بس، مش رصيد الصفحة.</span>`:''}</div>`;
+  return h.replace('<section class="panel"><div class="tw"><table><thead><tr><th>التاريخ</th>',bar+'<section class="panel"><div class="tw"><table><thead><tr><th>التاريخ</th>')}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -8093,7 +8108,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L199';
+const APP_VER='L200';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
