@@ -7992,27 +7992,13 @@ const DYSEC=[['me','👤','شخصي'],['fam','👨‍👩‍👧','العائل�
 const dySecOf=d=>d.hb?'hb':d.trip?'trip':d.mem?'fam':'me';
 A.dySec=v=>{ST.dySec=v;render()};
 /* العائلة: مصروف على فرد (بيطلع بمصاريف الأفراد) */
-A.dyFam=async()=>{const M=members();if(!M.length)return info('ما في أفراد عائلة. ضيفهم من «🧑‍🤝‍🧑 أفراد العائلة».');if(!S.accounts.length)return info('أضف حساب واحد على الأقل أول.');
-  const r=await askForm('👨‍👩‍👧 مصروف على فرد',[{k:'amt',l:'المبلغ',t:'number',req:1,v:''},{k:'mem',l:'على مين؟',t:'select',o:M.map(p=>({v:p.id,l:p.name})),v:ST.dyMem||M[0].id},
-    {k:'src',l:'من وين؟',t:'select',o:dyAccO(),v:dyDef()||(dyCfg().last||{}).src||''},{k:'cat',l:'على شو؟ (البند)',t:'select',o:dyCatO(''),v:''},{k:'desc',l:'تفاصيل',t:'text',v:''},{k:'date',l:'التاريخ',t:'date',v:today()}],
-    {ok:'سجّل',note:'بتنسجل مسودة، وبعد الترحيل بتطلع بمصاريف هالفرد.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});if(!r)return;
-  if(r.src==='__more')r.src=await dyMore(r.src);if(r.cat==='__new'){const n=await askForm('＋ بند جديد',[{k:'c',l:'اسم البند',t:'text',req:1,v:''}]);r.cat=n?norm(n.c):'';if(r.cat)learn('cats',r.cat)}
-  ST.dyMem=r.mem;const a=dyAcc(r.src);const o={id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'exp',mem:r.mem,amt:num(r.amt),src:r.src,dst:'',cat:r.cat||'',desc:r.desc||'',cur:a?a.cur:(cfgS().currencies||[])[0],date:r.date||today(),note:''};
-  DY().push(o);if(dyCfg().mode==='now'&&dyPost1(o)){save();render();return toast('✓ انسجلت وترحّلت')}save();render();toast('✓ انسجلت مسودة على '+pName(r.mem))};
 /* السفرة: مصروف على سفرة (بيطلع بتقرير السفرة) */
-A.dyTrip=async()=>{const L=dyTrips();if(!L.length)return info('ما في سفرات. ضيف سفرة من «✈️ السفرات».');const t=today(),cur=L.find(x=>x.from&&x.to&&t>=x.from&&t<=x.to);
-  const r=await askForm('✈️ مصروف سفرة',[{k:'amt',l:'المبلغ',t:'number',req:1,v:''},{k:'trip',l:'أي سفرة؟',t:'select',o:L.map(x=>({v:x.id,l:(x.name||'سفرة')+(x.from?' ('+x.from+')':'')})),v:(cur||L[0]).id},
-    {k:'src',l:'من وين؟',t:'select',o:dyAccO(),v:dyDef()||(dyCfg().last||{}).src||''},{k:'cat',l:'على شو؟',t:'select',o:dyCatO(''),v:''},{k:'desc',l:'تفاصيل',t:'text',v:''},{k:'date',l:'التاريخ',t:'date',v:today()}],
-    {ok:'سجّل',note:'بتنسجل مسودة، وبعد الترحيل بتنحسب على السفرة.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});if(!r)return;
-  if(r.src==='__more')r.src=await dyMore(r.src);if(r.cat==='__new'){const n=await askForm('＋ بند جديد',[{k:'c',l:'اسم البند',t:'text',req:1,v:''}]);r.cat=n?norm(n.c):'';if(r.cat)learn('cats',r.cat)}
-  const a=dyAcc(r.src);const o={id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'exp',trip:r.trip,amt:num(r.amt),src:r.src,dst:'',cat:r.cat||'',desc:r.desc||'',cur:a?a.cur:(cfgS().currencies||[])[0],date:r.date||today(),note:''};
-  DY().push(o);if(dyCfg().mode==='now'&&dyPost1(o)){save();render();return toast('✓ انسجلت وترحّلت')}save();render();toast('✓ انسجلت مسودة على السفرة')};
 /* الشاشة: مربعات الأقسام فوق، والأزرار حسب القسم، والقائمة بتتفلتر بالقسم */
 {const o=R.daily;R.daily=(...a)=>{let h=o(...a);if(!h.includes('jdhd'))return h;const sec=ST.dySec||'me',n=k=>DY().filter(d=>d.st!=='p'&&dySecOf(d)===k).length;
   const tiles=`<div class="jdsec">${DYSEC.map(([k,ic,l])=>`<button class="jdt ${sec===k?'on':''}" onclick="A.dySec('${k}')"><span>${ic}</span>${l}${n(k)?`<i>${n(k)}</i>`:''}</button>`).join('')}<button class="jdt ${sec==='all'?'on':''}" onclick="A.dySec('all')"><span>📋</span>الكل</button></div>`;
   const i=h.indexOf('<div class="jdqs">'),j=h.indexOf('</div>',h.indexOf('jdq ln',i))+6;let qs=h.slice(i,j);
   if(sec==='fam')qs=`<div class="jdqs"><button class="jdq" onclick="A.dyFam()"><span>👨‍👩‍👧</span>مصروف على فرد</button><button class="jdq" onclick="A.dyFamPay()"><span>💸</span>أعطيت فرد</button></div>`;
-  else if(sec==='trip')qs=`<div class="jdqs"><button class="jdq" onclick="A.dyTrip()"><span>✈️</span>مصروف سفرة</button></div>`;
+  else if(sec==='trip')qs=`<div class="jdqs"><button class="jdq" onclick="A.dyTrip()"><span>✈️</span>مصروف سفرة</button><button class="jdq" onclick="A.dyTripBoxAdd()"><span>💼</span>صندوق نقدي للسفرة</button><button class="jdq" onclick="A.dyTripNew()"><span>🆕</span>سفرة جديدة</button></div>${dyTripBar()}`;
   else if(sec==='hb')qs=dyHbOn()?`<div class="jdqs"><button class="jdq" onclick="A.dyHb()"><span>🏗</span>دفعة لصنايعي أو مورّد</button></div>`:`<div class="note">🏗 الحبايل مش مربوطة بالموقع، فما بتقدر تسجّل دفعات البناء من هون. اربطها من «🛠 الإعدادات».</div>`;
   else qs=qs.replace(/<button class="jdq" onclick="A\.dyHb\(\)">.*?<\/button>/,'');
   return h.slice(0,i)+tiles+qs+h.slice(j)}}
@@ -8075,11 +8061,11 @@ function dyMAdd(){const b=document.getElementById('jdmrows');if(!b)return;const 
 function dyMDel(x){const r=x.closest('.jdmr'),b=r.parentNode;if(b.children.length>1)r.remove();else{r.querySelector('.jdma').value='';r.querySelector('.jdmd').value=''}dyMTot()}
 async function dyMCat(s){if(s.value!=='__new')return;const v=prompt('اسم البند الجديد');const n=norm(v||'');if(!n){s.value='';return}learn('cats',n);const o=document.createElement('option');o.value=n;o.textContent=n;s.insertBefore(o,s.querySelector('option[value="__new"]'));s.value=n}
 function dyMSrc(s){if(s.value==='__more'){s.innerHTML=dyAccO(1).map(o=>`<option value="${esc(o.v)}">${esc(o.l)}</option>`).join('');s.value='';return}const a=dyAcc(s.value),c=document.getElementById('jdmcur');if(a&&c&&!c.dataset.touched)c.value=a.cur;dyMTot()}
-A.dyMulti=()=>{if(!S.accounts.length)return info('أضف حساب واحد على الأقل أول.');const c=dyCtry(),cur=dyCurOf(c),cs=cfgS().currencies,src=dyDef()||(dyCfg().last||{}).src||'';
-  const sO=dyAccO(0,src).map(o=>`<option value="${esc(o.v)}" ${o.v===src?'selected':''}>${esc(o.l)}</option>`).join('');
-  UI.res=null;dlg(`<form id="jdmf" novalidate><div class="dhd"><h3>🧾 صرفت${c?` <small class="mut">· ${esc(ctry(c))}</small>`:''}</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+A.dyMulti=(op)=>{op=op||{};if(!S.accounts.length)return info('أضف حساب واحد على الأقل أول.');const tp=op.trip&&trip(op.trip);let c=dyCtry();if(tp&&tp.country)c=tp.country;const cur=dyCurOf(c),cs=cfgS().currencies,box=tp&&dyTripBox(tp.id),src=box?box.id:(dyDef(c)||(dyCfg().last||{}).src||'');
+  const sO=(tp?dyAccOC(c,tp.id):dyAccO(0,src)).map(o=>`<option value="${esc(o.v)}" ${o.v===src?'selected':''}>${esc(o.l)}</option>`).join('');
+  UI.res=null;dlg(`<form id="jdmf" novalidate><div class="dhd"><h3>${op.fam?'👨‍👩‍👧 مصروف على فرد':op.trip?'✈️ مصروف سفرة':'🧾 صرفت'} <small class="mut" id="jdmct">${c?'· '+esc(ctry(c)):''}</small></h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
    <div class="note">اكتب كل مصروف بسطر. أول ما تعبّي المبلغ بيطلع سطر جديد لحاله. كلهم بيتسجلوا <b>مسودات</b> لحد ما ترحّلهم.</div>
-   <div class="jdmh"><label>من وين؟<select id="jdmsrc" onchange="dyMSrc(this)">${sO}</select></label><label>العملة<select id="jdmcur" onchange="this.dataset.touched=1;dyMTot()">${cs.map(x=>`<option ${x===cur?'selected':''}>${x}</option>`).join('')}</select></label><label>التاريخ (لكل الأسطر)<input id="jdmdate" type="date" value="${today()}" onchange="dyMDate(this.value)"></label></div>
+   <div class="jdmh">${op.fam?`<label class="jdmw">على مين؟<select id="jdmmem">${members().map(p=>`<option value="${p.id}" ${p.id===(ST.dyMem||'')?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`:''}${op.trip?`<label class="jdmw">أي سفرة؟<select id="jdmtrip" onchange="dyMTrip(this.value)">${dyTrips().map(x=>`<option value="${x.id}" ${x.id===op.trip?'selected':''}>${esc(dyTripNm(x))}</option>`).join('')}</select></label>`:''}<label>من وين؟<select id="jdmsrc" onchange="dyMSrc(this)">${sO}</select></label><label>العملة<select id="jdmcur" onchange="this.dataset.touched=1;dyMTot()">${cs.map(x=>`<option ${x===cur?'selected':''}>${x}</option>`).join('')}</select></label><label>التاريخ (لكل الأسطر)<input id="jdmdate" type="date" value="${today()}" onchange="dyMDate(this.value)"></label></div>
    <div id="jdmrows">${dyRowH(0)}</div><button type="button" class="btn sec sm" onclick="dyMAdd()">＋ سطر</button> <span id="jdmt" class="mut"></span>
    <div class="err" id="jdmerr"></div><div class="dft"><button class="btn" id="jdmok" type="submit">سجّل</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div></form>`);
   setTimeout(()=>{const f=document.querySelector('.jdma');f&&f.focus()},40);
@@ -8087,8 +8073,8 @@ A.dyMulti=()=>{if(!S.accounts.length)return info('أضف حساب واحد عل�
     const rows=[...document.querySelectorAll('.jdmr')].map(r=>({amt:num(r.querySelector('.jdma').value),cat:r.querySelector('.jdmc').value,desc:norm(r.querySelector('.jdmd').value||''),date:r.querySelector('.jdmdt').value})).filter(r=>r.amt>0);
     if(!rows.length){$('#jdmerr').textContent='اكتب مبلغ واحد على الأقل';return}
     const bad=[...document.querySelectorAll('.jdma')].some(i=>i.value.trim()&&!(num(i.value)>0));if(bad){$('#jdmerr').textContent='في مبلغ مش صحيح';return}
-    const a=dyAcc(s),L=rows.map(r=>({id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'exp',amt:r.amt,src:s,dst:'',cat:r.cat==='__new'?'':r.cat,desc:r.desc,cur:cu,curSet:!!(a&&a.cur!==cu),date:r.date||dt,note:''}));
-    L.forEach(o=>{dyGuess(o);DY().push(o)});const d=dyCfg();d.last=d.last||{};if(s)d.last.src=s;
+    const a=dyAcc(s),mm=$('#jdmmem'),tt=$('#jdmtrip'),L=rows.map(r=>({id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'exp',...(mm?{mem:mm.value}:{}),...(tt?{trip:tt.value}:{}),amt:r.amt,src:s,dst:'',cat:r.cat==='__new'?'':r.cat,desc:r.desc,cur:cu,curSet:!!(a&&a.cur!==cu),date:r.date||dt,note:''}));
+    L.forEach(o=>{if(!o.src)dyGuess(o);DY().push(o)});if(mm)ST.dyMem=mm.value;const d=dyCfg();d.last=d.last||{};if(s)d.last.src=s;
     let p=0;if(d.mode==='now')L.forEach(o=>{p+=dyPost1(o)});dlgClose();save();render();
     toast(p?`✓ ${p} ترحّلت${L.length>p?` · ${L.length-p} مسودة`:''}`:`✓ ${L.length>1?L.length+' مصاريف انسجلت':'انسجلت'} مسودة`)}};
 A.dyOne=A.dyNew;A.dyNew=k=>k==='exp'?A.dyMulti():A.dyOne(k);
@@ -8105,6 +8091,37 @@ A.dyOne=A.dyNew;A.dyNew=k=>k==='exp'?A.dyMulti():A.dyOne(k);
 .jdmr{display:grid;grid-template-columns:110px minmax(0,1.3fr) minmax(0,1fr) 150px 32px;gap:6px;align-items:center;padding:6px;border:1px solid var(--line,#ddd);border-radius:10px}
 .jdmr input,.jdmr select{min-width:0;width:100%}.jdmx{border:0;background:transparent;color:var(--neg,#c00);font-size:16px;cursor:pointer}
 @media(max-width:640px){.jdmh{grid-template-columns:1fr 1fr}.jdmh label:first-child{grid-column:1/-1}.jdmr{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 28px}.jdmd{grid-column:1/2;grid-row:2}.jdmdt{grid-column:2/4;grid-row:2}}`;document.head.appendChild(st)}
+
+/* ========= ✈️ L208: توحيد شاشات الإدخال + السفرة (دولتها وعملتها وحساباتها وصندوقها النقدي) ========= */
+const dyTripNm=x=>(x.name||x.dest||'سفرة')+(x.country?' · '+ctry(x.country):'')+(x.from?' ('+x.from+')':'');
+const dyTripNow=()=>{const L=dyTrips(),t=today();return L.find(x=>x.from&&x.to&&t>=x.from&&t<=x.to)||L.find(x=>x.from&&x.from>=t)||L[0]};
+const dyTripBox=id=>S.accounts.find(a=>!a.closed&&a.trip===id);
+/* حسابات السفرة: صندوقها أول، وبعدها حسابات دولتها (الكاش أول)، وخيار لباقي الحسابات */
+function dyAccOC(c,tid){const L=S.accounts.filter(a=>!a.closed&&(a.trip===tid||(!a.trip&&a.country===c))).sort((x,y)=>(x.trip?0:1)-(y.trip?0:1)||(dyIsCash(x)?0:1)-(dyIsCash(y)?0:1));
+  return[{v:'',l:'— اختار —'},...L.map(a=>({v:a.id,l:(a.trip?'💼 ':(a.country?ctry(a.country)+' · ':'')+(dyIsCash(a)?'💵 ':''))+accLabel(a)+' ('+a.cur+')'})),{v:'__more',l:'🌍 مصدر من دولة تانية…'}]}
+function dyMTrip(id){const tp=trip(id);if(!tp)return;const c=tp.country||dyCtry(),s=$('#jdmsrc'),cu=$('#jdmcur'),b=dyTripBox(id);
+  if(s){s.innerHTML=dyAccOC(c,id).map(o=>`<option value="${esc(o.v)}">${esc(o.l)}</option>`).join('');s.value=b?b.id:(dyDef(c)||'')}
+  if(cu&&!cu.dataset.touched)cu.value=b?b.cur:dyCurOf(c);const t=$('#jdmct');if(t)t.textContent=c?'· '+ctry(c):'';dyMTot()}
+A.dyFam=()=>{if(!members().length)return info('ما في أفراد عائلة. ضيفهم من «🧑‍🤝‍🧑 أفراد العائلة».');A.dyMulti({fam:1})};
+A.dyTrip=()=>{const t=dyTripNow();if(!t)return A.dyTripNew();A.dyMulti({trip:t.id})};
+/* 🆕 سفرة جديدة من اليومية (نفس نموذج السفرات) */
+A.dyTripNew=async()=>{const n=TRIPS().length;await A.tripEdit();if(TRIPS().length>n){ST.dySec='trip';go('daily')}};
+/* 💼 صندوق نقدي للسفرة: حساب كاش خاص بالسفرة بعملة دولتها، وتمويله تحويل من أي حساب */
+A.dyTripBoxAdd=async()=>{const L=dyTrips();if(!L.length)return A.dyTripNew();const t0=dyTripNow();
+  const r=await askForm('💼 صندوق نقدي للسفرة',[{k:'trip',l:'أي سفرة؟',t:'select',o:L.map(x=>({v:x.id,l:dyTripNm(x)})),v:t0.id},{k:'amt',l:'قديش حطيت فيه؟',t:'number',req:1,v:''},
+    {k:'cur',l:'عملة الصندوق',t:'select',o:cfgS().currencies.map(c=>({v:c,l:c})),v:dyCurOf(t0.country||dyCtry())},{k:'src',l:'من وين أجا؟',t:'select',o:dyAccO(1),v:dyDef()||''},{k:'date',l:'التاريخ',t:'date',v:today()}],
+    {ok:'سجّل',note:'بيتعمل حساب «💼 صندوق السفرة» بعملة الدولة، وتمويله بينسجل تحويل (مسودة). إذا العملة غير عملة المصدر، الترحيل بيسألك عن سعر الصرف. ومصاريف السفرة بتطلع من الصندوق لحالها.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});
+  if(!r)return;const tp=trip(r.trip);let b=dyTripBox(tp.id);
+  if(b&&b.cur!==r.cur)return info('صندوق هالسفرة عملته '+b.cur+'. اختار نفس العملة، أو سكّر الصندوق القديم من الحسابات.');
+  if(!b){b={id:uid(),country:tp.country||dyCtry(),bank:'نقداً',name:'صندوق سفرة '+(tp.name||tp.dest||''),kind:'',cur:r.cur,open:0,trip:tp.id,note:'صندوق نقدي للسفرة'};S.accounts.push(b)}
+  DY().push({id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'t_acct',trip:tp.id,amt:num(r.amt),src:r.src,dst:b.id,cat:'',desc:'تمويل صندوق السفرة',cur:r.cur,curSet:1,date:r.date||today(),note:''});
+  ST.dySec='trip';save();render();toast('✓ صندوق السفرة جاهز، والتمويل مسودة')};
+/* شريط السفرة الحالية: دولتها وعملتها والصندوق ورصيده */
+function dyTripBar(){const t=dyTripNow();if(!t)return `<div class="note">ما في سفرات. اضغط «🆕 سفرة جديدة».</div>`;const b=dyTripBox(t.id),c=t.country;
+  const bal=b&&typeof accBal==='function'?accBal(b):null;
+  return `<div class="jdtb">✈️ <b>${esc(t.name||t.dest||'سفرة')}</b>${c?` · ${esc(ctry(c))} · ${esc(dyCurOf(c))}`:''}${t.from?` · <span class="mut">من <bdi>${esc(t.from)}</bdi>${t.to?' لـ <bdi>'+esc(t.to)+'</bdi>':''}</span>`:''}${b?` · 💼 الصندوق${bal!=null?': <b>'+fmt(Math.round(bal*100)/100)+' '+esc(b.cur)+'</b>':''}`:' · <span class="mut">ما في صندوق نقدي</span>'}</div>`}
+/* المسودة اللي إلها سفرة: الدولة والعملة من السفرة (بالنموذج الفردي كمان) */
+{const st=document.createElement('style');st.textContent=`.jdmh .jdmw{grid-column:1/-1}.jdtb{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:rgba(127,127,127,.12);line-height:1.8}`;document.head.appendChild(st)}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -8423,7 +8440,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L207';
+const APP_VER='L208';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
