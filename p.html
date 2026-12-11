@@ -7889,10 +7889,11 @@ R.daily=()=>{if(typeof stPersLocked==='function'&&stPersLocked())return `<sectio
    ${Object.keys(T).length?`<div class="mut jdsum">${Object.keys(T).map(k=>`<b>${k}</b>: صرف ${fmt(T[k].out)} · قبض ${fmt(T[k].inn)}${T[k].mv?` · تحويلات ${fmt(T[k].mv)}`:''}`).join(' &nbsp;|&nbsp; ')}</div>`:''}
    <div class="jdl">${L.map(dyCard).join('')||`<div class="mut" style="text-align:center;padding:24px">${s==='p'?'ما في حركات مرحّلة بهالفترة.':'ما في مسودات. سجّل أول حركة من الأزرار فوق.'}</div>`}</div></section>`};
 /* 🖨 تقرير المرحّل / غير المرحّل */
-A.dyRep=async()=>{const r=await askForm('🖨 تقرير اليومية',[{k:'s',l:'الحالة',t:'select',o:[{v:'d',l:'🟡 غير المرحّل بس'},{v:'p',l:'🟢 المرحّل بس'},{v:'all',l:'الكل (مع الحالة)'}],v:ST.dyS||'d'},
-  {k:'a',l:'من',t:'date',v:dyRange()[0]==='0000'?'':dyRange()[0]},{k:'b',l:'لغاية',t:'date',v:dyRange()[1]==='9999'?today():dyRange()[1]},
-  {k:'g',l:'الترتيب',t:'select',o:[{v:'date',l:'حسب التاريخ'},{v:'cat',l:'حسب البند'},{v:'src',l:'حسب الحساب (من وين انصرفت ووين دخلت)'},{v:'sec',l:'حسب القسم (شخصي، عائلة، سفرة، بناء)'}],v:'date'}],{ok:'اطلع التقرير'});if(!r)return;
-  const a=r.a||'0000',b=r.b||'9999',L=DY().filter(d=>d.date>=a&&d.date<=b&&(r.s==='all'||(r.s==='p'?d.st==='p':d.st!=='p'))).sort((x,y)=>x.date.localeCompare(y.date)||x.ts-y.ts);
+A.dyRep=async()=>{const r=await askForm('🖨 تقرير اليومية',[{k:'a',l:'من تاريخ',t:'date',v:dyRange()[0]==='0000'?today().slice(0,4)+'-01-01':dyRange()[0]},{k:'b',l:'لغاية تاريخ',t:'date',v:dyRange()[1]==='9999'?today():dyRange()[1]},
+  {k:'s',l:'الحالة',t:'select',o:[{v:'d',l:'🟡 غير المرحّل بس'},{v:'p',l:'🟢 المرحّل بس'},{v:'all',l:'الكل (مع الحالة)'}],v:ST.dyS||'d'},
+  {k:'q',l:'القسم',t:'select',o:[{v:'all',l:'📋 كل الأقسام'},...DYSEC.map(([k,ic,l])=>({v:k,l:ic+' '+l}))],v:ST.dySec&&ST.dySec!=='all'?ST.dySec:'all'},
+  {k:'g',l:'الترتيب',wide:1,t:'select',o:[{v:'date',l:'حسب التاريخ'},{v:'cat',l:'حسب البند'},{v:'src',l:'حسب الحساب (من وين انصرفت ووين دخلت)'},{v:'sec',l:'حسب القسم (شخصي، عائلة، سفرة، بناء)'}],v:'date'}],{ok:'اطلع التقرير'});if(!r)return;
+  const a=r.a||'0000',b=r.b||'9999';if(a>b)return info('«من تاريخ» لازم يكون قبل «لغاية تاريخ».');const L=DY().filter(d=>d.date>=a&&d.date<=b&&(r.q==='all'||!r.q||dySecOf(d)===r.q)&&(r.s==='all'||(r.s==='p'?d.st==='p':d.st!=='p'))).sort((x,y)=>x.date.localeCompare(y.date)||x.ts-y.ts);
   if(!L.length)return info('ما في حركات بهالشروط.');
   const cols=[{l:'التاريخ',k:'date'},{l:'النوع',f:d=>DYK[d.k][0]+' '+DYK[d.k][1]},{l:'البند / التفاصيل',f:d=>esc([d.cat,d.desc].filter(Boolean).join(' · '))},{l:'من ← إلى',f:d=>esc([dyLegName(d,'f'),dyLegName(d,'t')].filter(Boolean).join(' ← '))},
     {l:'طالع',n:1,f:d=>d.k==='exp'||d.k==='t_pay'?fmt(d.amt)+' '+d.cur:''},{l:'داخل',n:1,f:d=>d.k==='inc'||d.k==='t_recv'?fmt(d.amt)+' '+d.cur:''},{l:'تحويل',n:1,f:d=>d.k==='t_acct'?fmt(d.amt)+' '+d.cur:''},
@@ -8122,6 +8123,22 @@ function dyTripBar(){const t=dyTripNow();if(!t)return `<div class="note">ما ف
   return `<div class="jdtb">✈️ <b>${esc(t.name||t.dest||'سفرة')}</b>${c?` · ${esc(ctry(c))} · ${esc(dyCurOf(c))}`:''}${t.from?` · <span class="mut">من <bdi>${esc(t.from)}</bdi>${t.to?' لـ <bdi>'+esc(t.to)+'</bdi>':''}</span>`:''}${b?` · 💼 الصندوق${bal!=null?': <b>'+fmt(Math.round(bal*100)/100)+' '+esc(b.cur)+'</b>':''}`:' · <span class="mut">ما في صندوق نقدي</span>'}</div>`}
 /* المسودة اللي إلها سفرة: الدولة والعملة من السفرة (بالنموذج الفردي كمان) */
 {const st=document.createElement('style');st.textContent=`.jdmh .jdmw{grid-column:1/-1}.jdtb{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:rgba(127,127,127,.12);line-height:1.8}`;document.head.appendChild(st)}
+
+/* ========= ☑ L209: تحديد وحذف جماعي ========= */
+UI.dySel=UI.dySel||new Set();
+A.dySelMode=()=>{ST.dySelM=!ST.dySelM;UI.dySel.clear();render()};
+A.dySelT=(id,on)=>{on?UI.dySel.add(id):UI.dySel.delete(id);const b=document.getElementById('jdselN');if(b)b.textContent=UI.dySel.size};
+A.dySelAll=()=>{const L=dySel(),all=L.every(d=>UI.dySel.has(d.id));L.forEach(d=>all?UI.dySel.delete(d.id):UI.dySel.add(d.id));render()};
+A.dySelDel=async()=>{const L=DY().filter(d=>UI.dySel.has(d.id));if(!L.length)return info('ما حددت ولا سطر.');const P=L.filter(d=>d.st==='p');
+  if(!(await ask(`رح ينحذف ${L.length} سطر من اليومية.`+(P.length?`\n\n${P.length} منهم مرحّلين: حركتهم كمان بتنشال من دفتر الحركات، فالأرصدة بترجع متل قبل.`:'')+'\n\nفي زر تراجع بعد الحذف.',{title:'🗑 حذف المحدد',ok:'احذف '+L.length,danger:true})))return;
+  const s0=JSON.stringify({d:DY(),t:S.tx}),ids=new Set(L.map(d=>d.id)),tx=new Set(P.map(d=>d.tx||d.tid));
+  S.daily=DY().filter(d=>!ids.has(d.id));S.tx=S.tx.filter(t=>!tx.has(t.id));UI.dySel.clear();ST.dySelM=false;save();render();
+  toast('✓ انحذف '+L.length,()=>{const o=JSON.parse(s0);S.daily=o.d;S.tx=o.t;save();render()})};
+{const oc=dyCard;dyCard=function(d){let h=oc(d);if(!ST.dySelM)return h;return h.replace('<div class="jd1">',`<div class="jd1"><input type="checkbox" class="jdck" ${UI.dySel.has(d.id)?'checked':''} onchange="A.dySelT('${d.id}',this.checked)" aria-label="تحديد">`)}}
+{const o=R.daily;R.daily=(...a)=>{let h=o(...a);if(!h.includes('class="row jdact"'))return h;
+  const bar=ST.dySelM?`<div class="row jdselb"><b>☑ محدد: <span id="jdselN">${UI.dySel.size}</span></b><button class="btn sm sec" onclick="A.dySelAll()">تحديد الكل الظاهر</button><button class="btn sm red" onclick="A.dySelDel()">🗑 احذف المحدد</button><button class="btn sm sec" onclick="A.dySelMode()">إلغاء</button></div>`:'';
+  return h.replace('<button class="btn sec" onclick="A.dyRep()">',`<button class="btn sec" onclick="A.dySelMode()">${ST.dySelM?'✕ إلغاء التحديد':'☑ تحديد وحذف'}</button><button class="btn sec" onclick="A.dyRep()">`).replace('<div class="row jdact">',bar+'<div class="row jdact">')}}
+{const st=document.createElement('style');st.textContent=`.jdck{width:20px;height:20px;flex:none;margin-inline-end:4px;accent-color:var(--pri,#2563eb)}#dqf:has(#dq_q):has(#dq_g) .fgrid{grid-template-columns:1fr 1fr!important}#dqf:has(#dq_q):has(#dq_g) .fgrid>div{grid-column:auto}#dqf:has(#dq_q):has(#dq_g) .fgrid>div:has(#dq_g){grid-column:1/-1}.jdselb{align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(192,57,43,.12);margin:6px 0}`;document.head.appendChild(st)}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -8440,7 +8457,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L208';
+const APP_VER='L209';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
