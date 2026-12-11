@@ -7806,33 +7806,33 @@ function dyMiss(d){const T=TY[d.k];if(!T)return 'نوع غير معروف';if(!(
   if(T.f==='acct'&&!dyAcc(d.src))return 'الحساب انحذف';if(T.t==='acct'&&!dyAcc(d.dst))return 'الحساب انحذف';
   if(T.f&&T.t&&d.src===d.dst)return 'المصدر والوجهة نفس الشي';return ''}
 /* بدها النموذج الكامل؟ (عملة مختلفة عن الحساب، أو تحويل بين عملتين) */
-function dyNeedFull(d){const a=dyAcc(d.src),b=dyAcc(d.dst);if(a&&a.cur!==d.cur)return 1;if(b&&b.cur!==d.cur)return 1;return 0}
-function dyTx(d){const T=TY[d.k],t={id:uid(),date:d.date,desc:d.desc||'',type:d.k,note:d.note||'',cat:d.cat||'',fee:0,daily:d.id};
+function dyNeedFull(d){if(d.hb)return 1;const a=dyAcc(d.src),b=dyAcc(d.dst);if(a&&a.cur!==d.cur)return 1;if(b&&b.cur!==d.cur)return 1;return 0}
+function dyTx(d){const T=TY[d.k],t={id:d.tid||(d.tid=uid()),date:d.date,desc:d.desc||'',type:d.k,note:d.note||'',cat:d.cat||'',fee:0,daily:d.id};
   if(T.f)t.frm={kind:T.f,id:d.src,amt:+d.amt,cur:d.cur};if(T.t)t.to={kind:T.t,id:d.dst,amt:+d.amt,cur:d.cur};if(T.f&&T.t)t.rate=1;
   t.aed=Math.round(toAED(+d.amt,d.cur,d.date)*100)/100;if(t.cat)learn('cats',t.cat);return t}
-function dyPost1(d){if(d.st==='p')return 0;if(dyMiss(d)||dyNeedFull(d))return 0;const t=dyTx(d);S.tx.push(t);d.st='p';d.tx=t.id;d.pd=today();return 1}
+function dyPost1(d){if(d.st==='p')return 0;if(dyMiss(d)||dyNeedFull(d))return 0;dyLearn(d);const t=dyTx(d);S.tx.push(t);d.st='p';d.tx=t.id;d.pd=today();return 1}
 /* 🧾 النموذج السريع */
 async function dyForm(k,d){d=d||{};const T=TY[k],accs=S.accounts.filter(a=>!a.closed),ppl=dyPeople(),cs=cfgS().currencies;
-  const last=dyCfg().last||{},accO=[{v:'',l:'— اختار —'},...accs.map(a=>({v:a.id,l:accLabel(a)+' ('+a.cur+')'}))],pplO=[{v:'',l:'— اختار —'},...ppl.map(p=>({v:p.id,l:p.name}))];
+  const last=dyCfg().last||{},accO=typeof dyAccO==='function'?dyAccO():[{v:'',l:'— اختار —'},...accs.map(a=>({v:a.id,l:accLabel(a)+' ('+a.cur+')'}))],pplO=[{v:'',l:'— اختار —'},...ppl.map(p=>({v:p.id,l:p.name}))];
   const F=[{k:'amt',l:'المبلغ',t:'number',req:1,v:d.amt||''}];
-  if(T.f)F.push({k:'src',l:T.f==='acct'?'من وين؟ (الحساب أو الكاش)':'من مين؟',t:'select',o:T.f==='acct'?accO:pplO,v:d.src??(T.f==='acct'?last.src||'':'')});
+  if(T.f)F.push({k:'src',l:T.f==='acct'?'من وين؟ (الحساب أو الكاش)':'من مين؟',t:'select',o:T.f==='acct'?accO:pplO,v:d.src??(T.f==='acct'?(typeof dyDef==='function'&&dyDef())||last.src||'':'')});
   if(T.t)F.push({k:'dst',l:T.t==='acct'?'لوين؟ (أي حساب)':'لمين؟',t:'select',o:T.t==='acct'?accO:pplO,v:d.dst??(T.t==='acct'&&k!=='t_acct'?last.dst||'':'')});
-  if(k==='exp'||k==='inc')F.push({k:'cat',l:k==='exp'?'على شو؟ (البند)':'شو هالدخل؟',t:'text',v:d.cat||'',dl:cfgS().cats||[]});
+  if(k==='exp'||k==='inc')F.push({k:'cat',l:k==='exp'?'على شو؟ (البند)':'شو هالدخل؟',t:'select',o:dyCatO(d.cat),v:d.cat||''});
   F.push({k:'desc',l:'تفاصيل (اختياري)',t:'text',v:d.desc||''},{k:'cur',l:'العملة',t:'select',o:[{v:'',l:'عملة الحساب'},...cs.map(c=>({v:c,l:c}))],v:d.id?d.cur:''},{k:'date',l:'التاريخ',t:'date',v:d.date||today()},{k:'note',l:'ملاحظة',t:'text',v:d.note||''});
   const r=await askForm((d.id?'✏️ ':'')+DYK[k][0]+' '+DYK[k][1],F,{ok:d.id?'حفظ التعديل':'سجّل',note:'بتنسجل <b>مسودة</b> باليومية، وما بتأثر على أي رصيد لحد ما ترحّلها.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});
-  if(!r)return null;const a=dyAcc(r.src)||dyAcc(r.dst);const cur=r.cur||(a?a.cur:(d.cur||cs[0]));
-  const o=Object.assign(d,{k,amt:num(r.amt),src:r.src||'',dst:r.dst||'',cat:norm(r.cat||''),desc:r.desc||'',cur,date:r.date||today(),note:r.note||''});
-  if(!o.id){o.id=uid();o.st='d';o.ts=Date.now();DY().push(o)}
-  const c=dyCfg();c.last=c.last||{};if(T.f==='acct'&&o.src)c.last.src=o.src;if(T.t==='acct'&&k==='inc'&&o.dst)c.last.dst=o.dst;
+  if(!r)return null;if(r.cat==='__new'){const n=await askForm('＋ بند جديد',[{k:'c',l:'اسم البند',t:'text',req:1,v:''}]);r.cat=n?norm(n.c):'';if(r.cat)learn('cats',r.cat)}const a=dyAcc(r.src)||dyAcc(r.dst);const cur=r.cur||(a?a.cur:(d.cur||cs[0]));
+  const o=Object.assign(d,{k,amt:num(r.amt),src:r.src||'',dst:r.dst||'',cat:norm(r.cat||''),desc:r.desc||'',cur,curSet:!!r.cur,date:r.date||today(),note:r.note||''});
+  if(!o.id){o.id=uid();o.tid=uid();o.st='d';o.ts=Date.now();DY().push(o)}
+  dyGuess(o);const c=dyCfg();c.last=c.last||{};if(T.f==='acct'&&o.src)c.last.src=o.src;if(T.t==='acct'&&k==='inc'&&o.dst)c.last.dst=o.dst;
   return o}
 A.dyNew=async k=>{if(!S.accounts.length)return info('أضف حساب واحد على الأقل أول.');const o=await dyForm(k);if(!o)return;
   if(dyCfg().mode==='now'&&dyPost1(o)){save();render();return toast('✓ انسجلت وترحّلت')}save();render();toast('✓ انسجلت مسودة باليومية')};
 A.dyLine=async()=>{if(!S.accounts.length)return info('أضف حساب واحد على الأقل أول.');
   const r=await askForm('⚡ اكتبها بسطر',[{k:'q',l:'اكتب الحركة بكلامك',t:'text',req:1,v:''}],{ok:'سجّل',note:'أمثلة: «بنزين 120 نقداً» · «دفعت لسعيد 500» · «استلمت من محمد 300» · «راتب 28000». بتنسجل مسودة، وبتقدر تعدّلها قبل الترحيل.',check:v=>/\d|[٠-٩]/.test(v.q)?null:'اكتب المبلغ بالأرقام'});
-  if(!r)return;const q=qlParse(r.q),k=DYK[q.type]?q.type:'exp',L=q.frm||q.to||{};
-  const o={id:uid(),st:'d',ts:Date.now(),k,amt:+q.amt||+L.amt||0,cur:L.cur||(cfgS().currencies||[])[0],date:today(),cat:q.cat||'',desc:q.desc||'',note:'',
+  if(!r)return;const q=qlParse(r.q),k=DYK[q.type]?q.type:'exp',L=q.frm||q.to||{},nq=nz(arDig(r.q)),expl=/نقد|كاش|cash/i.test(r.q)||S.accounts.some(a=>[a.name,a.bank].filter(Boolean).map(nz).some(w=>w.length>=3&&nq.includes(w)));
+  const o={id:uid(),tid:uid(),st:'d',ts:Date.now(),k,amt:+q.amt||+L.amt||0,cur:L.cur||(cfgS().currencies||[])[0],date:today(),cat:q.cat||'',desc:q.desc||'',note:'',
     src:q.frm?(q.frm.id||''):'',dst:q.to?(q.to.id||''):''};
-  DY().push(o);if(dyCfg().mode==='now'&&dyPost1(o)){save();render();return toast('✓ انسجلت وترحّلت')}
+  if(!expl&&TY[k].f==='acct'){o.src='';o.guess=0}dyGuess(o);if(!o.src&&TY[k].f==='acct'&&dyDef()){o.src=dyDef();o.cur=dyAcc(o.src).cur}DY().push(o);if(dyCfg().mode==='now'&&dyPost1(o)){save();render();return toast('✓ انسجلت وترحّلت')}
   save();render();toast(dyMiss(o)?'✓ انسجلت مسودة — ناقصها: '+dyMiss(o):'✓ انسجلت مسودة')};
 A.dyEdit=async id=>{const d=DY().find(x=>x.id===id);if(!d||d.st==='p')return;if(await dyForm(d.k,d)){save();render()}};
 A.dyDel=async id=>{const d=DY().find(x=>x.id===id);if(!d)return;if(d.st==='p')return info('هاي مرحّلة. رجّعها مسودة أول («↩ رجّعها»)، وبعدين احذفها.');
@@ -7844,7 +7844,7 @@ A.dyFull=id=>{const d=DY().find(x=>x.id===id);if(!d)return;const T=TY[d.k],pre={
   if(T.f)pre.frm={kind:T.f,id:d.src,amt:+d.amt,cur:d.cur};if(T.t){const b=dyAcc(d.dst);pre.to={kind:T.t,id:d.dst,amt:T.f?0:+d.amt,cur:T.t==='acct'&&b?b.cur:d.cur}}
   UI.dyPosting={id,n:S.tx.length};openEntry(null,pre)};
 {const o=entSave;entSave=async function(){const P=UI.dyPosting;const r=await o.apply(this,arguments);
-  if(P&&S.tx.length>P.n){const t=S.tx[S.tx.length-1],d=DY().find(x=>x.id===P.id);if(d&&d.st!=='p'){t.daily=d.id;d.st='p';d.tx=t.id;d.pd=today();save();render()}UI.dyPosting=null}return r}}
+  if(P&&S.tx.length>P.n){const t=S.tx[S.tx.length-1],d=DY().find(x=>x.id===P.id);if(d&&d.st!=='p'){if(d.tid&&!S.tx.some(x=>x.id===d.tid)){const old=t.id;t.id=d.tid;(S.atts||[]).forEach(a=>{if(a.t==='tx'&&a.rid===old)a.rid=t.id})}dyLearn(d);t.daily=d.id;d.st='p';d.tx=t.id;d.pd=today();save();render()}UI.dyPosting=null}return r}}
 {const o=closeM;closeM=function(){UI.dyPosting=null;return o.apply(this,arguments)}}
 A.dyUnpost=async(id,q)=>{const d=DY().find(x=>x.id===id);if(!d||d.st!=='p')return;
   if(!q&&!(await ask('بترجع مسودة، والحركة بتنشال من الحسابات. أكمل؟',{title:'↩ رجّعها مسودة',ok:'رجّعها'})))return;
@@ -7926,6 +7926,65 @@ function dySync(){if(!S||!S.daily)return;const ids=new Set(S.tx.map(t=>t.id));S.
 .dyst{font-size:.85em;padding:2px 8px;border-radius:20px}.dyst.dsP{background:#e6f6ec;color:#17773f}.dyst.dsD{background:#fff6dc;color:#8a6200}.dyst.dsX{background:#fde8e8;color:#a32020}.dyst.dsF{background:#e9f0ff;color:#2a56b8}
 .dmsg{white-space:pre-line}.dydash{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.dydash .bdg{background:#fff;color:#c0392b;border-radius:20px;padding:0 7px;margin-inline-start:6px;font-size:.85em}
 @media(max-width:600px){.dyqs{grid-template-columns:repeat(3,1fr)}.dyq{min-height:70px;font-size:.9em;padding:10px 4px}.dyb .btn{padding:6px 10px}}`;document.head.appendChild(st)}
+/* ========= 📥 L203: اليومية — المرحلة 2 ========= */
+/* 🧠 اقتراح الحساب: بيتعلّم أي حساب بتستعمل لكل بند، وإذا ما اخترت حساب بيختاره لحاله */
+function dyLearn(d){if(!d.cat)return;const T=TY[d.k];if(!T)return;const c=dyCfg();c.map=c.map||{};const k=nz(d.cat);
+  if(T.f==='acct'&&d.src)c.map[k]=Object.assign(c.map[k]||{},{src:d.src});if(T.t==='acct'&&d.dst&&d.k!=='t_acct')c.map[k]=Object.assign(c.map[k]||{},{dst:d.dst})}
+function dyGuess(d){if(!d.cat)return;const T=TY[d.k],m=(dyCfg().map||{})[nz(d.cat)];if(!m)return;
+  if(T.f==='acct'&&!d.src&&m.src&&dyAcc(m.src)){d.src=m.src;d.guess=1;const a=dyAcc(m.src);if(a&&!d.curSet)d.cur=a.cur}
+  if(T.t==='acct'&&!d.dst&&m.dst&&dyAcc(m.dst)){d.dst=m.dst;d.guess=1}}
+/* 📷 صورة الفاتورة: بتنحفظ مشفّرة على نفس رقم الحركة، فبعد الترحيل بتضل معها */
+A.dyCam=id=>{const d=DY().find(x=>x.id===id);if(!d)return;d.tid=d.tid||uid();const i=document.createElement('input');i.type='file';i.accept='image/*,application/pdf';if(isTouch())i.capture='environment';
+  i.onchange=async()=>{if(!i.files.length)return;await attUpload([...i.files],'tx',d.tid);save();render()};i.click()};
+A.dyAtt=id=>{const d=DY().find(x=>x.id===id);if(!d||!d.tid)return;dlg(`<div class="dhd"><h3>📎 مرفقات الحركة</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${attBoxHTML('tx',d.tid)}<div class="dft"><button class="btn sec" type="button" onclick="dlgCancel()">إغلاق</button></div>`)};
+const dyAttN=d=>d.tid?attsOf('tx',d.tid).length:0;
+/* 🏗 للبناء: دفعة لحدا مربوط بالحبايل — بتترحّل بالنموذج الكامل وبتنسجل بالحبايل كمان */
+const dyHbOn=()=>typeof hbMatch==='function'&&!!(LK().hababil&&LK().hababil.key);
+A.dyHb=async()=>{if(!S.accounts.length)return info('أضف حساب واحد على الأقل أول.');if(!dyHbOn())return info('الحبايل مش مربوطة بالموقع. اربطها من الإعدادات أول.');
+  const ppl=dyPeople().filter(p=>hbMatch(p.id));if(!ppl.length)return info('ما في ولا شخص بجهات التعامل اسمه مطابق لصنايعي أو مورّد بالحبايل.');
+  const accs=S.accounts.filter(a=>!a.closed),last=dyCfg().last||{};
+  const r=await askForm('🏗 دفعة للبناء',[{k:'amt',l:'المبلغ',t:'number',req:1,v:''},{k:'dst',l:'لمين؟ (صنايعي أو مورّد)',t:'select',o:[{v:'',l:'— اختار —'},...ppl.map(p=>({v:p.id,l:p.name}))],v:''},
+    {k:'src',l:'من وين؟',t:'select',o:dyAccO(),v:dyDef()||last.src||''},{k:'desc',l:'تفاصيل',t:'text',v:''},{k:'date',l:'التاريخ',t:'date',v:today()}],
+    {ok:'سجّل',note:'بتنسجل مسودة. لما ترحّلها بيفتح نموذج الحركة الكامل، وبتنسجل بالحبايل كمان.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});if(!r)return;
+  const a=dyAcc(r.src);DY().push({id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'t_pay',hb:1,amt:num(r.amt),src:r.src,dst:r.dst,cat:'',desc:r.desc||'',cur:a?a.cur:(cfgS().currencies||[])[0],date:r.date||today(),note:''});save();render();toast('✓ انسجلت مسودة للبناء')};
+/* 📊 ملخص الأسبوع (من اليومية، مرحّل وغير مرحّل) */
+function dyWeek(){const[a,b]=(()=>{const t=today(),d=new Date(t);d.setDate(d.getDate()-((d.getDay()+1)%7));return[d.toISOString().slice(0,10),t]})();
+  const L=DY().filter(d=>d.date>=a&&d.date<=b),A2=d=>toAED(+d.amt,d.cur,d.date);let out=0,inn=0;const C={};
+  L.forEach(d=>{if(d.k==='exp'||d.k==='t_pay'){out+=A2(d);const c=d.hb?'🏗 البناء':d.cat||(d.k==='t_pay'?'دفعات لأشخاص':'بدون بند');C[c]=(C[c]||0)+A2(d)}else if(d.k==='inc'||d.k==='t_recv')inn+=A2(d)});
+  return{n:L.length,out,inn,top:Object.entries(C).sort((x,y)=>y[1]-x[1]).slice(0,3)}}
+/* ربط بالواجهة */
+{const oc=dyCard;dyCard=function(d){let h=oc(d);const n=dyAttN(d);
+  if(d.hb)h=h.replace(`<span class="dyi">${DYK[d.k][0]}</span>`,'<span class="dyi">🏗</span>');
+  const extra=`${n?`<button class="btn sm sec" onclick="A.dyAtt('${d.id}')">📎 ${n}</button>`:''}${d.st!=='p'?`<button class="btn sm sec" title="صورة الفاتورة" onclick="A.dyCam('${d.id}')">📷</button>`:''}`;
+  h=h.replace('<span class="dyb">','<span class="dyb">'+extra);
+  if(d.guess&&d.st!=='p')h=h.replace('<div class="dy2">','<div class="mut dy3">🧠 اخترت الحساب حسب آخر مرة صرفت على هالبند — عدّله إذا مش صح</div><div class="dy2">');return h}}
+{const o=R.daily;R.daily=(...a)=>{let h=o(...a);if(dyHbOn())h=h.replace('<button class="dyq ln"',`<button class="dyq" onclick="A.dyHb()"><span>🏗</span>للبناء</button><button class="dyq ln"`);
+  if(!h.includes('dyhd'))return h;const w=dyWeek();
+  return h.replace('</section>',`<div class="dywk"><b>📊 هالأسبوع</b> · ${w.n} حركة · <span class="neg">صرفت ${fmt(Math.round(w.out))} AED</span> · <span class="pos">قبضت ${fmt(Math.round(w.inn))} AED</span>${w.top.length?`<br><small class="mut">أكثر بنود: ${w.top.map(([c,v])=>esc(c)+' '+fmt(Math.round(v))).join(' · ')}</small>`:''}</div></section>`)}}
+{const o=R.dash;R.dash=(...a)=>{let h=o(...a);if(!h.includes('class="dydash"'))return h;const w=dyWeek();if(!w.n)return h;
+  return h.replace('</div>',`<span class="dywk2">📊 هالأسبوع: <b class="neg">${fmt(Math.round(w.out))}</b> صرف · <b class="pos">${fmt(Math.round(w.inn))}</b> قبض (AED)</span></div>`)}}
+{const st=document.createElement('style');st.textContent=`.dywk{margin-top:10px;padding:8px 12px;border-radius:10px;background:var(--soft,#f6f7f9);line-height:1.8}.dywk2{align-self:center;font-size:.9em}`;document.head.appendChild(st)}
+/* 🌍 L203: مصدر الصرف حسب الدولة + حساب افتراضي لكل دولة (متل الكاش) */
+const dyCtrys=()=>[...new Set(S.accounts.filter(a=>!a.closed).map(a=>a.country).filter(Boolean))];
+const dyCtry=()=>{const c=dyCfg(),L=dyCtrys();if(!L.includes(c.ctry))c.ctry=L[0]||'';return c.ctry};
+const dyIsCash=a=>/نقد|كاش|cash/i.test((a.bank||'')+' '+(a.name||''))||a.type==='cash';
+const dyDef=c=>{const id=((dyCfg().def||{})[c||dyCtry()]);return dyAcc(id)?id:''};
+/* ترتيب الحسابات: دولة اليومية أول، والكاش أول، وكل حساب عليه علم دولته */
+function dyAccO(){const c=dyCtry(),L=S.accounts.filter(a=>!a.closed).slice().sort((x,y)=>(x.country===c?0:1)-(y.country===c?0:1)||String(x.country).localeCompare(String(y.country))||(dyIsCash(x)?0:1)-(dyIsCash(y)?0:1));
+  return[{v:'',l:'— اختار —'},...L.map(a=>({v:a.id,l:(a.country?flag(a.country)+' ':'')+(dyIsCash(a)?'💵 ':'')+accLabel(a)+' ('+a.cur+')'}))]}
+A.dyCtry=c=>{dyCfg().ctry=c;save();render()};
+A.dyDefs=async()=>{const L=dyCtrys();if(!L.length)return info('ما في حسابات.');const d=dyCfg();d.def=d.def||{};
+  const r=await askForm('🌍 الحساب الافتراضي لكل دولة',L.map(c=>({k:c,l:flag(c)+' '+ctry(c),t:'select',o:[{v:'',l:'— بدون (آخر حساب استعملته) —'},...S.accounts.filter(a=>!a.closed&&a.country===c).sort((x,y)=>(dyIsCash(x)?0:1)-(dyIsCash(y)?0:1)).map(a=>({v:a.id,l:(dyIsCash(a)?'💵 ':'')+accLabel(a)+' ('+a.cur+')'}))],v:d.def[c]||''})),
+    {note:'لما تكون بهالدولة وتسجّل «صرفت»، الحساب هاد بيطلع مختار لحاله. الأفضل تختار الكاش.'});if(!r)return;L.forEach(c=>{d.def[c]=r[c]||''});save();render();toast('✓ انحفظ')};
+{const o=R.daily;R.daily=(...a)=>{let h=o(...a);const L=dyCtrys();if(!h.includes('dyhd'))return h;const cur=dyCtry(),df=dyDef(cur),a2=dyAcc(df);
+  const bar=`<div class="dyct">${L.length>1?L.map(c=>`<button class="chip ${c===cur?'on':''}" onclick="A.dyCtry('${c}')">${flag(c)} ${esc(ctry(c))}</button>`).join(''):''}<button class="chip" onclick="A.dyDefs()">💵 الافتراضي: ${a2?esc(accLabel(a2)):'ما اخترت'}</button></div>`;
+  return h.replace('<div class="dyqs">',bar+'<div class="dyqs">')}}
+{const st=document.createElement('style');st.textContent=`.dyct{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}`;document.head.appendChild(st)}
+
+/* 📂 البنود: كل بنود المصاريف (الأكثر استعمالاً أول) + بند جديد */
+function dyCatO(cur){const n={};S.tx.forEach(t=>{if(t.cat)n[t.cat]=(n[t.cat]||0)+1});DY().forEach(d=>{if(d.cat)n[d.cat]=(n[d.cat]||0)+1});
+  const L=[...new Set([...(cfgS().cats||[]),...Object.keys(n)])].filter(Boolean).sort((a,b)=>(n[b]||0)-(n[a]||0)||a.localeCompare(b,'ar'));if(cur&&!L.includes(cur))L.unshift(cur);
+  return[{v:'',l:'— بدون بند —'},...L.map(c=>({v:c,l:c})),{v:'__new',l:'＋ بند جديد…'}]}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -8244,7 +8303,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L202';
+const APP_VER='L203';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
