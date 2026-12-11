@@ -7721,9 +7721,10 @@ const piNum=s=>{s=String(s||'').replace(/[,\s٬]/g,'').replace(/[٠-٩]/g,d=>'٠
 const piDate=s=>{const m=String(s||'').trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);if(m){let y=+m[3];if(y<100)y+=2000;return y+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[1]).padStart(2,'0')}const k=String(s||'').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);return k?k[0]:''};
 function piParse(txt){const R=[],bad=[];String(txt||'').split(/\r?\n/).forEach((ln,i)=>{if(!ln.trim())return;const c=ln.split('\t').map(x=>x.trim());const di=c.findIndex(x=>piDate(x));if(di<0){if(i>0||!/تاريخ|التفاصيل/.test(ln))bad.push(ln.slice(0,60));return}
   const d=piDate(c[di]),desc=c.slice(0,di).filter(x=>x&&!/^\d+$/.test(x)).join(' ')||'—',note=c[di+1]||'',dr=piNum(c[di+2]),cr=piNum(c[di+3]);if(!dr&&!cr){bad.push(ln.slice(0,60));return}
-  R.push({d,desc,note,dr,cr,un:/غير محاسب/.test(note)||(dr>0&&Math.abs(dr-cr)<0.005)})});return {R,bad}}
+  let fg=piNum(c[di+4]);if(!fg&&c.length<=di+4&&/غير محاسب/.test(note))fg=cr;fg=Math.min(fg,cr);
+  R.push({d,desc,note,dr,cr,fg,eq:dr>0&&Math.abs(dr-cr)<0.005,un:fg>0||(dr>0&&Math.abs(dr-cr)<0.005)})});return {R,bad}}
 A.pxImp=pid=>{const p=person(pid);if(!p)return;openForm('📥 استيراد حساب '+p.name+' من إكسل',[{k:'txt',l:'الصفوف (ارفع ملف أو الصق: التفاصيل، التاريخ، ملاحظات، مدين، دائن)',t:'textarea',req:1},{k:'cur',l:'العملة',t:'select',o:curOpts},{k:'un',l:'الصفوف «غير محاسب عليه»',t:'select',o:()=>[{v:'skip',l:'تجاهلها (مدين = دائن، ما بتغيّر الرصيد)'},{v:'keep',l:'سجّلها كمان'}]}],{cur:p.cur||'AED',un:'skip'},o=>{UI.pxp={pid,o};setTimeout(()=>A.pxImpGo(),60)})};
-A.pxImpGo=async()=>{const U=UI.pxp;UI.pxp=null;if(!U)return;const p=person(U.pid),{R,bad}=piParse(U.o.txt),cur=U.o.cur||'AED',use=R.filter(r=>U.o.un==='keep'||!r.un);
+A.pxImpGo=async()=>{const U=UI.pxp;UI.pxp=null;if(!U)return;const p=person(U.pid),{R,bad}=piParse(U.o.txt),cur=U.o.cur||'AED',use=R.filter(r=>U.o.un==='keep'||!r.eq);
   if(!use.length)return info('ما لقينا صفوف صالحة. تأكد إنك نسخت الأعمدة: التفاصيل، التاريخ، ملاحظات، مدين، دائن.');
   const dr=sum(use,r=>r.dr),cr=sum(use,r=>r.cr);
   if(!(await ask(`${p.name}\n${use.length} صف · مدين (عليه) ${fmt(dr)} · دائن (دفع) ${fmt(cr)} · الصافي ${fmt(dr-cr)} ${cur} ${dr-cr>0?'عليه':'إله'}\n${R.length-use.length?'متجاهَل «غير محاسب عليه»: '+(R.length-use.length)+'\n':''}${bad.length?'صفوف ما انقرت: '+bad.length+'\n':''}من ${use[0].d} لغاية ${use[use.length-1].d}\nكلها «قيد تاريخي»، ما بتلمس بنوكك.`,{title:'📥 تأكيد الاستيراد',ok:'استورد'})))return;
@@ -7734,20 +7735,21 @@ A.pxImpGo=async()=>{const U=UI.pxp;UI.pxp=null;if(!U)return;const p=person(U.pid
 /* زر بصفحة الشخص */
 {const o=R.people;R.people=(...a)=>{const h=o(...a);if(!ST.person||!person(ST.person))return h;return `<div class="tool pximp"><button class="btn sec sm" type="button" onclick="A.pxImp('${ST.person}')">📥 استيراد حساب من إكسل</button></div>`+h}}
 /* 🔐 L194: استيراد من إكسل لصفحة بالخزنة (أو صفحة جديدة) — مدين = صرف، دائن = إيداع */
-A.sfImp=()=>{const s=SAFE(),p=sfPage(ST.sfp);openForm('📥 استيراد من إكسل للخزنة',[{k:'pg',l:'الصفحة',t:'select',o:()=>[{v:'new',l:'＋ صفحة جديدة'}].concat(s.pages.map(x=>({v:x.id,l:x.name+' ('+x.cur+')'})))},{k:'nm',l:'اسم الصفحة الجديدة (مثلاً: حساب قديم – الاسم)',t:'text'},{k:'cur',l:'العملة (للصفحة الجديدة)',t:'select',o:curOpts},{k:'txt',l:'الصفوف (ارفع ملف أو الصق: التفاصيل، التاريخ، ملاحظات، مدين، دائن)',t:'textarea',req:1},{k:'un',l:'الصفوف «غير محاسب عليه»',t:'select',o:()=>[{v:'forgive',l:'سجّلها «مسامحة» (المصروف + المسامحة، بتطلع بالكشف وبمجموع لحالها)'},{v:'skip',l:'تجاهلها (ما بتغيّر الرصيد)'},{v:'keep',l:'سجّلها كمان'}]}],{pg:p.id,cur:p.cur,un:'forgive'},o=>{UI.sfi=o;setTimeout(()=>A.sfImpGo(),60)})};
-A.sfImpGo=async()=>{const o=UI.sfi;UI.sfi=null;if(!o)return;const s=SAFE(),{R,bad}=piParse(o.txt),fg=o.un==='forgive',use=R.filter(r=>o.un==='keep'||fg||!r.un);
+A.sfImp=()=>{const s=SAFE(),p=sfPage(ST.sfp);openForm('📥 استيراد من إكسل للخزنة',[{k:'pg',l:'الصفحة',t:'select',o:()=>[{v:'new',l:'＋ صفحة جديدة'}].concat(s.pages.map(x=>({v:x.id,l:x.name+' ('+x.cur+')'})))},{k:'nm',l:'اسم الصفحة الجديدة (مثلاً: حساب قديم – الاسم)',t:'text'},{k:'cur',l:'العملة (للصفحة الجديدة)',t:'select',o:curOpts},{k:'txt',l:'الصفوف (ارفع ملف أو الصق: التفاصيل، التاريخ، ملاحظات، مدين، دائن)',t:'textarea',req:1},{k:'un',l:'الصفوف «غير محاسب عليه»',t:'select',o:()=>[{v:'forgive',l:'سجّلها «مسامحة» (المصروف + المسامحة، بتطلع بالكشف وبمجموع لحالها)'},{v:'skip',l:'تجاهل الصفوف اللي مدينها = دائنها'},{v:'keep',l:'سجّلها كمان'}]}],{pg:p.id,cur:p.cur,un:'forgive'},o=>{UI.sfi=o;setTimeout(()=>A.sfImpGo(),60)})};
+A.sfImpGo=async()=>{const o=UI.sfi;UI.sfi=null;if(!o)return;const s=SAFE(),{R,bad}=piParse(o.txt),fg=o.un==='forgive',use=R.filter(r=>o.un!=='skip'||!r.eq);
   if(!use.length)return info('ما لقينا صفوف صالحة. انسخ الأعمدة: التفاصيل، التاريخ، ملاحظات، مدين، دائن.');
   if(o.pg==='new'&&!String(o.nm||'').trim())return info('اكتب اسم الصفحة الجديدة.');
   const nm=o.pg==='new'?o.nm.trim():sfPage(o.pg).name,cur=o.pg==='new'?o.cur:sfPage(o.pg).cur,dr=sum(use,r=>r.dr),cr=sum(use,r=>r.cr);
-  if(!(await ask(`الصفحة: ${nm} (${cur})\n${use.length} صف · صرف (مدين) ${fmt(dr)} · إيداع (دائن) ${fmt(cr)} · الفرق ${fmt(cr-dr)}\n${fg?'🤝 مسامحة: '+use.filter(r=>r.un).length+' صف بمجموع '+fmt(sum(use.filter(r=>r.un),r=>r.cr))+'\n':''}${R.length-use.length?'متجاهَل «غير محاسب عليه»: '+(R.length-use.length)+'\n':''}${bad.length?'صفوف ما انقرت: '+bad.length+'\n':''}من ${use[0].d} لغاية ${use[use.length-1].d}`,{title:'📥 تأكيد الاستيراد',ok:'استورد'})))return;
+  if(!(await ask(`الصفحة: ${nm} (${cur})\n${use.length} صف · صرف (مدين) ${fmt(dr)} · إيداع (دائن) ${fmt(cr)} · الفرق ${fmt(cr-dr)}\n${fg?'🤝 مسامحة: '+use.filter(r=>r.fg>0).length+' صف بمجموع '+fmt(sum(use,r=>r.fg))+'\n':''}${R.length-use.length?'متجاهَل «غير محاسب عليه»: '+(R.length-use.length)+'\n':''}${bad.length?'صفوف ما انقرت: '+bad.length+'\n':''}من ${use[0].d} لغاية ${use[use.length-1].d}`,{title:'📥 تأكيد الاستيراد',ok:'استورد'})))return;
   const snap=JSON.stringify(s);let pid=o.pg;if(pid==='new'){pid='sp'+uid();s.pages.push({id:pid,name:nm,cur,open:0,openDate:use[0].d})}
-  use.forEach(r=>{const F=fg&&r.un;if(r.dr>0)s.moves.push({id:uid(),page:pid,type:'out',date:r.d,amt:r.dr,desc:r.desc,cat:F?'مصروف مسامَح فيه':r.note,note:'مستورد من إكسل'});if(r.cr>0)s.moves.push({id:uid(),page:pid,type:'in',date:r.d,amt:r.cr,desc:F?'🤝 مسامحة: '+r.desc:r.desc,cat:F?'🤝 مسامحة':r.note,note:'مستورد من إكسل'})});
+  use.forEach(r=>{const F=fg?r.fg:0,M=(type,amt,desc,cat)=>{if(amt>0.0001)s.moves.push({id:uid(),page:pid,type,date:r.d,amt:+amt.toFixed(2),desc,cat,note:'مستورد من إكسل'})};
+    M('out',r.dr,r.desc,F&&r.eq?'مصروف مسامَح فيه':r.note);M('in',r.cr-F,r.desc,r.note);M('in',F,'🤝 مسامحة: '+r.desc,'🤝 مسامحة')});
   ST.sfp=pid;save();render();toast('✓ انضافت الحركات لـ «'+nm+'»',()=>{S.safe=JSON.parse(snap);save();render()})};
 {const o=R.safe;R.safe=(...a)=>{const h=o(...a);return h.replace('<button class="btn sec sm" onclick="A.sfPrint()">🖨 كشف</button>','<button class="btn sec sm" type="button" onclick="A.sfImp()">📥 استيراد من إكسل</button><button class="btn sec sm" onclick="A.sfPrint()">🖨 كشف</button>')}}
 /* 📁 L196: رفع ملف إكسل/CSV مباشرة بنماذج الاستيراد (ويضل اللصق للشي البسيط) — الملف بيتحوّل لنفس صيغة اللصق */
 function piRows2Tsv(rows){const dd=v=>v instanceof Date?String(v.getDate()).padStart(2,'0')+'/'+String(v.getMonth()+1).padStart(2,'0')+'/'+v.getFullYear():String(v??'').replace(/[\t\r\n]+/g,' ').trim();
   const hi=rows.findIndex(r=>r.some(c=>/التاريخ/.test(String(c)))&&r.some(c=>/مدين|دائن/.test(String(c))));
-  if(hi>=0){const H=rows[hi].map(c=>String(c));const col=re=>H.findIndex(h=>re.test(h));const ix=[col(/التفاصيل|البيان/),col(/التاريخ/),col(/^ملاحظات$|^ملاحظات\s*$/),col(/مدين/),col(/دائن/)];
+  if(hi>=0){const H=rows[hi].map(c=>String(c));const col=re=>H.findIndex(h=>re.test(h));const ix=[col(/التفاصيل|البيان/),col(/التاريخ/),col(/^ملاحظات$|^ملاحظات\s*$/),col(/مدين/),col(/دائن/)];let f6=col(/مسامح|ملاحظات\s*2/);if(f6<0&&ix[4]>=0&&H[ix[4]+1]!==undefined&&rows.slice(hi+1).some(r=>typeof r[ix[4]+1]==='number'))f6=ix[4]+1;ix.push(f6);
     return rows.slice(hi+1).map(r=>ix.map(i=>i<0?'':dd(r[i])).join('\t')).join('\n')}
   return rows.map(r=>r.map(dd).join('\t')).join('\n')}
 async function piReadFile(f){if(/\.(csv|txt|tsv)$/i.test(f.name)){const t=await f.text();return t.includes('\t')?t:t.split(/\r?\n/).map(l=>l.split(',').join('\t')).join('\n')}
@@ -8091,7 +8093,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L198';
+const APP_VER='L199';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
