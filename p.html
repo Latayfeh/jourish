@@ -8151,6 +8151,48 @@ const DASH_KEEP=/هالأسبوع|يحتاج انتباهك/;
 .dmore>summary::-webkit-details-marker{display:none}.dmore>summary::before{content:'▸ ';}.dmore[open]>summary::before{content:'▾ '}
 .dmoreg{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:14px;align-items:start}.dmoreg>section{margin:0}`;document.head.appendChild(st)}
 
+/* ========= 🗓 L212: روتين الشهر — شاشة وحدة: (1) رحّل مسودات الشهر (2) طابق كل حساب مع كشفه (3) نسخة احتياطية (4) اقفل الشهر.
+   S.mRec={'YYYY-MM':{accId:رصيد الكشف}} ، S.mLock='YYYY-MM' = آخر شهر مقفول (هو واللي قبله ما بيتعدّلوا).
+   القفل بيستعمل نفس «تمت المراجعة» (S.mClosed) اللي موجودة من L147. ========= */
+const mrRec=()=>{if(!S.mRec||typeof S.mRec!=='object')S.mRec={};return S.mRec};
+const mlTo=()=>S.mLock||'';
+const mlIs=d=>!!(mlTo()&&d&&String(d).slice(0,7)<=mlTo());
+const mlMsg=d=>`شهر ${mrName(String(d).slice(0,7))} مقفول بعد المطابقة. إذا لازم تعدّل فيه، افتحه من «🗓 روتين الشهر».`;
+function accBalAt(a,d){let b=+a.open||0;S.tx.forEach(t=>{if(t.date>d)return;if(t.to&&t.to.kind==='acct'&&t.to.id===a.id)b+=+t.to.amt||0;if(t.frm&&t.frm.kind==='acct'&&t.frm.id===a.id)b-=(+t.frm.amt||0)+(+t.fee||0)});return Math.round(b*100)/100}
+const mrAccs=mk=>S.accounts.filter(a=>!a.closed||S.tx.some(t=>ym(t.date)===mk&&((t.frm&&t.frm.id===a.id)||(t.to&&t.to.id===a.id))));
+function mrState(mk){const e=mrEnd(mk),R0=mrRec()[mk]||{},A0=mrAccs(mk).map(a=>{const b=accBalAt(a,e),s=R0[a.id];return{a,b,s,ok:s!=null&&s!==''&&Math.abs(+s-b)<0.01}});
+  const dr=(S.daily||[]).filter(d=>d.st!=='p'&&String(d.date).slice(0,7)<=mk).length,lb=cfgS().lastBackup||'';
+  return{e,A:A0,dr,recOk:A0.length&&A0.every(x=>x.ok),bkOk:!!lb&&lb>=e,lb,locked:mlIs(e)}}
+R.mroutine=()=>{const now=today().slice(0,7),mk=ST.mrM||mrShift(now,-1),st=mrState(mk),opts=[];for(let i=0;i<=12;i++)opts.push(mrShift(now,-i));
+  const step=(n,ok,t,body)=>`<section class="panel mrs ${ok?'ok':''}"><h3><span class="mrn">${ok?'✓':n}</span>${t}</h3>${body}</section>`;
+  const rows=st.A.map(x=>`<div class="mrr"><div class="mra"><b>${esc(accLabel(x.a))}</b> <small class="mut">${esc(x.a.cur)}</small></div><div><small class="mut">رصيدنا</small> <b>${fmt(x.b)}</b></div><div><input type="number" step="any" class="mrin" value="${x.s??''}" placeholder="رصيد الكشف" onchange="A.mrBal('${mk}','${x.a.id}',this.value)" ${st.locked?'disabled':''}></div><div>${x.s==null||x.s===''?'<span class="mut">—</span>':x.ok?'<span class="pos">✓ مطابق</span>':`<span class="neg">فرق ${fmt(Math.round((+x.s-x.b)*100)/100)}</span>`}</div><div><button class="btn sm sec" onclick="A.stImport('${x.a.id}')" title="استيراد كشف ومطابقته سطر بسطر">📄 كشف</button></div></div>`).join('');
+  return `<section class="panel"><h3>🗓 روتين الشهر</h3><div class="row" style="align-items:center;gap:8px"><label>الشهر</label><select onchange="ST.mrM=this.value;render()">${opts.map(k=>`<option value="${k}" ${k===mk?'selected':''}>${esc(mrName(k))}${mlIs(mrEnd(k))?' 🔒':''}</option>`).join('')}</select>
+   <span class="mut">آخر يوم: ${esc(st.e)}</span>${st.locked?'<b class="pos">🔒 مقفول</b>':''}</div><div class="mut" style="margin-top:6px;line-height:1.8">كل أول شهر: رحّل، طابق، خذ نسخة، واقفل. بعد القفل ما في حركة بهالشهر أو قبله بتتعدّل أو تنحذف بالغلط.</div></section>
+  ${step(1,!st.dr,'رحّل المسودات',st.dr?`<div>في <b>${st.dr}</b> مسودة باليومية لغاية هالشهر لسا ما ترحّلت.</div><button class="btn" onclick="ST.dyF='all';ST.dyS='d';ST.dySec='all';go('daily')">📥 افتح اليومية</button>`:'<div class="mut">كل مسودات الشهر مرحّلة ✓</div>')}
+  ${step(2,st.recOk,'طابق كل حساب مع كشفه',`<div class="mut" style="margin-bottom:6px">اكتب رصيد كل حساب حسب كشف البنك بآخر يوم بالشهر. إذا في فرق، افتح «📄 كشف» وطابق سطر بسطر.</div><div class="mrl">${rows||'<div class="mut">ما في حسابات</div>'}</div>${st.A.length?`<button class="btn sec sm" onclick="A.mrCopy('${mk}')" ${st.locked?'disabled':''}>✓ كل الأرصدة مطابقة للكشوف</button>`:''}`)}
+  ${step(3,st.bkOk,'نسخة احتياطية',`<div>${st.lb?'آخر نسخة: <b>'+esc(st.lb)+'</b>':'ما في نسخة احتياطية'}${st.bkOk?'':' — لازم نسخة بعد آخر يوم بالشهر.'}</div><button class="btn ${st.bkOk?'sec':''}" onclick="download();setTimeout(render,300)">💾 نزّل نسخة مشفّرة</button>`)}
+  ${step(4,st.locked,'اقفل الشهر',st.locked?`<div>الشهر مقفول${mlTo()>mk?' (ومقفول لغاية '+esc(mrName(mlTo()))+')':''}.</div>${mlTo()===mk?`<button class="btn sec" onclick="A.mrUnlock('${mk}')">🔓 افتح الشهر</button>`:''}`:`<div class="mut">بيتعلّم الشهر «تمت المراجعة»، وكل الحركات لغاية ${esc(st.e)} بتنقفل.</div><button class="btn" onclick="A.mrLock('${mk}')">🔒 اقفل ${esc(mrName(mk))}</button>`)}`};
+A.mrBal=(mk,id,v)=>{const R0=mrRec()[mk]=mrRec()[mk]||{};if(v===''||v==null)delete R0[id];else R0[id]=num(v);save();render()};
+A.mrCopy=async mk=>{if(!(await ask('رح نسجّل إنه رصيد كل حساب بالكشف هو نفس رصيدنا بآخر الشهر. تأكدت من الكشوف؟',{title:'مطابقة',ok:'أكيد'})))return;const e=mrEnd(mk),R0=mrRec()[mk]=mrRec()[mk]||{};mrAccs(mk).forEach(a=>{R0[a.id]=accBalAt(a,e)});save();render()};
+A.mrLock=async mk=>{const st=mrState(mk),miss=[];if(st.dr)miss.push(st.dr+' مسودة مش مرحّلة');if(!st.recOk)miss.push('في حسابات مش مطابقة');if(!st.bkOk)miss.push('ما في نسخة احتياطية بعد آخر الشهر');
+  if(!(await ask((miss.length?'لسا: '+miss.join('، ')+'.\n\n':'')+'بعد القفل، كل الحركات لغاية '+st.e+' ما بتتعدّل ولا بتنحذف، لحد ما تفتح الشهر.',{title:'🔒 قفل '+mrName(mk),ok:miss.length?'اقفل رغم هيك':'اقفل'})))return;
+  if(!mlTo()||mk>mlTo())S.mLock=mk;if(typeof mcMap==='function'&&!mcMap()[mk])mcMap()[mk]=today();save();render();toast('🔒 '+mrName(mk)+' انقفل')};
+A.mrUnlock=async mk=>{if(!(await ask('بتفتح '+mrName(mk)+' للتعديل؟ ارجع اقفله بعد ما تخلص.',{title:'🔓 فتح الشهر',ok:'افتح'})))return;S.mLock=mrShift(mk,-1);if(!S.tx.length||S.mLock<'2000')S.mLock='';save();render()};
+/* 🔒 فرض القفل: الحفظ، الحذف، الترحيل والإرجاع من اليومية */
+{const o=entSave;entSave=async function(){const d=($('#e_date')||{}).value,old=UI.ent&&UI.ent.row?S.tx.find(x=>x.id===UI.ent.row):null;
+  if(mlIs(d)||(old&&mlIs(old.date))){const e=$('#ferr');if(e)e.textContent=mlMsg(mlIs(d)?d:old.date);return}return o.apply(this,arguments)}}
+{const o=A.del;A.del=async(t,id)=>{if(t==='tx'){const x=S.tx.find(z=>z.id===id);if(x&&mlIs(x.date))return info(mlMsg(x.date))}return o(t,id)}}
+{const o=dyPost1;dyPost1=d=>mlIs(d.date)?0:o(d)}
+{const o=A.dyPost;A.dyPost=id=>{const d=DY().find(x=>x.id===id);if(d&&mlIs(d.date))return info(mlMsg(d.date));return o(id)}}
+{const o=A.dyUnpost;A.dyUnpost=(id,q)=>{const d=DY().find(x=>x.id===id);if(d&&mlIs(d.date))return info(mlMsg(d.date));return o(id,q)}}
+{const o=A.dySelDel;A.dySelDel=()=>{const L=DY().filter(d=>UI.dySel.has(d.id)&&d.st==='p'&&mlIs(d.date));if(L.length)return info(L.length+' من المحدد مرحّل بشهر مقفول. شيلهم من التحديد، أو افتح الشهر من «🗓 روتين الشهر».');return o()}}
+/* الوصول: صفحة، وبالتذكير الشهري، ومركز التقارير */
+PAGES.push(['mroutine','🗓 روتين الشهر']);{const g=NAVG.find(g=>g[1].includes('reports'));if(g&&!g[1].includes('mroutine'))g[1].push('mroutine')}
+{const o=R.dash;R.dash=(...a)=>o(...a).replace('<button class="btn sm" type="button" onclick="A.mcGo(',`<button class="btn sm" type="button" onclick="ST.mrM=null;go('mroutine')">🗓 روتين الشهر</button><button class="btn sec sm" type="button" onclick="A.mcGo(`)}
+{const o=R.reports;R.reports=(...a)=>{const h=o(...a);return h.includes('mrgo')?h:`<div class="note mrgo">🗓 كل أول شهر: رحّل، طابق، خذ نسخة، واقفل. <button class="btn sm" onclick="go('mroutine')">🗓 روتين الشهر</button></div>`+h}}
+{const o=getAlerts;getAlerts=function(){const al=o.apply(this,arguments),pm=mrShift(today().slice(0,7),-1);if(S.tx.some(t=>ym(t.date)===pm)&&!mlIs(mrEnd(pm))&&today().slice(8,10)>='03')al.push({lvl:'',msg:'🗓 '+mrName(pm)+' لسا مش مقفول: رحّل، طابق، خذ نسخة، واقفل',act:"ST.mrM='"+pm+"';go('mroutine')"});return al}}
+document.head.insertAdjacentHTML('beforeend',`<style>.mrs h3{display:flex;align-items:center;gap:8px}.mrn{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--pri2,#eee);font-size:14px}.mrs.ok .mrn{background:var(--pos,#2b8a3e);color:#fff}.mrs{margin-top:12px}.mrin{width:100%;min-width:0}.mrl{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}.mrr{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:10px}@media(max-width:640px){.mrr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mrr .mra{grid-column:1/-1}}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -8468,7 +8510,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L211';
+const APP_VER='L212';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
