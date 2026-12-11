@@ -3083,6 +3083,10 @@ async function repSend2(fmt,kind){toast('⏳ عم نجهّز '+(fmt==='img'?'ا�
 A.repWa=async()=>{const r=await askForm('🟢 إرسال بواتساب',[{k:'f',l:'بأي شكل؟',t:'select',o:[{v:'pdf',l:'📄 PDF'},{v:'img',l:'🖼 صورة'}],v:'pdf'}],{ok:'جهّز'});if(r)repSend2(r.f,'wa')};
 A.repMail=async()=>{const r=await askForm('✉️ إرسال بالإيميل',[{k:'f',l:'بأي شكل؟',t:'select',o:[{v:'pdf',l:'📄 PDF'},{v:'img',l:'🖼 صورة'}],v:'pdf'}],{ok:'جهّز'});if(r)repSend2(r.f,'mail')};
 A.repPdf=()=>repSend2('pdf','save');A.repImg=()=>repSend2('img','save');
+/* ========= 🗄 v82: إخفاء الأقسام القديمة من القائمة (الخزنة، الحسابات البنكية، ربط القديم) — بديلها بالموقع الرسمي. البيانات محفوظة، وبتنفتح من الإعدادات ========= */
+const HO_OLD=['vault','bank','oldlink'];
+{NAVG.forEach(g=>g[1]=g[1].filter(k=>!HO_OLD.includes(k)));for(let i=NAVG.length-1;i>=0;i--)if(!NAVG[i][1].length)NAVG.splice(i,1);
+ const o=R.settings;R.settings=(...a)=>o(...a)+`<section class="panel hoold"><h3>🗄 الأقسام القديمة (مخفية من القائمة)</h3><div class="mut" style="font-size:13px">صار إلها بديل بالموقع الرسمي (🔐 الخزنة، 🏦 الحسابات البنكية). بياناتها محفوظة وما انحذفت، وبتنفتح من هون إذا احتجت ترجع لشي.</div><div class="tool" style="margin-top:8px">${HO_OLD.filter(k=>PAGES.some(p=>p[0]===k)).map(k=>`<button class="btn sec sm" type="button" onclick="go('${k}')">${esc(PAGES.find(p=>p[0]===k)[1])}</button>`).join('')}</div></section>`}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3372,7 +3376,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v81';
+const APP_VER='v82';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
