@@ -5226,6 +5226,28 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .dcbt{min-width:100%;font-size:13px}.dcbt td,.dcbt th{padding:5px 6px;vertical-align:middle}.dcbt tr.off td{opacity:.6}.dcbt select{min-width:105px}.dcbt input,.dcbt select{min-height:32px;padding:4px 6px;font-size:13px}
 </style>`);
 
+/* ========= 🗂 L213: الوثائق كشجرة تحت بعض: الشخص ▸ الدول ▸ الوثائق (كل مستوى بينفتح بسهم، وبيتذكّر اللي فتحته) ========= */
+UI.dcOpen=UI.dcOpen||new Set();
+A.dcTg=(k,el)=>{el.open?UI.dcOpen.add(k):UI.dcOpen.delete(k)};
+dcPersonView=function(rows){const cols=docCols(),numF=cols[3].f,expF=cols[4].f,M=members(),ord=id=>{const i=M.findIndex(p=>p.id===id);return i<0?999:i};
+  const by={};rows.forEach(d=>(by[d.person]=by[d.person]||[]).push(d));
+  const ids=Object.keys(by).sort((a,b)=>ord(a)-ord(b)||pName(a).localeCompare(pName(b),'ar'));
+  if(!ids.length)return '<section class="panel"><div class="mut">ما فيه وثائق بهالاختيار.</div></section>';
+  const w=L=>L.filter(d=>{const n=daysTo(d.exp);return n!==null&&n<=90}).length,one=ids.length===1;
+  const op=k=>one||UI.dcOpen.has(k)?'open':'';
+  return `<div class="dctree">${ids.map(pid=>{const L=by[pid],wn=w(L),cs={};L.forEach(d=>(cs[d.country||'']=cs[d.country||'']||[]).push(d));const pk='p:'+pid,CK=Object.keys(cs).sort((a,b)=>(a==='')-(b==='')||ctry(a).localeCompare(ctry(b),'ar'));
+    return `<details class="dct1" ${op(pk)} ontoggle="A.dcTg('${pk}',this)"><summary><span class="dcar">▸</span><b>${esc(pName(pid))}</b><span class="mut">${L.length} وثيقة · ${CK.length} ${CK.length>1?'دول':'دولة'}</span>${wn?`<span class="neg dcw">⚠️ ${wn} بدها تجديد</span>`:''}<span style="flex:1"></span><button type="button" class="btn sec sm" onclick="event.preventDefault();event.stopPropagation();A.dcAddFor('${pid}')">+ وثيقة</button></summary>
+     <div class="dct1b">${CK.map(c=>{const ck='c:'+pid+':'+c,cw=w(cs[c]);return `<details class="dct2" ${op(ck)} ontoggle="A.dcTg('${ck}',this)"><summary><span class="dcar">▸</span>${c?esc(ctry(c)):'بدون دولة'}<span class="mut">(${cs[c].length})</span>${cw?`<span class="neg dcw">⚠️ ${cw}</span>`:''}</summary>
+       <div class="dct2b">${cs[c].sort((a,b)=>(a.type||'').localeCompare(b.type||'','ar')).map(d=>`<div class="dcr" onclick="C.docs.edit('${d.id}')" role="button" tabindex="0"><b>${esc(d.type||'')}</b><span>${numF(d)}</span><span>${expF(d)||'<span class="mut">بدون انتهاء</span>'}</span>${dcPrevBtn(d)}</div>`).join('')}</div></details>`}).join('')}
+     <a class="lnk dcpl" data-a="person" data-id="${pid}">صفحة ${esc(pName(pid))} ←</a></div></details>`}).join('')}</div>
+   <div class="row" style="gap:6px;margin-top:8px"><button class="btn sec sm" onclick="A.dcAll(1)">▾ افتح الكل</button><button class="btn sec sm" onclick="A.dcAll(0)">▸ سكّر الكل</button></div>`};
+A.dcAll=on=>{UI.dcOpen.clear();if(on)S.docs.forEach(d=>{UI.dcOpen.add('p:'+d.person);UI.dcOpen.add('c:'+d.person+':'+(d.country||''))});render()};
+document.head.insertAdjacentHTML('beforeend',`<style>.dctree{display:flex;flex-direction:column;gap:8px}
+.dct1{border:1px solid var(--line,#ddd);border-radius:12px;background:var(--card,#fff)}.dct1>summary,.dct2>summary{list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;padding:12px 14px}
+.dct1>summary::-webkit-details-marker,.dct2>summary::-webkit-details-marker{display:none}.dcar{display:inline-block;transition:transform .15s;opacity:.7}details[open]>summary>.dcar{transform:rotate(90deg)}
+html[dir=rtl] .dcar{transform:scaleX(-1)}html[dir=rtl] details[open]>summary>.dcar{transform:rotate(90deg)}
+.dct1b{padding:0 14px 12px;display:flex;flex-direction:column;gap:6px}.dct2{border:1px dashed var(--line,#ddd);border-radius:10px}.dct2>summary{padding:9px 12px;font-weight:600}.dct2b{padding:0 10px 10px}.dcw{font-size:12.5px}.dcpl{font-size:12.5px;margin-top:4px}</style>`);
+
 /* ========= 💳 كشف بطاقة الائتمان =========
    فوق استيراد الكشف (life_bank.js):
    · تصنيف تلقائي من اسم المحل: cfgS().merch={مفتاح المحل: البند}، بيتعلّم مع كل استيراد، وإذا ما في بيدوّر بحركاتك القديمة وبعدين catSuggest.
@@ -8510,7 +8532,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L212';
+const APP_VER='L213';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
