@@ -7723,14 +7723,14 @@ function piParse(txt){const R=[],bad=[];String(txt||'').split(/\r?\n/).forEach((
   const d=piDate(c[di]),desc=c.slice(0,di).filter(x=>x&&!/^\d+$/.test(x)).join(' ')||'—',note=c[di+1]||'',dr=piNum(c[di+2]),cr=piNum(c[di+3]);if(!dr&&!cr){bad.push(ln.slice(0,60));return}
   let fg=piNum(c[di+4]);if(!fg&&c.length<=di+4&&/غير محاسب/.test(note))fg=cr;fg=Math.min(fg,cr);
   R.push({d,desc,note,dr,cr,fg,eq:dr>0&&Math.abs(dr-cr)<0.005,un:fg>0||(dr>0&&Math.abs(dr-cr)<0.005)})});return {R,bad}}
-A.pxImp=pid=>{const p=person(pid);if(!p)return;openForm('📥 استيراد حساب '+p.name+' من إكسل',[{k:'txt',l:'الصفوف (ارفع ملف أو الصق: التفاصيل، التاريخ، ملاحظات، مدين، دائن)',t:'textarea',req:1},{k:'cur',l:'العملة',t:'select',o:curOpts},{k:'un',l:'الصفوف «غير محاسب عليه»',t:'select',o:()=>[{v:'skip',l:'تجاهلها (مدين = دائن، ما بتغيّر الرصيد)'},{v:'keep',l:'سجّلها كمان'}]}],{cur:p.cur||'AED',un:'skip'},o=>{UI.pxp={pid,o};setTimeout(()=>A.pxImpGo(),60)})};
-A.pxImpGo=async()=>{const U=UI.pxp;UI.pxp=null;if(!U)return;const p=person(U.pid),{R,bad}=piParse(U.o.txt),cur=U.o.cur||'AED',use=R.filter(r=>U.o.un==='keep'||!r.eq);
+A.pxImp=pid=>{const p=person(pid);if(!p)return;openForm('📥 استيراد حساب '+p.name+' من إكسل',[{k:'txt',l:'الصفوف (ارفع ملف أو الصق: التفاصيل، التاريخ، ملاحظات، مدين، دائن)',t:'textarea',req:1},{k:'cur',l:'العملة',t:'select',o:curOpts},{k:'dir',l:'الشيت من طرف مين؟',t:'select',o:()=>[{v:'me',l:'من طرفي: مدين = أعطيته (بيصير عليه)'},{v:'them',l:'من طرفه: مدين = أعطاني (بيصير إله)'}]},{k:'un',l:'الصفوف «غير محاسب عليه»',t:'select',o:()=>[{v:'skip',l:'تجاهلها (مدين = دائن، ما بتغيّر الرصيد)'},{v:'keep',l:'سجّلها كمان'}]}],{cur:p.cur||'AED',dir:'me',un:'skip'},o=>{UI.pxp={pid,o};setTimeout(()=>A.pxImpGo(),60)})};
+A.pxImpGo=async()=>{const U=UI.pxp;UI.pxp=null;if(!U)return;const p=person(U.pid),{R,bad}=piParse(U.o.txt),_sw=U.o.dir==='them'&&R.forEach(r=>{const x=r.dr;r.dr=r.cr;r.cr=x}),cur=U.o.cur||'AED',use=R.filter(r=>U.o.un==='keep'||!r.eq);
   if(!use.length)return info('ما لقينا صفوف صالحة. تأكد إنك نسخت الأعمدة: التفاصيل، التاريخ، ملاحظات، مدين، دائن.');
   const dr=sum(use,r=>r.dr),cr=sum(use,r=>r.cr);
-  if(!(await ask(`${p.name}\n${use.length} صف · مدين (عليه) ${fmt(dr)} · دائن (دفع) ${fmt(cr)} · الصافي ${fmt(dr-cr)} ${cur} ${dr-cr>0?'عليه':'إله'}\n${R.length-use.length?'متجاهَل «غير محاسب عليه»: '+(R.length-use.length)+'\n':''}${bad.length?'صفوف ما انقرت: '+bad.length+'\n':''}من ${use[0].d} لغاية ${use[use.length-1].d}\nكلها «قيد تاريخي»، ما بتلمس بنوكك.`,{title:'📥 تأكيد الاستيراد',ok:'استورد'})))return;
+  if(!(await ask(`${p.name}\n${use.length} صف · مدين (عليه) ${fmt(dr)} · دائن (دفع) ${fmt(cr)} · الصافي ${fmt(dr-cr)} ${cur} ${dr-cr>0?'عليه':'إله'}\n${R.length-use.length?'متجاهَل «غير محاسب عليه»: '+(R.length-use.length)+'\n':''}${bad.length?'صفوف ما انقرت: '+bad.length+'\n':''}من ${use[0].d} لغاية ${use[use.length-1].d}\nكلها قيود (قيد عليه / قيد إله)، ما بتلمس بنوكك.`,{title:'📥 تأكيد الاستيراد',ok:'استورد'})))return;
   const b='pxi'+uid(),add=[];use.forEach(r=>{const note=[r.note,'مستورد من إكسل'].filter(Boolean).join(' · ');
-    if(r.dr>0)add.push({id:uid(),date:r.d,type:'t_pay',desc:r.desc,note,to:{kind:'party',id:p.id,amt:r.dr,cur},aed:toAED(r.dr,cur,r.d),imp:b});
-    if(r.cr>0)add.push({id:uid(),date:r.d,type:'t_recv',desc:r.desc,note,frm:{kind:'party',id:p.id,amt:r.cr,cur},aed:toAED(r.cr,cur,r.d),imp:b})});
+    if(r.dr>0)add.push({id:uid(),date:r.d,type:'party_dr',desc:r.desc,note,to:{kind:'party',id:p.id,amt:r.dr,cur},aed:toAED(r.dr,cur,r.d),imp:b});
+    if(r.cr>0)add.push({id:uid(),date:r.d,type:'party_cr',desc:r.desc,note,frm:{kind:'party',id:p.id,amt:r.cr,cur},aed:toAED(r.cr,cur,r.d),imp:b})});
   S.tx.push(...add);save();render();toast('✓ انضافت '+add.length+' حركة لـ '+p.name,()=>{S.tx=S.tx.filter(t=>t.imp!==b);save();render()})};
 /* زر بصفحة الشخص */
 {const o=R.people;R.people=(...a)=>{const h=o(...a);if(!ST.person||!person(ST.person))return h;return `<div class="tool pximp"><button class="btn sec sm" type="button" onclick="A.pxImp('${ST.person}')">📥 استيراد حساب من إكسل</button></div>`+h}}
@@ -8108,7 +8108,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L200';
+const APP_VER='L201';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
