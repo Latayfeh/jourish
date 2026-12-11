@@ -7733,6 +7733,17 @@ A.pxImpGo=async()=>{const U=UI.pxp;UI.pxp=null;if(!U)return;const p=person(U.pid
   S.tx.push(...add);save();render();toast('✓ انضافت '+add.length+' حركة لـ '+p.name,()=>{S.tx=S.tx.filter(t=>t.imp!==b);save();render()})};
 /* زر بصفحة الشخص */
 {const o=R.people;R.people=(...a)=>{const h=o(...a);if(!ST.person||!person(ST.person))return h;return `<div class="tool pximp"><button class="btn sec sm" type="button" onclick="A.pxImp('${ST.person}')">📥 استيراد حساب من إكسل</button></div>`+h}}
+/* 🔐 L194: استيراد من إكسل لصفحة بالخزنة (أو صفحة جديدة) — مدين = صرف، دائن = إيداع */
+A.sfImp=()=>{const s=SAFE(),p=sfPage(ST.sfp);openForm('📥 استيراد من إكسل للخزنة',[{k:'pg',l:'الصفحة',t:'select',o:[{v:'new',l:'＋ صفحة جديدة'}].concat(s.pages.map(x=>({v:x.id,l:x.name+' ('+x.cur+')'})))},{k:'nm',l:'اسم الصفحة الجديدة (مثلاً: حساب قديم – الاسم)',t:'text'},{k:'cur',l:'العملة (للصفحة الجديدة)',t:'select',o:curOpts},{k:'txt',l:'الصق الصفوف هون (التفاصيل، التاريخ، ملاحظات، مدين، دائن)',t:'textarea',req:1},{k:'un',l:'الصفوف «غير محاسب عليه»',t:'select',o:[{v:'skip',l:'تجاهلها (ما بتغيّر الرصيد)'},{v:'keep',l:'سجّلها كمان'}]}],{pg:p.id,cur:p.cur,un:'skip'},o=>{UI.sfi=o;setTimeout(()=>A.sfImpGo(),60)})};
+A.sfImpGo=async()=>{const o=UI.sfi;UI.sfi=null;if(!o)return;const s=SAFE(),{R,bad}=piParse(o.txt),use=R.filter(r=>o.un==='keep'||!r.un);
+  if(!use.length)return info('ما لقينا صفوف صالحة. انسخ الأعمدة: التفاصيل، التاريخ، ملاحظات، مدين، دائن.');
+  if(o.pg==='new'&&!String(o.nm||'').trim())return info('اكتب اسم الصفحة الجديدة.');
+  const nm=o.pg==='new'?o.nm.trim():sfPage(o.pg).name,cur=o.pg==='new'?o.cur:sfPage(o.pg).cur,dr=sum(use,r=>r.dr),cr=sum(use,r=>r.cr);
+  if(!(await ask(`الصفحة: ${nm} (${cur})\n${use.length} صف · صرف (مدين) ${fmt(dr)} · إيداع (دائن) ${fmt(cr)} · الفرق ${fmt(cr-dr)}\n${R.length-use.length?'متجاهَل «غير محاسب عليه»: '+(R.length-use.length)+'\n':''}${bad.length?'صفوف ما انقرت: '+bad.length+'\n':''}من ${use[0].d} لغاية ${use[use.length-1].d}`,{title:'📥 تأكيد الاستيراد',ok:'استورد'})))return;
+  const snap=JSON.stringify(s);let pid=o.pg;if(pid==='new'){pid='sp'+uid();s.pages.push({id:pid,name:nm,cur,open:0,openDate:use[0].d})}
+  use.forEach(r=>{if(r.dr>0)s.moves.push({id:uid(),page:pid,type:'out',date:r.d,amt:r.dr,desc:r.desc,cat:r.note,note:'مستورد من إكسل'});if(r.cr>0)s.moves.push({id:uid(),page:pid,type:'in',date:r.d,amt:r.cr,desc:r.desc,cat:r.note,note:'مستورد من إكسل'})});
+  ST.sfp=pid;save();render();toast('✓ انضافت الحركات لـ «'+nm+'»',()=>{S.safe=JSON.parse(snap);save();render()})};
+{const o=R.safe;R.safe=(...a)=>{const h=o(...a);return h.replace('<button class="btn sec sm" onclick="A.sfPrint()">🖨 كشف</button>','<button class="btn sec sm" type="button" onclick="A.sfImp()">📥 استيراد من إكسل</button><button class="btn sec sm" onclick="A.sfPrint()">🖨 كشف</button>')}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -8051,7 +8062,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L193';
+const APP_VER='L194';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
