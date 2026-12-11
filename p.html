@@ -7791,6 +7791,142 @@ A.sfForgRep=()=>A.sfFilter({cat:'🤝 مسامحة',title:'🤝 اللي سام�
   const bar=`<div class="sffl" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0"><b style="font-size:13px">🔎 فرز:</b><select onchange="ST.sfCat=this.value;render()" style="max-width:260px"><option value="">كل الحركات</option>${cats.map(c=>`<option ${c===F?'selected':''}>${esc(c)}</option>`).join('')}</select>${cats.includes('🤝 مسامحة')?`<button type="button" class="btn sm ${F==='🤝 مسامحة'?'':'sec'}" onclick="ST.sfCat='${F==='🤝 مسامحة'?'':'🤝 مسامحة'}';render()">🤝 المسامحة بس</button>`:''}${F?`<button type="button" class="btn sec sm" onclick="ST.sfCat='';render()">✕ شيل الفرز</button><button type="button" class="btn sec sm" onclick="A.sfFilter({cat:ST.sfCat})">🖨 كشف الفرز</button><span class="mut" style="font-size:12px">الأرقام فوق والجدول هلأ حسب الفرز بس، مش رصيد الصفحة.</span>`:''}</div>`;
   return h.replace('<section class="panel"><div class="tw"><table><thead><tr><th>التاريخ</th>',bar+'<section class="panel"><div class="tw"><table><thead><tr><th>التاريخ</th>')}}
 
+/* ========= 📥 L202: اليومية — صندوق واحد لكل حركة فلوس: بتسجّل بسرعة (مسودة) وبترحّل فوراً أو آخر الأسبوع/الشهر =========
+   المسودة ما بتأثر على أي رصيد. الترحيل البسيط بيصير هون، والمعقّد (عملتين، عهدة، الحبايل) بيفتح نموذج الحركة الكامل معبّى. */
+const DY=()=>S.daily||(S.daily=[]);
+const DYK={exp:['🧾','صرفت'],inc:['💰','قبضت'],t_acct:['🔁','حوّلت بين حساباتي'],t_pay:['💸','دفعت لشخص'],t_recv:['📥','استلمت من شخص']};
+const dyCfg=()=>{const c=cfgS();c.daily=c.daily||{mode:'manual'};return c.daily};
+const dyAcc=id=>S.accounts.find(a=>a.id===id);
+const dyPeople=()=>S.people.filter(p=>p.kind!=='item').slice().sort(byName);
+const dyLeg=(d,side)=>{const T=TY[d.k];const kind=side==='f'?T.f:T.t,id=side==='f'?d.src:d.dst;if(!kind)return null;return{kind,id}};
+const dyLegName=(d,side)=>{const l=dyLeg(d,side);if(!l||!l.id)return '';return l.kind==='acct'?accLabel(dyAcc(l.id)):pName(l.id)};
+/* شو ناقص لترحيل مباشر؟ (فاضي = جاهزة) */
+function dyMiss(d){const T=TY[d.k];if(!T)return 'نوع غير معروف';if(!(+d.amt>0))return 'المبلغ';
+  if(T.f&&!d.src)return T.f==='acct'?'من أي حساب':'من مين';if(T.t&&!d.dst)return T.t==='acct'?'لأي حساب':'لمين';
+  if(T.f==='acct'&&!dyAcc(d.src))return 'الحساب انحذف';if(T.t==='acct'&&!dyAcc(d.dst))return 'الحساب انحذف';
+  if(T.f&&T.t&&d.src===d.dst)return 'المصدر والوجهة نفس الشي';return ''}
+/* بدها النموذج الكامل؟ (عملة مختلفة عن الحساب، أو تحويل بين عملتين) */
+function dyNeedFull(d){const a=dyAcc(d.src),b=dyAcc(d.dst);if(a&&a.cur!==d.cur)return 1;if(b&&b.cur!==d.cur)return 1;return 0}
+function dyTx(d){const T=TY[d.k],t={id:uid(),date:d.date,desc:d.desc||'',type:d.k,note:d.note||'',cat:d.cat||'',fee:0,daily:d.id};
+  if(T.f)t.frm={kind:T.f,id:d.src,amt:+d.amt,cur:d.cur};if(T.t)t.to={kind:T.t,id:d.dst,amt:+d.amt,cur:d.cur};if(T.f&&T.t)t.rate=1;
+  t.aed=Math.round(toAED(+d.amt,d.cur,d.date)*100)/100;if(t.cat)learn('cats',t.cat);return t}
+function dyPost1(d){if(d.st==='p')return 0;if(dyMiss(d)||dyNeedFull(d))return 0;const t=dyTx(d);S.tx.push(t);d.st='p';d.tx=t.id;d.pd=today();return 1}
+/* 🧾 النموذج السريع */
+async function dyForm(k,d){d=d||{};const T=TY[k],accs=S.accounts.filter(a=>!a.closed),ppl=dyPeople(),cs=cfgS().currencies;
+  const last=dyCfg().last||{},accO=[{v:'',l:'— اختار —'},...accs.map(a=>({v:a.id,l:accLabel(a)+' ('+a.cur+')'}))],pplO=[{v:'',l:'— اختار —'},...ppl.map(p=>({v:p.id,l:p.name}))];
+  const F=[{k:'amt',l:'المبلغ',t:'number',req:1,v:d.amt||''}];
+  if(T.f)F.push({k:'src',l:T.f==='acct'?'من وين؟ (الحساب أو الكاش)':'من مين؟',t:'select',o:T.f==='acct'?accO:pplO,v:d.src??(T.f==='acct'?last.src||'':'')});
+  if(T.t)F.push({k:'dst',l:T.t==='acct'?'لوين؟ (أي حساب)':'لمين؟',t:'select',o:T.t==='acct'?accO:pplO,v:d.dst??(T.t==='acct'&&k!=='t_acct'?last.dst||'':'')});
+  if(k==='exp'||k==='inc')F.push({k:'cat',l:k==='exp'?'على شو؟ (البند)':'شو هالدخل؟',t:'text',v:d.cat||'',dl:cfgS().cats||[]});
+  F.push({k:'desc',l:'تفاصيل (اختياري)',t:'text',v:d.desc||''},{k:'cur',l:'العملة',t:'select',o:[{v:'',l:'عملة الحساب'},...cs.map(c=>({v:c,l:c}))],v:d.id?d.cur:''},{k:'date',l:'التاريخ',t:'date',v:d.date||today()},{k:'note',l:'ملاحظة',t:'text',v:d.note||''});
+  const r=await askForm((d.id?'✏️ ':'')+DYK[k][0]+' '+DYK[k][1],F,{ok:d.id?'حفظ التعديل':'سجّل',note:'بتنسجل <b>مسودة</b> باليومية، وما بتأثر على أي رصيد لحد ما ترحّلها.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});
+  if(!r)return null;const a=dyAcc(r.src)||dyAcc(r.dst);const cur=r.cur||(a?a.cur:(d.cur||cs[0]));
+  const o=Object.assign(d,{k,amt:num(r.amt),src:r.src||'',dst:r.dst||'',cat:norm(r.cat||''),desc:r.desc||'',cur,date:r.date||today(),note:r.note||''});
+  if(!o.id){o.id=uid();o.st='d';o.ts=Date.now();DY().push(o)}
+  const c=dyCfg();c.last=c.last||{};if(T.f==='acct'&&o.src)c.last.src=o.src;if(T.t==='acct'&&k==='inc'&&o.dst)c.last.dst=o.dst;
+  return o}
+A.dyNew=async k=>{if(!S.accounts.length)return info('أضف حساب واحد على الأقل أول.');const o=await dyForm(k);if(!o)return;
+  if(dyCfg().mode==='now'&&dyPost1(o)){save();render();return toast('✓ انسجلت وترحّلت')}save();render();toast('✓ انسجلت مسودة باليومية')};
+A.dyLine=async()=>{if(!S.accounts.length)return info('أضف حساب واحد على الأقل أول.');
+  const r=await askForm('⚡ اكتبها بسطر',[{k:'q',l:'اكتب الحركة بكلامك',t:'text',req:1,v:''}],{ok:'سجّل',note:'أمثلة: «بنزين 120 نقداً» · «دفعت لسعيد 500» · «استلمت من محمد 300» · «راتب 28000». بتنسجل مسودة، وبتقدر تعدّلها قبل الترحيل.',check:v=>/\d|[٠-٩]/.test(v.q)?null:'اكتب المبلغ بالأرقام'});
+  if(!r)return;const q=qlParse(r.q),k=DYK[q.type]?q.type:'exp',L=q.frm||q.to||{};
+  const o={id:uid(),st:'d',ts:Date.now(),k,amt:+q.amt||+L.amt||0,cur:L.cur||(cfgS().currencies||[])[0],date:today(),cat:q.cat||'',desc:q.desc||'',note:'',
+    src:q.frm?(q.frm.id||''):'',dst:q.to?(q.to.id||''):''};
+  DY().push(o);if(dyCfg().mode==='now'&&dyPost1(o)){save();render();return toast('✓ انسجلت وترحّلت')}
+  save();render();toast(dyMiss(o)?'✓ انسجلت مسودة — ناقصها: '+dyMiss(o):'✓ انسجلت مسودة')};
+A.dyEdit=async id=>{const d=DY().find(x=>x.id===id);if(!d||d.st==='p')return;if(await dyForm(d.k,d)){save();render()}};
+A.dyDel=async id=>{const d=DY().find(x=>x.id===id);if(!d)return;if(d.st==='p')return info('هاي مرحّلة. رجّعها مسودة أول («↩ رجّعها»)، وبعدين احذفها.');
+  if(!(await ask('تحذف هالمسودة؟',{title:'حذف',ok:'احذف'})))return;const i=DY().indexOf(d);DY().splice(i,1);save();render();toast('✓ انحذفت',()=>{DY().splice(i,0,d);save();render()})};
+A.dyPost=id=>{const d=DY().find(x=>x.id===id);if(!d)return;const m=dyMiss(d);if(m)return info('ناقصها: '+m+'. عدّلها أول.');
+  if(dyNeedFull(d))return A.dyFull(id);dyPost1(d);save();render();toast('✓ ترحّلت',()=>A.dyUnpost(id,1))};
+/* الترحيل المفصّل: نموذج الحركة الكامل معبّى (عملتين، رسوم، عهدة، الحبايل…) */
+A.dyFull=id=>{const d=DY().find(x=>x.id===id);if(!d)return;const T=TY[d.k],pre={type:d.k,date:d.date,desc:d.desc,note:d.note,cat:d.cat};
+  if(T.f)pre.frm={kind:T.f,id:d.src,amt:+d.amt,cur:d.cur};if(T.t){const b=dyAcc(d.dst);pre.to={kind:T.t,id:d.dst,amt:T.f?0:+d.amt,cur:T.t==='acct'&&b?b.cur:d.cur}}
+  UI.dyPosting={id,n:S.tx.length};openEntry(null,pre)};
+{const o=entSave;entSave=async function(){const P=UI.dyPosting;const r=await o.apply(this,arguments);
+  if(P&&S.tx.length>P.n){const t=S.tx[S.tx.length-1],d=DY().find(x=>x.id===P.id);if(d&&d.st!=='p'){t.daily=d.id;d.st='p';d.tx=t.id;d.pd=today();save();render()}UI.dyPosting=null}return r}}
+{const o=closeM;closeM=function(){UI.dyPosting=null;return o.apply(this,arguments)}}
+A.dyUnpost=async(id,q)=>{const d=DY().find(x=>x.id===id);if(!d||d.st!=='p')return;
+  if(!q&&!(await ask('بترجع مسودة، والحركة بتنشال من الحسابات. أكمل؟',{title:'↩ رجّعها مسودة',ok:'رجّعها'})))return;
+  S.tx=S.tx.filter(t=>t.id!==d.tx);d.st='d';delete d.tx;delete d.pd;save();render();if(!q)toast('✓ رجعت مسودة')};
+A.dyPostAll=async()=>{const L=dySel().filter(d=>d.st!=='p'),ok=L.filter(d=>!dyMiss(d)&&!dyNeedFull(d)),full=L.filter(d=>!dyMiss(d)&&dyNeedFull(d)).length,bad=L.length-ok.length-full;
+  if(!L.length)return info('ما في مسودات بهالفترة.');
+  if(!ok.length)return info(`ما في ولا وحدة جاهزة للترحيل المباشر.${bad?`
+${bad} ناقصها معلومات.`:''}${full?`
+${full} بدها ترحيل مفصّل (عملة مختلفة) — رحّلها وحدة وحدة.`:''}`);
+  const sm=groupSum(ok,d=>d.cur,d=>(d.k==='exp'||d.k==='t_pay'?-1:d.k==='t_acct'?0:1)*d.amt);
+  if(!(await ask(`رح يترحّل ${ok.length} حركة لمكانها.${bad?`
+⚠ ${bad} ناقصها معلومات (بتضل مسودة).`:''}${full?`
+📝 ${full} بدها ترحيل مفصّل (بتضل مسودة).`:''}
+صافي الأثر: ${Object.keys(sm).map(c=>fmt(sm[c])+' '+c).join(' · ')||'—'}`,{title:'✅ رحّل الكل',ok:'رحّل'})))return;
+  const ids=[];ok.forEach(d=>{if(dyPost1(d))ids.push(d.id)});save();render();toast('✓ ترحّلت '+ids.length+' حركة',()=>{ids.forEach(i=>A.dyUnpost(i,1));save();render()})};
+/* الفترة والفرز */
+const dyRange=()=>{const f=ST.dyF||'all',t=today();if(f==='today')return[t,t];if(f==='week'){const d=new Date(t);d.setDate(d.getDate()-((d.getDay()+1)%7));return[d.toISOString().slice(0,10),t]}
+  if(f==='month')return[t.slice(0,8)+'01',t];if(f==='custom')return[ST.dyA||'0000',ST.dyB||'9999'];return['0000','9999']};
+const dySel=()=>{const[a,b]=dyRange(),s=ST.dyS||'d';return DY().filter(d=>d.date>=a&&d.date<=b&&(s==='all'||(s==='p'?d.st==='p':d.st!=='p'))).sort((x,y)=>(y.date+y.ts).localeCompare(x.date+x.ts))};
+A.dyF=v=>{ST.dyF=v;render()};A.dyS=v=>{ST.dyS=v;render()};
+A.dyCustom=async()=>{const r=await askForm('📅 فترة',[{k:'a',l:'من',t:'date',v:ST.dyA||today().slice(0,8)+'01'},{k:'b',l:'لغاية',t:'date',v:ST.dyB||today()}]);if(!r)return;ST.dyA=r.a;ST.dyB=r.b;ST.dyF='custom';render()};
+A.dyMode=async()=>{const c=dyCfg();const r=await askForm('⚙️ طريقة الترحيل',[{k:'m',l:'لما أسجّل حركة',t:'select',o:[{v:'manual',l:'تضل مسودة، وأنا برحّلها (آخر الأسبوع أو الشهر)'},{v:'now',l:'تترحّل فوراً إذا كانت كاملة'}],v:c.mode},
+  {k:'d',l:'ذكّرني إذا في مسودة أقدم من (يوم)',t:'number',v:c.remind??7}]);if(!r)return;c.mode=r.m;c.remind=Math.max(0,num(r.d)||0);save();render()};
+const dyAmtS=d=>{const s=d.k==='exp'||d.k==='t_pay'?'neg':d.k==='t_acct'?'mut':'pos';return `<b class="${s}">${fmt(d.amt)} ${esc(d.cur)}</b>`};
+const dyWhat=d=>esc(d.cat||d.desc||DYK[d.k][1])+(d.cat&&d.desc?` <small class="mut">· ${esc(d.desc)}</small>`:'');
+const dyRoute=d=>{const a=dyLegName(d,'f'),b=dyLegName(d,'t');return esc([a,b].filter(Boolean).join(' ← '))||'<span class="neg">بدون حساب</span>'};
+function dyStat(d){if(d.st==='p')return `<span class="dyst dsP">🟢 مرحّلة</span>`;const m=dyMiss(d);if(m)return `<span class="dyst dsX">⚠ ناقص: ${esc(m)}</span>`;if(dyNeedFull(d))return `<span class="dyst dsF">📝 بدها ترحيل مفصّل</span>`;return `<span class="dyst dsD">🟡 مسودة</span>`}
+function dyCard(d){const p=d.st==='p';return `<div class="dyc ${p?'is-p':''}"><div class="dy1"><span class="dyi">${DYK[d.k][0]}</span><div class="dyw"><div>${dyWhat(d)}</div><small class="mut">${esc(d.date)} · ${dyRoute(d)}</small></div><div class="dya">${dyAmtS(d)}</div></div>
+  <div class="dy2">${dyStat(d)}<span class="dyb">${p?`<button class="btn sm sec" onclick="A.dyUnpost('${d.id}')">↩ رجّعها</button>`:`${!dyMiss(d)?`<button class="btn sm" onclick="A.dyPost('${d.id}')">${dyNeedFull(d)?'📝 رحّل بالتفصيل':'✅ رحّل'}</button>`:''}${!dyMiss(d)&&!dyNeedFull(d)?`<button class="btn sm sec" title="افتح نموذج الحركة الكامل" onclick="A.dyFull('${d.id}')">📝</button>`:''}<button class="btn sm sec" onclick="A.dyEdit('${d.id}')">✏️</button><button class="btn sm sec" onclick="A.dyDel('${d.id}')" aria-label="حذف">🗑</button>`}</span></div>${d.note?`<div class="mut dy3">📝 ${esc(d.note)}</div>`:''}</div>`}
+function dyTot(L){const T={};L.forEach(d=>{const x=T[d.cur]=T[d.cur]||{out:0,inn:0,mv:0};if(d.k==='exp'||d.k==='t_pay')x.out+=+d.amt;else if(d.k==='t_acct')x.mv+=+d.amt;else x.inn+=+d.amt});return T}
+R.daily=()=>{if(typeof stPersLocked==='function'&&stPersLocked())return `<section class="panel"><h3>📥 اليومية</h3><div class="mut">🔒 اليومية فيها حركات فلوسك، وهي مقفولة مع «👤 الشؤون الشخصية».</div><div class="row"><button class="btn" onclick="UI.pinAfter=()=>go('daily');go('accounts')">🔓 افتح</button></div></section>`;
+  const c=dyCfg(),all=DY(),dr=all.filter(d=>d.st!=='p'),t=today(),L=dySel(),T=dyTot(L),f=ST.dyF||'all',s=ST.dyS||'d';
+  const tdOut=groupSum(all.filter(d=>d.date===t&&(d.k==='exp'||d.k==='t_pay')),d=>d.cur,d=>+d.amt);
+  const btn=(k)=>`<button class="dyq" onclick="A.dyNew('${k}')"><span>${DYK[k][0]}</span>${DYK[k][1]}</button>`;
+  const chip=(v,l,cur,fn)=>`<button class="chip ${cur===v?'on':''}" onclick="${fn}('${v}')">${l}</button>`;
+  return `<section class="panel dyhd"><h3>📥 اليومية <small class="mut">كل حركة فلوس من هون، وبعدين بترحّلها لمكانها</small></h3>
+   <div class="dyqs">${['exp','inc','t_pay','t_recv','t_acct'].map(btn).join('')}<button class="dyq ln" onclick="A.dyLine()"><span>⚡</span>اكتبها بسطر</button></div>
+   ${kp([['💸 صرفت اليوم',Object.keys(tdOut).map(k=>fmt(tdOut[k])+' '+k).join(' · ')||'0'],['🟡 مسودات مستنية',dr.length],['⚙️ الترحيل',c.mode==='now'?'فوري':'يدوي']])}</section>
+  <section class="panel"><div class="dyfl">${chip('today','اليوم',f,'A.dyF')}${chip('week','هالأسبوع',f,'A.dyF')}${chip('month','هالشهر',f,'A.dyF')}${chip('all','الكل',f,'A.dyF')}<button class="chip ${f==='custom'?'on':''}" onclick="A.dyCustom()">📅 ${f==='custom'?esc(ST.dyA+' ← '+ST.dyB):'فترة'}</button>
+     <span class="sep"></span>${chip('d','🟡 غير مرحّل',s,'A.dyS')}${chip('p','🟢 مرحّل',s,'A.dyS')}${chip('all','الكل',s,'A.dyS')}</div>
+   <div class="row dyact">${s!=='p'&&L.some(d=>d.st!=='p')?`<button class="btn" onclick="A.dyPostAll()">✅ رحّل الكل (${L.filter(d=>d.st!=='p'&&!dyMiss(d)&&!dyNeedFull(d)).length})</button>`:''}<button class="btn sec" onclick="A.dyRep()">🖨 تقرير</button><button class="btn sec" onclick="A.dyMode()">⚙️ طريقة الترحيل</button></div>
+   ${Object.keys(T).length?`<div class="mut dysum">${Object.keys(T).map(k=>`<b>${k}</b>: صرف ${fmt(T[k].out)} · قبض ${fmt(T[k].inn)}${T[k].mv?` · تحويلات ${fmt(T[k].mv)}`:''}`).join(' &nbsp;|&nbsp; ')}</div>`:''}
+   <div class="dyl">${L.map(dyCard).join('')||`<div class="mut" style="text-align:center;padding:24px">${s==='p'?'ما في حركات مرحّلة بهالفترة.':'ما في مسودات. سجّل أول حركة من الأزرار فوق.'}</div>`}</div></section>`};
+/* 🖨 تقرير المرحّل / غير المرحّل */
+A.dyRep=async()=>{const r=await askForm('🖨 تقرير اليومية',[{k:'s',l:'الحالة',t:'select',o:[{v:'d',l:'🟡 غير المرحّل بس'},{v:'p',l:'🟢 المرحّل بس'},{v:'all',l:'الكل (مع الحالة)'}],v:ST.dyS||'d'},
+  {k:'a',l:'من',t:'date',v:dyRange()[0]==='0000'?'':dyRange()[0]},{k:'b',l:'لغاية',t:'date',v:dyRange()[1]==='9999'?today():dyRange()[1]},
+  {k:'g',l:'الترتيب',t:'select',o:[{v:'date',l:'حسب التاريخ'},{v:'cat',l:'حسب البند'},{v:'src',l:'حسب الحساب (من وين انصرفت ووين دخلت)'}],v:'date'}],{ok:'اطلع التقرير'});if(!r)return;
+  const a=r.a||'0000',b=r.b||'9999',L=DY().filter(d=>d.date>=a&&d.date<=b&&(r.s==='all'||(r.s==='p'?d.st==='p':d.st!=='p'))).sort((x,y)=>x.date.localeCompare(y.date)||x.ts-y.ts);
+  if(!L.length)return info('ما في حركات بهالشروط.');
+  const cols=[{l:'التاريخ',k:'date'},{l:'النوع',f:d=>DYK[d.k][0]+' '+DYK[d.k][1]},{l:'البند / التفاصيل',f:d=>esc([d.cat,d.desc].filter(Boolean).join(' · '))},{l:'من ← إلى',f:d=>esc([dyLegName(d,'f'),dyLegName(d,'t')].filter(Boolean).join(' ← '))},
+    {l:'طالع',n:1,f:d=>d.k==='exp'||d.k==='t_pay'?fmt(d.amt)+' '+d.cur:''},{l:'داخل',n:1,f:d=>d.k==='inc'||d.k==='t_recv'?fmt(d.amt)+' '+d.cur:''},{l:'تحويل',n:1,f:d=>d.k==='t_acct'?fmt(d.amt)+' '+d.cur:''},
+    ...(r.s==='all'?[{l:'الحالة',f:d=>d.st==='p'?'مرحّلة '+(d.pd||''):'مسودة'}]:[]),{l:'ملاحظة',f:d=>esc(d.note||'')}];
+  const key=r.g==='cat'?d=>d.cat||'(بدون بند)':r.g==='src'?d=>(TY[d.k].f==='acct'?dyLegName(d,'f'):TY[d.k].t==='acct'?dyLegName(d,'t'):'')||'(بدون حساب)':null;
+  const totTb=X=>{const T=dyTot(X);return kp(Object.keys(T).flatMap(k=>[['💸 طالع ('+k+')',fmt(T[k].out)],['📥 داخل ('+k+')',fmt(T[k].inn)],...(T[k].mv?[['🔁 تحويلات ('+k+')',fmt(T[k].mv)]]:[])]))};
+  let body='';if(key){const G={};L.forEach(d=>(G[key(d)]=G[key(d)]||[]).push(d));Object.keys(G).sort().forEach(g=>{body+=`<h4>${esc(g)} <small>(${G[g].length})</small></h4>${rt(cols,G[g])}${totTb(G[g])}`})}else body=rt(cols,L);
+  const nm={d:'🟡 غير المرحّل',p:'🟢 المرحّل',all:'كل الحركات'}[r.s];
+  repWin('📥 اليومية — '+nm,(r.a?r.a:'من البداية')+' ← '+(r.b||today())+' · '+L.length+' حركة',`<h4>المجموع</h4>${totTb(L)}${body}`)};
+/* 🔔 تذكير بالمسودات القديمة */
+{const o=getAlerts;getAlerts=function(){const al=o.apply(this,arguments);try{const n=+(dyCfg().remind??7);if(n>0){const lim=new Date(Date.now()-n*864e5).toISOString().slice(0,10),old=DY().filter(d=>d.st!=='p'&&d.date<=lim).length;
+  if(old)al.push({lvl:'',msg:`📥 عندك ${old} مسودة باليومية صار إلها أكثر من ${n} أيام — رحّلها`,act:"ST.dyS='d';ST.dyF='all';go('daily')"})}}catch(e){}return al}}
+/* لو انحذفت الحركة المرحّلة من الدفتر، المسودة بترجع لحالها */
+function dySync(){if(!S||!S.daily)return;const ids=new Set(S.tx.map(t=>t.id));S.daily.forEach(d=>{if(d.st==='p'&&!ids.has(d.tx)){d.st='d';delete d.tx;delete d.pd}})}
+{const o=R.daily;R.daily=(...a)=>{dySync();return o(...a)}}
+/* القائمة + زر بالرئيسية */
+{PAGES.splice(1,0,['daily','📥 اليومية']);const g=NAVG[0];if(g&&!g[1].includes('daily'))g[1].splice(1,0,'daily')}
+{const o=R.dash;R.dash=(...a)=>{const h=o(...a);if(typeof stPersLocked==='function'&&stPersLocked())return h;const n=DY().filter(d=>d.st!=='p').length;
+  return `<div class="dydash"><button class="btn" onclick="go('daily')">📥 اليومية${n?` <span class="bdg">${n} مسودة</span>`:''}</button><button class="btn sec" onclick="A.dyNew('exp')">🧾 صرفت</button><button class="btn sec" onclick="A.dyLine()">⚡ بسطر</button></div>`+h}}
+{const st=document.createElement('style');st.textContent=`
+.dyqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;margin:8px 0 12px}
+.dyq{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border:1px solid var(--line,#ddd);border-radius:14px;background:var(--card,#fff);font:inherit;font-weight:600;cursor:pointer;min-height:76px}
+.dyq span{font-size:26px}.dyq:active{transform:scale(.97)}.dyq.ln{border-style:dashed}
+.dyfl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.dyfl .sep{flex:0 0 12px}
+.dyact{margin:10px 0}.dysum{margin:6px 0 10px}
+.dyl{display:flex;flex-direction:column;gap:8px}
+.dyc{border:1px solid var(--line,#ddd);border-radius:12px;padding:10px 12px;background:var(--card,#fff)}.dyc.is-p{opacity:.8}
+.dy1{display:flex;gap:10px;align-items:center}.dyi{font-size:22px}.dyw{flex:1;min-width:0}.dyw>div{font-weight:600;background:none}.dyw{background:none}.dya{white-space:nowrap;font-size:1.05em}
+.dy2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}.dyb{display:flex;gap:6px;flex-wrap:wrap}
+.dy3{margin-top:6px;font-size:.9em}
+.dyst{font-size:.85em;padding:2px 8px;border-radius:20px}.dyst.dsP{background:#e6f6ec;color:#17773f}.dyst.dsD{background:#fff6dc;color:#8a6200}.dyst.dsX{background:#fde8e8;color:#a32020}.dyst.dsF{background:#e9f0ff;color:#2a56b8}
+.dmsg{white-space:pre-line}.dydash{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.dydash .bdg{background:#fff;color:#c0392b;border-radius:20px;padding:0 7px;margin-inline-start:6px;font-size:.85em}
+@media(max-width:600px){.dyqs{grid-template-columns:repeat(3,1fr)}.dyq{min-height:70px;font-size:.9em;padding:10px 4px}.dyb .btn{padding:6px 10px}}`;document.head.appendChild(st)}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -8108,7 +8244,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L201';
+const APP_VER='L202';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
