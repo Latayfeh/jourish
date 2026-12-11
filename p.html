@@ -4427,7 +4427,7 @@ function pfInp([k,l,t,o],v){const id='pf_'+k,a=`id="${id}"`;
   return `<div data-k="${k}"><label for="${id}">${l}</label>${i}</div>`}
 function pfDocDraw(){const b=$('#pf_docs');if(!b)return;b.innerHTML=PF.docs.map((d,i)=>`<div class="pfd"><div class="pfdh"><b>${PF_T[d.type]||'📄'} ${esc(d.type)}</b>${d.exp&&d.exp<today()?'<span class="pill neg">منتهي</span>':''}<span style="flex:1"></span><button type="button" class="btn sec sm" onclick="A.pfDocDel(${i})" aria-label="شيل ${esc(d.type)}">✕</button></div><div class="pfg">${[['num','الرقم'],['issue','تاريخ الإصدار','date'],['exp','تاريخ الانتهاء','date'],['issuer','مكان الإصدار']].map(([k,l,t])=>`<div><label for="pfd_${i}_${k}">${l}</label><input id="pfd_${i}_${k}" type="${t||'text'}" value="${esc(d[k]||'')}" ${k==='num'?'dir="ltr"':''} autocomplete="off" oninput="PF.docs[${i}].${k}=this.value.trim()" onchange="PF.docs[${i}].${k}=this.value.trim()"></div>`).join('')}<div><label for="pfd_${i}_country">البلد</label><select id="pfd_${i}_country" onchange="PF.docs[${i}].country=this.value">${pfCtry(d.country)}</select></div></div></div>`).join('')}
 A.pfDocAdd=t=>{PF.docs.push(pfNewDoc(t,t==='إقامة'?pfV('country'):''));pfDocDraw();$('#pfd_'+(PF.docs.length-1)+'_num').focus()};
-A.pfDocDel=async i=>{const d=PF.docs[i];if(d.id&&!(await ask('تنشال هالوثيقة ('+d.type+' '+(d.num||'')+') من ملفه لما تحفظ؟',{title:'شيل وثيقة',ok:'شيلها'})))return;if(!PF)return;PF.docs.splice(i,1);pfDocDraw()};
+A.pfDocDel=async i=>{const d=PF.docs[i];if(d.id&&!(await ask('تنشال هالوثيقة ('+d.type+' '+(d.num||'')+') من ملفه لما تحفظ؟',{title:'شيل وثيقة',ok:'حذف'})))return;if(!PF)return;PF.docs.splice(i,1);pfDocDraw()};
 function pfPh(){const b=$('#pf_ph');if(b)b.innerHTML=PF.photo?`<img class="tav" src="${PF.photo}" alt="" style="width:64px;height:64px">`:'<span class="tav" style="width:64px;height:64px;font-size:24px">📷</span>'}
 A.pfPhoto=()=>pickPhoto(256,u=>{if(PF){PF.photo=u;pfPh()}});
 A.pfKind=k=>{PF.co=k==='co';document.querySelectorAll('#pf .pfk .tab').forEach(t=>t.classList.toggle('on',t.dataset.k===k));$('#pf').classList.toggle('co',PF.co)};
@@ -4633,7 +4633,7 @@ A.wlHeir=id=>{const w=WL(),h=id?wlH(id):null,others=[...S.people].filter(p=>p.ki
   openForm(h?'✏️ '+esc(wlNm(h)):'＋ وارث',[{k:'pid',l:'ملفه (اختياري)',t:'select',o:()=>[{v:'',l:'—'},...others.map(p=>({v:p.id,l:p.name}))],addP:1,wide:1},{k:'name',l:'الاسم بالوصية (إذا فاضي بياخذ اسم ملفه)',t:'text',wide:1},{k:'rel',l:'الصلة',t:'select',o:()=>WL_REL},{k:'shares',l:'عدد الحصص',t:'number',req:1}],h||{rel:'ابن'},o=>{
     if(!o.name&&!o.pid)return;const x=h||{id:uid()};x.pid=o.pid||'';x.name=o.name||((person(o.pid)||{}).name)||'';x.rel=o.rel;x.shares=num(o.shares);if(!h)w.heirs.push(x)});
   if(h){$('#fagain')&&$('#fagain').remove();$('#fft .sp').insertAdjacentHTML('afterend',`<button type="button" class="btn red sm" onclick="A.wlHeirDel('${h.id}')">🗑 حذف</button>`)}};
-A.wlHeirDel=async id=>{const h=wlH(id);if(!h||!(await ask('بدك تحذف «'+wlNm(h)+'» من الوصية؟ بينشال كمان من أصحاب كل الأملاك.',{danger:true,ok:'احذف'})))return;const w=WL();w.heirs=w.heirs.filter(x=>x.id!==id);w.assets.forEach(a=>{if(a.own)delete a.own[id]});closeM(true);save();render()};
+A.wlHeirDel=async id=>{const h=wlH(id);if(!h||!(await ask('بدك تحذف «'+wlNm(h)+'» من الوصية؟ بينشال كمان من أصحاب كل الأملاك.',{danger:true,ok:'حذف'})))return;const w=WL();w.heirs=w.heirs.filter(x=>x.id!==id);w.assets.forEach(a=>{if(a.own)delete a.own[id]});closeM(true);save();render()};
 A.wlAsset=id=>{const w=WL(),a=id?wlA(id):null;if(!w.heirs.length)return info('ضيف الورثة أول، بعدين الأملاك.');
   const F=[{k:'name',l:'الملك',t:'text',req:1,wide:1},{k:'loc',l:'الموقع',t:'text'},{k:'total',l:'المساحة الكاملة (اختياري، مثلاً 3000 م²)',t:'text'},{k:'prop',l:'مربوط بالأملاك (للقيمة، اختياري)',t:'select',o:()=>[{v:'',l:'—'},...S.props.map(p=>({v:p.id,l:p.name}))]},
     ...w.heirs.map(h=>({k:'o_'+h.id,l:'نصيب '+wlNm(h),t:'list',o:()=>WL_PARTS})),{k:'note',l:'شرط أو ملاحظة على هالملك',t:'textarea',wide:1}];
@@ -4641,18 +4641,18 @@ A.wlAsset=id=>{const w=WL(),a=id?wlA(id):null;if(!w.heirs.length)return info('ض
   openForm(a?'✏️ '+esc(a.name):'＋ ملك',F,row,o=>{const x=a||{id:uid()};x.name=o.name;x.loc=o.loc;x.total=o.total;x.prop=o.prop||'';x.note=(o.note||'').trim();x.own={};w.heirs.forEach(h=>{const v=(o['o_'+h.id]||'').trim();if(v)x.own[h.id]=v==='شائع'?'':v});if(!a)w.assets.push(x)});
   const g=$('#modal .fgrid');if(g)g.insertAdjacentHTML('beforeend',`<div class="fw mut" style="font-size:12.5px;line-height:1.8">اترك نصيب الوارث فاضي إذا الملك مش إله. «شائع» يعني شريك بنسبة حصصه. أو اكتب «كامل»، أو المساحة مثل «790 م²»، أو «ربع».</div>`);
   if(a){$('#fagain')&&$('#fagain').remove();$('#fft .sp').insertAdjacentHTML('afterend',`<button type="button" class="btn red sm" onclick="A.wlAssetDel('${a.id}')">🗑 حذف</button>`)}};
-A.wlAssetDel=async id=>{const a=wlA(id);if(!a||!(await ask('بدك تحذف «'+a.name+'» من الوصية؟',{danger:true,ok:'احذف'})))return;const w=WL();w.assets=w.assets.filter(x=>x.id!==id);closeM(true);save();render()};
+A.wlAssetDel=async id=>{const a=wlA(id);if(!a||!(await ask('بدك تحذف «'+a.name+'» من الوصية؟',{danger:true,ok:'حذف'})))return;const w=WL();w.assets=w.assets.filter(x=>x.id!==id);closeM(true);save();render()};
 A.wlRoles=()=>{const w=WL();openForm('🧑‍⚖️ المنفّذ والناظر والقيّم',WL_ROLES.map(([k,l])=>({k,l,t:'text'})),{...w.roles},o=>{WL_ROLES.forEach(([k])=>w.roles[k]=(o[k]||'').trim())});
   const g=$('#modal .fgrid');if(g)g.insertAdjacentHTML('afterbegin',`<div class="fw mut" style="font-size:12.5px">كلها اختيارية. اللي بتتركه فاضي بيطلع بالوثيقة نقاط (....) لتعبّيه بعدين.</div>`)};
 A.wlCond=id=>{const w=WL(),c=id?w.conds.find(x=>x.id===id):null;openForm(c?'✏️ بند':'＋ بند خاص',[{k:'title',l:'العنوان',t:'text',req:1,wide:1},{k:'text',l:'نص البند',t:'textarea',req:1,wide:1}],c||{},o=>{const x=c||{id:uid()};x.title=o.title;x.text=o.text;if(!c)w.conds.push(x)});
   if(c){$('#fagain')&&$('#fagain').remove();$('#fft .sp').insertAdjacentHTML('afterend',`<button type="button" class="btn red sm" onclick="A.wlCondDel('${c.id}')">🗑 حذف</button>`)}};
-A.wlCondDel=async id=>{if(!(await ask('بدك تحذف هالبند؟',{danger:true,ok:'احذف'})))return;const w=WL();w.conds=w.conds.filter(x=>x.id!==id);closeM(true);save();render()};
+A.wlCondDel=async id=>{if(!(await ask('بدك تحذف هالبند؟',{danger:true,ok:'حذف'})))return;const w=WL();w.conds=w.conds.filter(x=>x.id!==id);closeM(true);save();render()};
 
 /* 🗂 النسخ */
 const wlSnap=()=>{const {vers,vals,...x}=WL();return JSON.parse(JSON.stringify(x))};
 A.wlVer=()=>openForm('💾 احفظ نسخة من الوصية',[{k:'label',l:'اسم النسخة',t:'text',req:1,wide:1}],{label:'نسخة '+today()},o=>{WL().vers.push({id:uid(),at:new Date().toISOString(),label:o.label,snap:wlSnap()})});
 A.wlVerBack=async id=>{const w=WL(),v=w.vers.find(x=>x.id===id);if(!v||!(await ask('بترجع الوصية لنسخة «'+v.label+'». الوضع الحالي بينحفظ نسخة قبلها، فما بيضيع شي.',{ok:'رجّعها'})))return;w.vers.push({id:uid(),at:new Date().toISOString(),label:'قبل الرجوع لـ «'+v.label+'»',snap:wlSnap()});const vs=w.vers;S.will={...JSON.parse(JSON.stringify(v.snap)),vers:vs,vals:w.vals||[]};save();render();toast('✓ رجعت للنسخة')};
-A.wlVerDel=async id=>{if(!(await ask('بدك تحذف هالنسخة؟',{danger:true,ok:'احذف'})))return;const w=WL();w.vers=w.vers.filter(x=>x.id!==id);save();render()};
+A.wlVerDel=async id=>{if(!(await ask('بدك تحذف هالنسخة؟',{danger:true,ok:'حذف'})))return;const w=WL();w.vers=w.vers.filter(x=>x.id!==id);save();render()};
 A.wlVerRep=id=>{const v=WL().vers.find(x=>x.id===id);if(!v)return;const cur=S.will;S.will={...JSON.parse(JSON.stringify(v.snap)),vers:[]};try{wlDocWin('الوصية – '+v.label)}finally{S.will=cur}};
 
 /* ⬆ استيراد من ملف JSON محلي */
@@ -4770,7 +4770,7 @@ A.wlValNew=()=>{const L=WLV(),P=wlV();openForm('＋ تقييم بتاريخ جد
   const ex={};if(!P)WL().assets.forEach(a=>{if(/وقف/.test((a.note||'')+a.name))ex[a.id]=true});
   const x={id:uid(),date:o.date,cur:o.cur,cash:P&&o.copy?P.cash||0:0,v:P&&o.copy?{...P.v}:{},ex:P?{...P.ex}:ex};L.push(x);ST.wlVal=x.id});$('#fagain')&&$('#fagain').remove()};
 A.wlValEd=()=>{const V=wlV();if(!V)return;openForm('✏️ التقييم',[{k:'date',l:'تاريخ التقييم',t:'date',req:1},{k:'cur',l:'العملة',t:'select',o:()=>Object.keys(CURS).map(c=>({v:c,l:CURS[c]}))}],V,o=>{V.date=o.date;V.cur=o.cur})};
-A.wlValDel=async()=>{const V=wlV();if(!V||!(await ask('بدك تحذف تقييم '+(V.date||'')+'؟',{danger:true,ok:'احذف'})))return;const w=WL();w.vals=w.vals.filter(x=>x.id!==V.id);ST.wlVal=null;save();render()};
+A.wlValDel=async()=>{const V=wlV();if(!V||!(await ask('بدك تحذف تقييم '+(V.date||'')+'؟',{danger:true,ok:'حذف'})))return;const w=WL();w.vals=w.vals.filter(x=>x.id!==V.id);ST.wlVal=null;save();render()};
 /* 🖨 تقرير الإنصاف */
 A.wlValRep=()=>{const V=wlV();if(!V)return;const w=WL(),c=V.cur||'',F=wlFair(V);
   const tbl=`<table class="wlt"><thead><tr><th>الملك</th><th>القيمة</th><th>لمن يؤول</th></tr></thead><tbody>${w.assets.map(a=>{const v=+V.v[a.id]||0,s=wlSplit(a,v);return `<tr><td>${esc(a.name)}</td><td class="num">${V.ex[a.id]?'خارج القسمة':v?wlM(v,c):'—'}</td><td>${wlOwn(a).map(k=>esc(wlNm(wlH(k)))+(v&&!V.ex[a.id]&&s[k]?' ('+wlM(s[k],c)+')':'')).join('، ')}</td></tr>`}).join('')}</tbody></table>`;
@@ -5043,7 +5043,7 @@ A.cgRen=async i=>{const g=CT()[i];const r=await askForm('✏️ '+g.l,[{k:'l',l:
 A.cgSubAdd=async i=>{const g=CT()[i];const r=await askForm('＋ بند بـ '+g.l,[{k:'s',l:'اسم البند',req:1}],{ok:'إضافة'});if(!r)return;const s=norm(r.s);if(g.subs.includes(s))return toast('موجود من قبل',null,1);g.subs.push(s);save();render()};
 A.cgSubRen=async(i,j)=>{const g=CT()[i],old=g.subs[j];const r=await askForm('✏️ '+old,[{k:'s',l:'الاسم الجديد',v:old,req:1}],{ok:'حفظ',note:'بيتغيّر بكل الحركات اللي بهالبند.'});if(!r)return;const s=norm(r.s);if(s===old)return;
   if(g.subs.includes(s))g.subs.splice(j,1);else g.subs[j]=s;let n=0;S.tx.forEach(t=>{if(t.cat===old&&catGroupOf(t)===g.k){t.cat=s;t.cg=g.k;n++}});save();render();toast('✓ تعدّل'+(n?' ب'+n+' حركة':''))};
-A.cgSubDel=async(i,j)=>{const g=CT()[i],s=g.subs[j],n=catCount(g.k,s);if(n)return info('«'+s+'» عليه '+n+' حركة. غيّر اسمه لبند ثاني (بيندمجوا) بدل الحذف.');if(!(await ask('حذف البند «'+s+'»؟',{danger:true,ok:'احذف'})))return;g.subs.splice(j,1);save();render()};
+A.cgSubDel=async(i,j)=>{const g=CT()[i],s=g.subs[j],n=catCount(g.k,s);if(n)return info('«'+s+'» عليه '+n+' حركة. غيّر اسمه لبند ثاني (بيندمجوا) بدل الحذف.');if(!(await ask('حذف البند «'+s+'»؟',{danger:true,ok:'حذف'})))return;g.subs.splice(j,1);save();render()};
 {const o=R.settings;R.settings=()=>{if(ST.stab!=='cats'){const h=o();return h.replace('</span></div>',`</span><span class="tab" data-a="tab" data-t="stab" data-v="cats">🗂 التصنيفات${catLegacy().length?' ⚠️':''}</span></div>`)}
   ST.stab='lists';const h=o();ST.stab='cats';const i=h.indexOf('</div>');return h.slice(0,i).replace(/ on"/,'"')+`<span class="tab on" data-a="tab" data-t="stab" data-v="cats">🗂 التصنيفات</span></div>`+catPanel()}}
 document.head.insertAdjacentHTML('beforeend',`<style>#e_cg{margin-bottom:6px}.cgsug{font-size:13px;margin:4px 0 6px}.cgsug:empty{display:none}.cglink{outline:2px solid var(--acc,#4c6ef5);outline-offset:3px;border-radius:12px}.cgh{font-size:12px;color:var(--acc,#4c6ef5);margin-top:3px}
@@ -6844,7 +6844,7 @@ async function mlProcess(file,clear){const b=await createImageBitmap(file),k0=Ma
 A.mlUp=async inp=>{const f=inp.files&&inp.files[0];inp.value='';if(!f)return;if(!/^image\//.test(f.type))return toast('اختار صورة (PNG أو JPG)',null,1);
   try{const u=await mlProcess(f,!!($('#ml_clr')||{}).checked);const old=cfgS().myLogo;cfgS().myLogo=u;save();render();toast('✓ انحفظ شعارك',()=>{if(old)cfgS().myLogo=old;else delete cfgS().myLogo;save();render()})}
   catch(e){toast('ما قدرنا نقرأ الصورة',null,1)}};
-A.mlDel=async()=>{if(!(await ask('شيل شعارك والرجوع لحرف «ج»؟',{title:'الشعار',ok:'شيل'})))return;const old=cfgS().myLogo;delete cfgS().myLogo;save();render();toast('انشال الشعار',()=>{cfgS().myLogo=old;save();render()})};
+A.mlDel=async()=>{if(!(await ask('شيل شعارك والرجوع لحرف «ج»؟',{title:'الشعار',ok:'حذف'})))return;const old=cfgS().myLogo;delete cfgS().myLogo;save();render();toast('انشال الشعار',()=>{cfgS().myLogo=old;save();render()})};
 {const o=R.settings;R.settings=(...a)=>{const h=o(...a);if(ST.stab!=='security')return h;const u=cfgS().myLogo||'';
   return `<section class="panel" style="margin-bottom:10px"><h3>🖼 شعارك</h3><div class="mlset">${u?`<div class="mlpv"><img src="${u}" alt="شعارك"></div><div class="mlpv dk"><img src="${u}" alt=""></div>`:'<div class="mut" style="font-size:13px">ما في شعار. بيطلع حرف «ج» مكانه.</div>'}</div>
    <div class="mut" style="font-size:12.5px;margin:6px 0">بيطلع فوق جنب عنوان كل صفحة، بالقائمة، بشاشة الدخول، أيقونة التبويب، وراس كل تقرير مطبوع. بينحفظ مشفّر مع بياناتك.</div>
@@ -7063,7 +7063,7 @@ A.svSave=async()=>{const r=JSON.parse(JSON.stringify(ST.rp||{})),k=svPerKey(r),a
 A.svOpen=id=>{const s=svL().find(x=>x.id===id);if(!s)return;const r=JSON.parse(JSON.stringify(s.rp||{}));
   if(s.pk==='mcur')r.mon=today().slice(0,7);else if(s.pk==='mprev')r.mon=mrShift(today().slice(0,7),-1);else if(s.pk){const[f,t]=rpPer(s.pk);r.from=f;r.to=t}
   ST.rp=r;A.rpShow()};
-A.svDel=async id=>{const s=svL().find(x=>x.id===id);if(!s||!(await ask(`تشيل «${s.n}» من تقاريرك المحفوظة؟ البيانات نفسها ما بتتأثر.`,{title:'شيل من المحفوظة',ok:'شيل'})))return;S.savedReps=svL().filter(x=>x.id!==id);save();render()};
+A.svDel=async id=>{const s=svL().find(x=>x.id===id);if(!s||!(await ask(`تشيل «${s.n}» من تقاريرك المحفوظة؟ البيانات نفسها ما بتتأثر.`,{title:'شيل من المحفوظة',ok:'حذف'})))return;S.savedReps=svL().filter(x=>x.id!==id);save();render()};
 A.svRen=async id=>{const s=svL().find(x=>x.id===id);if(!s)return;const x=await askForm('تعديل الاسم',[{k:'n',l:'اسم التقرير',v:s.n,req:1,wide:1}],{ok:'حفظ'});if(!x)return;s.n=String(x.n).slice(0,80);save();render()};
 const svBar=()=>{const L=svL();return `<section class="svbar"><b>⭐ تقاريري</b>${L.map(s=>`<span class="svc"><button type="button" class="svo" onclick="A.svOpen('${s.id}')" title="${esc(svPerLbl(s.pk,s.rp||{})||'فترة ثابتة')}">${esc(s.n)}</button><button type="button" class="svx" onclick="A.svRen('${s.id}')" aria-label="تعديل الاسم" title="تعديل الاسم">✏️</button><button type="button" class="svx" onclick="A.svDel('${s.id}')" aria-label="شيل" title="شيل">✕</button></span>`).join('')||'<span class="mut">اختار تقرير وجهّزه، واضغط «⭐ احفظ» تحت، وبيطلع هون تفتحه بضغطة.</span>'}</section>`};
 {const o=R.reports;R.reports=function(){const h=o.apply(this,arguments);return svBar()+h.replace(`<button class="btn sec" type="button" onclick="A.rpCsv()">⬇ Excel</button>`,`<button class="btn sec" type="button" onclick="A.rpCsv()">⬇ Excel</button><button class="btn sec" type="button" onclick="A.svSave()">⭐ احفظ</button>`)}}
@@ -7836,7 +7836,7 @@ A.dyLine=async()=>{if(!S.accounts.length)return info('أضف حساب واحد �
   save();render();toast(dyMiss(o)?'✓ انسجلت مسودة — ناقصها: '+dyMiss(o):'✓ انسجلت مسودة')};
 A.dyEdit=async id=>{const d=DY().find(x=>x.id===id);if(!d||d.st==='p')return;if(await dyForm(d.k,d)){save();render()}};
 A.dyDel=async id=>{const d=DY().find(x=>x.id===id);if(!d)return;if(d.st==='p')return info('هاي مرحّلة. رجّعها مسودة أول («↩ رجّعها»)، وبعدين احذفها.');
-  if(!(await ask('تحذف هالمسودة؟',{title:'حذف',ok:'احذف'})))return;const i=DY().indexOf(d);DY().splice(i,1);save();render();toast('✓ انحذفت',()=>{DY().splice(i,0,d);save();render()})};
+  if(!(await ask('تحذف هالمسودة؟',{title:'حذف',ok:'حذف'})))return;const i=DY().indexOf(d);DY().splice(i,1);save();render();toast('✓ انحذفت',()=>{DY().splice(i,0,d);save();render()})};
 A.dyPost=id=>{const d=DY().find(x=>x.id===id);if(!d)return;const m=dyMiss(d);if(m)return info('ناقصها: '+m+'. عدّلها أول.');
   if(dyNeedFull(d))return A.dyFull(id);dyPost1(d);save();render();toast('✓ ترحّلت',()=>A.dyUnpost(id,1))};
 /* الترحيل المفصّل: نموذج الحركة الكامل معبّى (عملتين، رسوم، عهدة، الحبايل…) */
@@ -8114,7 +8114,7 @@ A.dySelMode=()=>{ST.dySelM=!ST.dySelM;UI.dySel.clear();render()};
 A.dySelT=(id,on)=>{on?UI.dySel.add(id):UI.dySel.delete(id);const b=document.getElementById('jdselN');if(b)b.textContent=UI.dySel.size};
 A.dySelAll=()=>{const L=dySel(),all=L.every(d=>UI.dySel.has(d.id));L.forEach(d=>all?UI.dySel.delete(d.id):UI.dySel.add(d.id));render()};
 A.dySelDel=async()=>{const L=DY().filter(d=>UI.dySel.has(d.id));if(!L.length)return info('ما حددت ولا سطر.');const P=L.filter(d=>d.st==='p');
-  if(!(await ask(`رح ينحذف ${L.length} سطر من اليومية.`+(P.length?`\n\n${P.length} منهم مرحّلين: حركتهم كمان بتنشال من دفتر الحركات، فالأرصدة بترجع متل قبل.`:'')+'\n\nفي زر تراجع بعد الحذف.',{title:'🗑 حذف المحدد',ok:'احذف '+L.length,danger:true})))return;
+  if(!(await ask(`رح ينحذف ${L.length} سطر من اليومية.`+(P.length?`\n\n${P.length} منهم مرحّلين: حركتهم كمان بتنشال من دفتر الحركات، فالأرصدة بترجع متل قبل.`:'')+'\n\nفي زر تراجع بعد الحذف.',{title:'🗑 حذف المحدد',ok:'حذف '+L.length,danger:true})))return;
   const s0=JSON.stringify({d:DY(),t:S.tx}),ids=new Set(L.map(d=>d.id)),tx=new Set(P.map(d=>d.tx||d.tid));
   S.daily=DY().filter(d=>!ids.has(d.id));S.tx=S.tx.filter(t=>!tx.has(t.id));UI.dySel.clear();ST.dySelM=false;save();render();
   toast('✓ انحذف '+L.length,()=>{const o=JSON.parse(s0);S.daily=o.d;S.tx=o.t;save();render()})};
@@ -8139,6 +8139,17 @@ function dyMig(){let n=0;const fix=x=>{const c=String(x.cat||'');if(!c)return;co
 {const o=R.daily;R.daily=(...a)=>{const c=dyCfg();if(!c.mig210){if(dyMig())save();c.mig210=1}return o(...a)}}
 function dyLineCat(q,k){if(k!=='exp'&&k!=='inc')return{cat:q.cat||''};const dir=k==='inc'?'in':'out',c=q.cat||'';if(c){const g=CT().find(x=>x.dir===dir&&x.subs.includes(c));return{cat:c,cg:g?g.k:''}}
   const sg=typeof catSuggest==='function'&&catSuggest(q.desc||'',dir);return sg?{cat:sg.cat,cg:sg.cg}:{cat:''}}
+
+/* ========= 🏠 L211: رئيسية مخففة — فوق: اليومية والمسودات، صافي الثروة، والتنبيهات (هالأسبوع + يحتاج انتباهك). الباقي بينطوى تحت «المزيد» ========= */
+const DASH_KEEP=/هالأسبوع|يحتاج انتباهك/;
+{const o=R.dash;R.dash=(...a)=>{const h=o(...a);if(!h.includes('class="dgrid"'))return h;const tp=document.createElement('template');tp.innerHTML=h;const g=tp.content.querySelector('.dgrid');if(!g)return h;
+  const S2=[...g.querySelectorAll('section.panel')].filter(s=>!DASH_KEEP.test((s.querySelector('h3')||{}).textContent||''));if(S2.length<2)return h;
+  const d=document.createElement('details');d.className='dmore';if(cfgS().dashMore)d.setAttribute('open','');d.setAttribute('ontoggle',"if(!!cfgS().dashMore!==this.open){cfgS().dashMore=this.open;save()}");
+  d.innerHTML=`<summary>📊 المزيد بالرئيسية <small class="mut">(${S2.length}: الحركات، الرسوم، الميزانية، السيولة، الذمم…)</small></summary><div class="dmoreg"></div>`;const box=d.querySelector('.dmoreg');S2.forEach(s=>box.appendChild(s));
+  const K=[...g.querySelectorAll('section.panel')];g.innerHTML='';K.forEach(x=>g.appendChild(x));g.classList.add('dtop');g.after(d);return tp.innerHTML}}
+{const st=document.createElement('style');st.textContent=`.dgrid.dtop{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}.dgrid.dtop>section{margin:0}.dmore{margin-top:14px}.dmore>summary{cursor:pointer;padding:12px 14px;border:1px solid var(--line,#ddd);border-radius:12px;font-weight:700;background:var(--card,#fff);list-style:none}
+.dmore>summary::-webkit-details-marker{display:none}.dmore>summary::before{content:'▸ ';}.dmore[open]>summary::before{content:'▾ '}
+.dmoreg{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:14px;align-items:start}.dmoreg>section{margin:0}`;document.head.appendChild(st)}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -8457,7 +8468,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L210';
+const APP_VER='L211';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
