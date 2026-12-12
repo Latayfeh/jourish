@@ -3143,6 +3143,10 @@ A.sgBulk=v=>{const L=(S.expenses||[]).filter(e=>UI.sgSel.has(e.id)&&sgWhere(e)!=
   toast('✓ انتقل '+L.length+' مصروف لـ'+(v?(sgAll().find(a=>a.id===v)||{}).l:'حسب التاريخ'),()=>{snap.forEach(([e,o])=>{if(o)e.sgSplit=o;else delete e.sgSplit});save();render()})};
 {const _r=R.stages;R.stages=(...a)=>{const h=_r(...a);if(ST.sg)return h;const k=h.indexOf('<details class="panel sgexp"');return (k<0?h:h.slice(0,k))+sgDistPanel()}}
 document.head.insertAdjacentHTML('beforeend','<style>.sgdf{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.sgdf select,.sgdf input{flex:1;min-width:150px}.sgdb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;font-size:13.5px}.sgdist tr.sgon td{background:rgba(229,72,77,.08)}</style>');
+
+/* ========= 📅 v88: تاريخ المصروف جنب قائمة المرحلة ========= */
+{const _s=sgPickSel;sgPickSel=function(e){return `<span class="sgpw"><span class="sgpd" title="تاريخ المصروف">📅 ${sgDF(e.date)}</span>${_s(e)}</span>`}}
+document.head.insertAdjacentHTML('beforeend','<style>.sgpw{display:inline-flex;align-items:center;gap:8px;flex-wrap:nowrap}.sgpd{white-space:nowrap;font-size:12.5px;padding:3px 8px;border-radius:8px;background:var(--line);font-variant-numeric:tabular-nums}</style>');
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3432,7 +3436,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v87';
+const APP_VER='v88';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
