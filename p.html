@@ -8189,9 +8189,9 @@ function dyTreeEnh(fd){const sel=$('#dq_cat');if(!sel||sel.dataset.tr)return;sel
   cS.onchange=()=>setV(cS.value);
   q.oninput=()=>{const t=nz(q.value.trim());if(!t){R.hidden=true;return}
     const m=all.filter(o=>nz(o.l+' '+o.g).includes(t)).slice(0,12);
-    R.innerHTML=m.length?m.map(o=>`<button type="button" data-v="${esc(o.v)}"><b>${esc(o.l)}</b><small>${esc(o.g)}</small></button>`).join(''):`<div class="muted" style="padding:8px">ما في شي — اختار «＋ بند جديد…»</div>`;R.hidden=false};
-  R.onclick=e=>{const b=e.target.closest('button[data-v]');if(!b)return;pick(b.dataset.v);q.value='';R.hidden=true};
-  q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const b=R.querySelector('button[data-v]');if(b)b.click()}};
+    const nw=!all.some(o=>nz(o.l.replace(/^\S+\s/,''))===t)?`<button type="button" data-new="${esc(q.value.trim())}"><b>＋ أضف «${esc(q.value.trim())}» بند جديد</b><small>تحت «أخرى»</small></button>`:'';R.innerHTML=m.map(o=>`<button type="button" data-v="${esc(o.v)}"><b>${esc(o.l)}</b><small>${esc(o.g)}</small></button>`).join('')+nw;R.hidden=false};
+  R.onclick=e=>{const nb=e.target.closest('button[data-new]');if(nb){const val=dyNewCat(nb.dataset.new,fd.tree);if(val){all.push({v:val,l:norm(nb.dataset.new),gi:-1,g:''});setV(val);gS.value='';fillC(-1,'');const o=document.createElement('option');o.value=val;o.textContent=norm(nb.dataset.new);cS.prepend(o);cS.value=val;save()}q.value='';R.hidden=true;return}const b=e.target.closest('button[data-v]');if(!b)return;pick(b.dataset.v);q.value='';R.hidden=true};
+  q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const b=R.querySelector('button[data-v],button[data-new]');if(b)b.click()}};
   q.onblur=()=>setTimeout(()=>R.hidden=true,200);
   if(sel.value)pick(sel.value);else fillC(-1,'')}
 {const o=askForm;askForm=(t,F,opt)=>{const p=o(t,F,opt),fd=F.find(f=>f.k==='cat'&&f.tree);if(fd)try{dyTreeEnh(fd)}catch(e){console.error(e)}return p}}
@@ -8204,10 +8204,10 @@ function dyCombo(sel){if(sel.dataset.cb)return;sel.dataset.cb=1;const w=document
   const opts=()=>[...sel.querySelectorAll('option')].filter(o=>o.value).map(o=>({v:o.value,l:o.textContent,g:o.parentNode.tagName==='OPTGROUP'?o.parentNode.label:''})).filter((o,i,a)=>a.findIndex(x=>x.v===o.v)===i);
   const lab=()=>{const o=sel.selectedOptions[0];q.value=o&&o.value?o.textContent:''};
   const show=()=>{const t=nz(q.value.trim()),L=opts(),m=(t?L.filter(o=>nz(o.l+' '+o.g).includes(t)):L).slice(0,t?15:80);
-    R.innerHTML=m.map(o=>`<button type="button" data-v="${esc(o.v)}"><b>${esc(o.l)}</b><small>${esc(o.g)}</small></button>`).join('')||`<div class="muted" style="padding:8px">ما في شي</div>`;R.hidden=false;const r=q.getBoundingClientRect(),dn=innerHeight-r.bottom>220;Object.assign(R.style,{position:'fixed',left:r.left+'px',width:Math.max(r.width,240)+'px',top:dn?r.bottom+'px':'auto',bottom:dn?'auto':(innerHeight-r.top)+'px',insetInline:'auto',zIndex:9999})};
+    const nw=q.value.trim()&&!L.some(o=>nz(o.l.replace(/^\S+\s/,''))===t)?`<button type="button" data-new="${esc(q.value.trim())}"><b>＋ أضف «${esc(q.value.trim())}» بند جديد</b><small>تحت «أخرى»</small></button>`:'';R.innerHTML=m.filter(o=>o.v!=='__new'||!nw).map(o=>`<button type="button" data-v="${esc(o.v)}"><b>${esc(o.l)}</b><small>${esc(o.g)}</small></button>`).join('')+nw;R.hidden=false;const r=q.getBoundingClientRect(),dn=innerHeight-r.bottom>220;Object.assign(R.style,{position:'fixed',left:r.left+'px',width:Math.max(r.width,240)+'px',top:dn?r.bottom+'px':'auto',bottom:dn?'auto':(innerHeight-r.top)+'px',insetInline:'auto',zIndex:9999})};
   q.onfocus=()=>{q.select();show()};q.oninput=show;
-  q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const b=R.querySelector('button[data-v]');if(b)b.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}))}};
-  R.onmousedown=e=>{const b=e.target.closest('button[data-v]');if(!b)return;e.preventDefault();sel.value=b.dataset.v;sel.dispatchEvent(new Event('change',{bubbles:true}));lab();R.hidden=true};
+  q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const b=R.querySelector('button[data-v],button[data-new]');if(b)b.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}))}};
+  R.onmousedown=e=>{const nb=e.target.closest('button[data-new]');if(nb){e.preventDefault();const n=norm(nb.dataset.new),val=dyNewCat(n,'out');if(val){if(![...sel.options].some(o=>o.value===val)){const o=document.createElement('option');o.value=val;o.textContent=n;sel.insertBefore(o,sel.querySelector('option[value="__new"]'))}sel.value=val;save()}lab();R.hidden=true;return}const b=e.target.closest('button[data-v]');if(!b)return;e.preventDefault();sel.value=b.dataset.v;sel.dispatchEvent(new Event('change',{bubbles:true}));lab();R.hidden=true};
   q.onblur=()=>setTimeout(()=>{R.hidden=true;lab()},150);lab()}
 new MutationObserver(()=>document.querySelectorAll('select.jdmc:not([data-cb])').forEach(s=>{try{dyCombo(s)}catch(e){}})).observe(document.documentElement,{childList:true,subtree:true});
 {const st=document.createElement('style');st.textContent=`.dycb{position:relative;min-width:0}.dycb input{width:100%}`;document.head.appendChild(st)}
@@ -8984,7 +8984,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L221';
+const APP_VER='L222';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
