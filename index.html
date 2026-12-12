@@ -3089,9 +3089,10 @@ const HO_OLD=['vault','bank','oldlink'];
 {NAVG.forEach(g=>g[1]=g[1].filter(k=>!HO_OLD.includes(k)));for(let i=NAVG.length-1;i>=0;i--)if(!NAVG[i][1].length)NAVG.splice(i,1);
  const o=R.settings;R.settings=(...a)=>o(...a)+`<section class="panel hoold"><h3>🗄 الأقسام القديمة (مخفية من القائمة)</h3><div class="mut" style="font-size:13px">صار إلها بديل بالموقع الرسمي (🔐 الخزنة، 🏦 الحسابات البنكية). بياناتها محفوظة وما انحذفت، وبتنفتح من هون إذا احتجت ترجع لشي.</div><div class="tool" style="margin-top:8px">${HO_OLD.filter(k=>PAGES.some(p=>p[0]===k)).map(k=>`<button class="btn sec sm" type="button" onclick="go('${k}')">${esc(PAGES.find(p=>p[0]===k)[1])}</button>`).join('')}</div></section>`}
 /* ========= 🔀 v83: تغيير مرحلة أي مصروف من قائمة منسدلة (بيستعمل sgSplit: مرحلة وحدة بكامل المبلغ، أو «حسب التاريخ» بيلغيها) ========= */
+const sgOptL=a=>{const s=sgFind(a.id);return a.l+(s&&s.from?'  ('+sgDF(s.from)+' ← '+(s.to?sgDF(s.to):'لهلأ')+')':s&&s.gen?'  (كل المشروع)':'')};
 const sgCurOf=e=>{const L=e.sgSplit||[];return L.length===1?L[0].sg:L.length>1?'*':''};
 function sgPickSel(e){const v=sgCurOf(e);if(v==='*')return `<button class="btn sec sm" onclick="A.sgSplit('${e.id}','')">✂️ مقسّمة (${e.sgSplit.length})</button>`;
-  return `<select class="sgpk" onchange="A.sgMove('${e.id}',this.value)" aria-label="مرحلة المصروف"><option value="">📅 حسب التاريخ${!v&&sgOf(e.date)?' ('+esc(sgOf(e.date).name)+')':''}</option>${sgAll().map(a=>`<option value="${a.id}" ${a.id===v?'selected':''}>${esc(a.l)}</option>`).join('')}</select>`}
+  return `<select class="sgpk" onchange="A.sgMove('${e.id}',this.value)" aria-label="مرحلة المصروف"><option value="">📅 حسب التاريخ${!v&&sgOf(e.date)?' ('+esc(sgOf(e.date).name)+')':''}</option>${sgAll().map(a=>`<option value="${a.id}" ${a.id===v?'selected':''}>${esc(sgOptL(a))}</option>`).join('')}</select>`}
 A.sgMove=(eid,v)=>{const e=(S.expenses||[]).find(x=>x.id===eid);if(!e)return;const old=e.sgSplit;
   if(v)e.sgSplit=[{sg:v,amt:+e.amt||0}];else delete e.sgSplit;save();render();
   toast(v?'✓ انتقل لـ'+(sgAll().find(a=>a.id===v)||{}).l:'✓ رجع يتحسب حسب تاريخه',()=>{if(old)e.sgSplit=old;else delete e.sgSplit;save();render()})};
@@ -3107,7 +3108,7 @@ document.head.insertAdjacentHTML('beforeend','<style>.sgexp>summary{cursor:point
 
 /* ========= 🧭 v85: قاعدة مرحلة لكل بند + شريط تواريخ مرتب ========= */
 function sgRuleSel(cat){const r=cfgS().sgRules||{},v=r[norm(cat)]||'';
-  return `<select class="sgpk" onchange="A.sgRuleSet(${esc(JSON.stringify(norm(cat)))},this.value)" aria-label="مرحلة البند"><option value="">📅 حسب التاريخ</option>${sgAll().map(a=>`<option value="${a.id}" ${a.id===v?'selected':''}>${esc(a.l)}</option>`).join('')}</select>`}
+  return `<select class="sgpk" onchange="A.sgRuleSet(${esc(JSON.stringify(norm(cat)))},this.value)" aria-label="مرحلة البند"><option value="">📅 حسب التاريخ</option>${sgAll().map(a=>`<option value="${a.id}" ${a.id===v?'selected':''}>${esc(sgOptL(a))}</option>`).join('')}</select>`}
 A.sgRuleSet=(cat,v)=>{const c=cfgS(),r=c.sgRules=c.sgRules||{},old=r[cat];if(v)r[cat]=v;else delete r[cat];save();render();
   toast(v?'✓ كل مصاريف «'+cat+'» صارت على '+(sgAll().find(a=>a.id===v)||{}).l:'✓ «'+cat+'» رجع حسب التاريخ',()=>{if(old)r[cat]=old;else delete r[cat];save();render()})};
 function sgHead(s,t,n){const on=s.from&&!s.to,st=s.gen?'📂 بلا تواريخ':on?'🟠 شغّالة':s.to?'✅ خلصت':'⏳ لسا ما بلّشت';
@@ -3131,7 +3132,7 @@ function sgDistPanel(){const f=UI.sgF,L=sgDistRows(),sel=UI.sgSel,all=S.expenses
     <select onchange="UI.sgF.c=this.value;render()"><option value="">كل البنود</option>${cats.map(c=>`<option ${c===f.c?'selected':''}>${esc(c)}</option>`).join('')}</select>
     <input type="search" placeholder="🔍 دوّر بالوصف…" value="${esc(f.q)}" onchange="UI.sgF.q=this.value;render()">
     ${f.s||f.c||f.q?`<button class="btn sec sm" onclick="UI.sgF={s:'',c:'',q:''};render()">🧹 مسح</button>`:''}</div>
-   <div class="sgdb"><b>${L.length}</b> مصروف · ${fmt(sum(L,e=>e.amt),0)} ₪${ns?` · <b>${ns} محدد</b> <span>انقلهم لـ</span><select id="sgbto"><option value="">📅 حسب التاريخ</option>${sgAll().map(a=>`<option value="${a.id}">${esc(a.l)}</option>`).join('')}</select><button class="btn sm" onclick="A.sgBulk($('#sgbto').value)">نقل</button><button class="btn sec sm" onclick="UI.sgSel.clear();render()">إلغاء التحديد</button>`:''}</div>
+   <div class="sgdb"><b>${L.length}</b> مصروف · ${fmt(sum(L,e=>e.amt),0)} ₪${ns?` · <b>${ns} محدد</b> <span>انقلهم لـ</span><select id="sgbto"><option value="">📅 حسب التاريخ</option>${sgAll().map(a=>`<option value="${a.id}">${esc(sgOptL(a))}</option>`).join('')}</select><button class="btn sm" onclick="A.sgBulk($('#sgbto').value)">نقل</button><button class="btn sec sm" onclick="UI.sgSel.clear();render()">إلغاء التحديد</button>`:''}</div>
    <div class="tw"><table><thead><tr><th style="width:34px"><input type="checkbox" ${allOn?'checked':''} onchange="A.sgSelAll(this.checked)" aria-label="حدد الكل"></th><th>التاريخ</th><th>المصروف</th><th>البند</th><th class="n">المبلغ ₪</th><th>المرحلة</th></tr></thead><tbody>
    ${L.slice(0,UI.sgLim||200).map(e=>{const w=sgWhere(e),ru=!(e.sgSplit||[]).length&&sgRule(e);return `<tr class="${sel.has(e.id)?'sgon':''}"><td>${w==='vr'?'':`<input type="checkbox" ${sel.has(e.id)?'checked':''} onchange="A.sgSelT('${e.id}',this.checked)">`}</td><td>${sgDF(e.date)}</td><td>${esc(e.desc||'')}</td><td class="mut">${esc(e.cat||'')}</td><td class="n">${fmt(e.amt)}</td><td>${w==='vr'?'<span class="mut">🔗 حسب الاتفاق</span>':sgPickSel(e)}${ru?'<div class="mut" style="font-size:11px">حسب قاعدة البند</div>':''}</td></tr>`}).join('')}</tbody></table></div>
    ${L.length>(UI.sgLim||200)?`<button class="btn sec" style="margin-top:8px" onclick="UI.sgLim=(UI.sgLim||200)+300;render()">اعرض أكتر (${L.length-(UI.sgLim||200)} باقي)</button>`:''}</details>`}
@@ -3431,7 +3432,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v86';
+const APP_VER='v87';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
