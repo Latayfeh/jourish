@@ -2660,7 +2660,7 @@ function sgPage(s,par){const R_=sgRows(s),t=sum(R_,e=>e.amt),cs=sgCats(R_);
   ${(s.parts||[]).length?`<div class="panel"><h3>🧩 الأقسام</h3><section class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${s.parts.map(sgCard).join('')}</section></div>`:''}
   <div class="panel">${attBoxHTML('stage',s.id)}<div class="mut" style="font-size:12px">صور وفيديوهات الشغل بتنرفع مشفّرة متل باقي المرفقات.</div></div>
   ${s.gen&&!R_.length?'<div class="note">هاي المرحلة بدون تواريخ، فما بتسحب مصاريف لحالها. تقسيم الفواتير عليها رح يجي بالخطوة الجاية.</div>':
-   (s.from||s.gen?`<div class="panel"><h3>📊 المصروف حسب البند</h3><div class="mut" style="font-size:12.5px;margin:-4px 0 8px">بند بيخصّ كل المشروع (معلم البناء، قصارة خارجية…)؟ اختار «عام» جنبه، وكل مصاريفه بكل التواريخ بتروح لهناك.</div>${cs.length?table([{l:'البند',f:x=>esc(x[0])},{l:'المبلغ ₪',n:1,f:x=>fmt(x[1])},{l:'النسبة',n:1,f:x=>t?Math.round(x[1]/t*100)+'%':''},{l:'التاريخ',f:x=>sgCatDt(R_,x[0])},{l:'مرحلة هالبند',f:x=>sgRuleSel(x[0])}],cs,{actions:false,foot:`<td>المجموع</td><td class="n">${fmt(t)}</td><td></td><td></td><td></td>`}):'<div class="mut">ما في مصاريف بهالفترة.</div>'}</div>`:'<div class="note">حط تاريخ البداية لتطلع مصاريف المرحلة.</div>')}`}
+   (s.from||s.gen?`<div class="panel"><h3>📊 المصروف حسب البند</h3><div class="mut" style="font-size:12.5px;margin:-4px 0 8px">بند بيخصّ كل المشروع (معلم البناء، قصارة خارجية…)؟ اختار «عام» جنبه، وكل مصاريفه بكل التواريخ بتروح لهناك.</div>${cs.length?sgCatTable(R_,cs,t):'<div class="mut">ما في مصاريف بهالفترة.</div>'}</div>`:'<div class="note">حط تاريخ البداية لتطلع مصاريف المرحلة.</div>')}`}
 R.stages=()=>{const s=ST.sg&&sgFind(ST.sg);
   if(s){const par=SG().find(x=>(x.parts||[]).includes(s));return sgPage(s,par)}
   const L=SG(),none=(S.expenses||[]).filter(e=>e.date&&!(e.sgSplit||[]).length&&!sgVR(e)&&!sgRule(e)&&!sgOf(e.date)),nt=sum(none,e=>e.amt);
@@ -3089,7 +3089,7 @@ const HO_OLD=['vault','bank','oldlink'];
 {NAVG.forEach(g=>g[1]=g[1].filter(k=>!HO_OLD.includes(k)));for(let i=NAVG.length-1;i>=0;i--)if(!NAVG[i][1].length)NAVG.splice(i,1);
  const o=R.settings;R.settings=(...a)=>o(...a)+`<section class="panel hoold"><h3>🗄 الأقسام القديمة (مخفية من القائمة)</h3><div class="mut" style="font-size:13px">صار إلها بديل بالموقع الرسمي (🔐 الخزنة، 🏦 الحسابات البنكية). بياناتها محفوظة وما انحذفت، وبتنفتح من هون إذا احتجت ترجع لشي.</div><div class="tool" style="margin-top:8px">${HO_OLD.filter(k=>PAGES.some(p=>p[0]===k)).map(k=>`<button class="btn sec sm" type="button" onclick="go('${k}')">${esc(PAGES.find(p=>p[0]===k)[1])}</button>`).join('')}</div></section>`}
 /* ========= 🔀 v83: تغيير مرحلة أي مصروف من قائمة منسدلة (بيستعمل sgSplit: مرحلة وحدة بكامل المبلغ، أو «حسب التاريخ» بيلغيها) ========= */
-const sgOptL=a=>{const s=sgFind(a.id);return a.l+(s&&s.from?'  ('+sgDF(s.from)+' ← '+(s.to?sgDF(s.to):'لهلأ')+')':s&&s.gen?'  (كل المشروع)':'')};
+const sgOptL=a=>a.l;
 const sgCurOf=e=>{const L=e.sgSplit||[];return L.length===1?L[0].sg:L.length>1?'*':''};
 function sgPickSel(e){const v=sgCurOf(e);if(v==='*')return `<button class="btn sec sm" onclick="A.sgSplit('${e.id}','')">✂️ مقسّمة (${e.sgSplit.length})</button>`;
   return `<select class="sgpk" onchange="A.sgMove('${e.id}',this.value)" aria-label="مرحلة المصروف"><option value="">📅 حسب التاريخ${!v&&sgOf(e.date)?' ('+esc(sgOf(e.date).name)+')':''}</option>${sgAll().map(a=>`<option value="${a.id}" ${a.id===v?'selected':''}>${esc(sgOptL(a))}</option>`).join('')}</select>`}
@@ -3151,6 +3151,14 @@ document.head.insertAdjacentHTML('beforeend','<style>.sgpw{display:inline-flex;a
 /* ========= 📅 v89: تاريخ مصاريف البند (من ← لـ) بجدول البنود ========= */
 function sgCatDt(R_,cat){const d=R_.filter(e=>(norm(e.cat)||'بدون تصنيف')===cat&&e.date).map(e=>e.date).sort();if(!d.length)return '';
   const a=sgDF(d[0]),b=sgDF(d[d.length-1]);return `<span class="sgpd">📅 ${a===b?a:a+' ← '+b}</span>${d.length>1?` <span class="mut" style="font-size:11.5px">(${d.length})</span>`:''}`}
+
+/* ========= 🧾 v90: جدول البنود بدفعاته: سطر البند (قاعدة لكل البند) وتحته كل دفعة: تاريخها جنب قائمة مرحلتها ========= */
+function sgCatTable(R_,cs,t){const by={};R_.forEach(e=>{const k=norm(e.cat)||'بدون تصنيف';(by[k]=by[k]||[]).push(e)});
+  return `<div class="tw"><table class="sgct"><thead><tr><th>البند / الدفعة</th><th class="n">المبلغ ₪</th><th class="n">النسبة</th><th>تاريخ الدفعة والمرحلة</th></tr></thead><tbody>${cs.map(([c,a])=>{const L=(by[c]||[]).sort((x,y)=>(x.date||'').localeCompare(y.date||''));
+    return `<tr class="sgcth"><td><b>${esc(c)}</b> <span class="mut" style="font-size:12px">(${L.length} دفعة)</span></td><td class="n"><b>${fmt(a)}</b></td><td class="n">${t?Math.round(a/t*100)+'%':''}</td><td><span class="mut" style="font-size:12px">كل البند ←</span> ${sgRuleSel(c)}</td></tr>`+
+     L.map(e=>{const o=(S.expenses||[]).find(x=>x.id===e.id)||e;return `<tr class="sgctr"><td><span class="mut">↳</span> ${esc(e.desc||'')}</td><td class="n">${fmt(e.amt)}</td><td></td><td>${e._vr?`<span class="sgpd">📅 ${sgDF(e.date)}</span> <span class="mut">🔗 حسب الاتفاق</span>`:sgPickSel(o)}</td></tr>`}).join('')}).join('')}</tbody>
+   <tfoot><tr><td>المجموع</td><td class="n">${fmt(t)}</td><td></td><td></td></tr></tfoot></table></div>`}
+document.head.insertAdjacentHTML('beforeend','<style>.sgct .sgcth td{background:var(--line);border-top:2px solid var(--line)}.sgct .sgctr td{font-size:13px;padding-top:5px;padding-bottom:5px}.sgct .sgctr td:first-child{padding-inline-start:22px}</style>');
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3440,7 +3448,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v89';
+const APP_VER='v90';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
