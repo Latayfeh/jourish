@@ -8220,6 +8220,9 @@ const CRY=()=>{if(!S.crypto)S.crypto={coins:[],deps:[],bal:'',balDate:'',src:''}
 const cyN=v=>{const n=typeof v==='number'?v:parseFloat(String(v??'').replace(/,/g,''));return isFinite(n)?n:0};
 const cyD=v=>v instanceof Date?iso(v):/^\d{4}-\d{2}-\d{2}/.test(String(v||''))?String(v).slice(0,10):'';
 const cyUSD=v=>'$'+fmt(Math.round(v*100)/100);
+/* ملف المحفظة: أول سطر فيه «الرمز» و«القيمة» */
+function cyWallet(wb){for(const n of wb.SheetNames){const R=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null});const h=(R[0]||[]).map(x=>String(x||''));const iS=h.findIndex(x=>/الرمز/.test(x)),iQ=h.findIndex(x=>/الكمية/.test(x)),iV=h.findIndex(x=>/القيمة/.test(x)),iP=h.findIndex(x=>/الربح/.test(x));
+  if(iS<0||iV<0)continue;return R.slice(1).filter(r=>r[iS]&&!/المجموع/.test(String(r[iS]))).map(r=>({sym:String(r[iS]).trim().toUpperCase(),qty:cyN(r[iQ]),val:cyN(r[iV]),pl:iP>=0&&r[iP]!=null&&r[iP]!==''?cyN(r[iP]):null}))}return null}
 /* قراءة الملف: كل ورقة عملة فيها صفوف (تاريخ، سعر، شراء $، عدد، بيع $، عدد)، وورقة USDT = المبالغ اللي انحطّت */
 function cyParse(wb){const coins=[],deps=[];
   wb.SheetNames.forEach(n=>{const R=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null});const sym=String((R[1]||[])[4]||'').trim();
@@ -8231,7 +8234,10 @@ function cyParse(wb){const coins=[],deps=[];
   return {coins,deps}}
 A.cyImport=()=>{const i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls';i.onchange=async()=>{const f=i.files[0];if(!f)return;
   try{if(typeof XLSX==='undefined')await loadJs('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
-    const r=cyParse(XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}));if(!r.coins.length&&!r.deps.length)return info('ما لقيت أوراق عملات بهالملف.');
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}),W=cyWallet(wb);
+    if(W){const C=CRY(),old=JSON.stringify(C);C.hold=W;C.holdDate=today();C.bal=Math.round(sum(W,h=>h.val)*100)/100;C.balDate=today();save();render();
+      return toast(`✓ انقرأت المحفظة: ${W.length} عملة، المجموع $${fmt(C.bal)}`,()=>{S.crypto=JSON.parse(old);save();render()})}
+    const r=cyParse(wb);if(!r.coins.length&&!r.deps.length)return info('ما لقيت أوراق عملات بهالملف.');
     const C=CRY();if((C.coins.length||C.deps.length)&&!(await ask(`الملف فيه ${r.coins.length} عملة و${r.deps.length} مبلغ محطوط. بدّل اللي موجود فيه؟`,{title:'استيراد العملات',ok:'بدّل'})))return;
     const q=await askForm('💵 المبالغ اللي حطيتها',[{k:'cur',l:'أرقام ورقة USDT بأي عملة؟',t:'select',o:[{v:'ILS',l:'شيكل (بتتحوّل لدولار)'},{v:'USD',l:'دولار'}],v:'ILS'},{k:'rate',l:'سعر الدولار بالشيكل وقتها',t:'number',v:3.27}],{ok:'كمّل',note:`مجموع الأرقام ${fmt(sum(r.deps,d=>d.amt))}. إذا كانت بالشيكل، بقسمها على السعر لتصير دولار.`});if(!q)return;
     if(q.cur==='ILS'){const k=cyN(q.rate)||3.27;r.deps.forEach(d=>{d.note=fmt(d.amt)+' ₪ ÷ '+k;d.amt=Math.round(d.amt/k*100)/100})}
@@ -8583,7 +8589,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L215';
+const APP_VER='L216';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
