@@ -8215,6 +8215,43 @@ PAGES.push(['mroutine','🗓 روتين الشهر']);{const g=NAVG.find(g=>g[1]
 {const o=getAlerts;getAlerts=function(){const al=o.apply(this,arguments),pm=mrShift(today().slice(0,7),-1);if(S.tx.some(t=>ym(t.date)===pm)&&!mlIs(mrEnd(pm))&&today().slice(8,10)>='03')al.push({lvl:'',msg:'🗓 '+mrName(pm)+' لسا مش مقفول: رحّل، طابق، خذ نسخة، واقفل',act:"ST.mrM='"+pm+"';go('mroutine')"});return al}}
 document.head.insertAdjacentHTML('beforeend',`<style>.mrs h3{display:flex;align-items:center;gap:8px}.mrn{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--pri2,#eee);font-size:14px}.mrs.ok .mrn{background:var(--pos,#2b8a3e);color:#fff}.mrs{margin-top:12px}.mrin{width:100%;min-width:0}.mrl{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}.mrr{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:10px}@media(max-width:640px){.mrr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mrr .mra{grid-column:1/-1}}</style>`);
 
+/* ========= 🪙 L214: العملات الرقمية — صفحة مبسطة: كم حطيت، كم اشتريت وبعت، الرصيد الحالي، والنتيجة (بالدولار) ========= */
+const CRY=()=>{if(!S.crypto)S.crypto={coins:[],deps:[],bal:'',balDate:'',src:''};return S.crypto};
+const cyN=v=>{const n=typeof v==='number'?v:parseFloat(String(v??'').replace(/,/g,''));return isFinite(n)?n:0};
+const cyD=v=>v instanceof Date?iso(v):/^\d{4}-\d{2}-\d{2}/.test(String(v||''))?String(v).slice(0,10):'';
+const cyUSD=v=>'$'+fmt(Math.round(v*100)/100);
+/* قراءة الملف: كل ورقة عملة فيها صفوف (تاريخ، سعر، شراء $، عدد، بيع $، عدد)، وورقة USDT = المبالغ اللي انحطّت */
+function cyParse(wb){const coins=[],deps=[];
+  wb.SheetNames.forEach(n=>{const R=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null});const sym=String((R[1]||[])[4]||'').trim();
+    if(!sym||sym!==n.trim()||!/^[A-Z0-9]{2,10}$/.test(sym))return;
+    const tr=R.slice(6).map(r=>({d:cyD(r[1]),p:cyN(r[2]),bu:cyN(r[3]),bq:cyN(r[4]),su:cyN(r[5]),sq:cyN(r[6])})).filter(t=>t.d&&(t.bu||t.bq||t.su||t.sq));
+    if(sym==='USDT'){tr.forEach(t=>t.bu&&deps.push({id:uid(),date:t.d,amt:t.bu,note:'من الملف'}));return}
+    if(!tr.length)return;const bu=sum(tr,t=>t.bu),bq=sum(tr,t=>t.bq),su=sum(tr,t=>t.su),sq=sum(tr,t=>t.sq);
+    coins.push({sym,bu,bq,su,sq,n:tr.length,from:tr.map(t=>t.d).sort()[0],to:tr.map(t=>t.d).sort().pop()})});
+  return {coins,deps}}
+A.cyImport=()=>{const i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls';i.onchange=async()=>{const f=i.files[0];if(!f)return;
+  try{if(typeof XLSX==='undefined')await loadJs('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+    const r=cyParse(XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}));if(!r.coins.length&&!r.deps.length)return info('ما لقيت أوراق عملات بهالملف.');
+    const C=CRY();if((C.coins.length||C.deps.length)&&!(await ask(`الملف فيه ${r.coins.length} عملة و${r.deps.length} مبلغ محطوط. بدّل اللي موجود فيه؟`,{title:'استيراد العملات',ok:'بدّل'})))return;
+    const q=await askForm('💵 المبالغ اللي حطيتها',[{k:'cur',l:'أرقام ورقة USDT بأي عملة؟',t:'select',o:[{v:'ILS',l:'شيكل (بتتحوّل لدولار)'},{v:'USD',l:'دولار'}],v:'ILS'},{k:'rate',l:'سعر الدولار بالشيكل وقتها',t:'number',v:3.27}],{ok:'كمّل',note:`مجموع الأرقام ${fmt(sum(r.deps,d=>d.amt))}. إذا كانت بالشيكل، بقسمها على السعر لتصير دولار.`});if(!q)return;
+    if(q.cur==='ILS'){const k=cyN(q.rate)||3.27;r.deps.forEach(d=>{d.note=fmt(d.amt)+' ₪ ÷ '+k;d.amt=Math.round(d.amt/k*100)/100})}
+    const old=JSON.stringify(C);C.coins=r.coins;C.deps=r.deps;C.src=f.name+' · '+today();save();render();
+    toast(`✓ انقرأ ${r.coins.length} عملة و${r.deps.length} مبلغ`,()=>{S.crypto=JSON.parse(old);save();render()})}
+  catch(e){info('ما قدرت أقرأ الملف: '+e.message)}};i.click()};
+A.cyBal=async()=>{const C=CRY();const r=await askForm('💰 الرصيد الحالي',[{k:'bal',l:'كم باقي عندك هلأ ($)',t:'number',v:C.bal,req:1},{k:'d',l:'بتاريخ',t:'date',v:C.balDate||today()}],{note:'اكتب القيمة الحالية لكل اللي بالمحفظة بالدولار.'});if(!r)return;C.bal=cyN(r.bal);C.balDate=r.d||today();save();render();toast('✓ انحفظ الرصيد')};
+A.cyDep=async id=>{const C=CRY(),d=id?C.deps.find(x=>x.id===id):null;const r=await askForm(d?'✏️ مبلغ':'＋ مبلغ حطيته أو سحبته',[{k:'date',l:'التاريخ',t:'date',v:d?d.date:today(),req:1},{k:'amt',l:'المبلغ $ (سحب = سالب)',t:'number',v:d?d.amt:'',req:1},{k:'note',l:'ملاحظة',v:d?d.note:''}]);if(!r)return;
+  const x=d||{id:uid()};Object.assign(x,{date:r.date,amt:cyN(r.amt),note:r.note||''});if(!d)C.deps.push(x);save();render()};
+A.cyDepDel=async id=>{const C=CRY(),i=C.deps.findIndex(x=>x.id===id);if(i<0||!(await ask('حذف هالمبلغ؟',{ok:'حذف',danger:true})))return;const [x]=C.deps.splice(i,1);save();render();toast('انحذف',()=>{C.deps.splice(i,0,x);save();render()})};
+R.crypto=()=>{const C=CRY(),dep=sum(C.deps,d=>d.amt),bu=sum(C.coins,c=>c.bu),su=sum(C.coins,c=>c.su),has=C.bal!==''&&C.bal!=null,res=has?C.bal-dep:null;
+  const tools=`<div class="tool"><button class="btn" onclick="A.cyBal()">💰 ${has?'حدّث':'اكتب'} الرصيد الحالي</button><button class="btn sec" onclick="A.cyImport()">📥 استيراد ملف إكسل</button><button class="btn sec" onclick="A.cyDep()">＋ مبلغ حطيته/سحبته</button></div>`;
+  if(!C.coins.length&&!C.deps.length&&!has)return tools+`<section class="panel"><h3>🪙 العملات الرقمية</h3><div class="mut">استورد ملف الإكسل تبع العملات (ورقة لكل عملة + ورقة USDT للمبالغ اللي حطيتها)، وبعدين اكتب الرصيد اللي باقي عندك.</div></section>`;
+  return sumBox({l:'النتيجة لهلأ',v:has?(res>=0?'+':'')+cyUSD(res):'—',s:has?'الرصيد الحالي ناقص اللي حطيته':'اكتب الرصيد الحالي لتطلع النتيجة',c:has?(res>=0?'pos':'neg'):''},
+    [{l:'كم حطيت',v:cyUSD(dep),s:C.deps.length+' مرة'},{l:'الرصيد الحالي',v:has?cyUSD(C.bal):'—',s:has?'بتاريخ '+C.balDate:''},{l:'اشتريت بـ',v:cyUSD(bu),s:C.coins.length+' عملة'},{l:'بعت بـ',v:cyUSD(su)}])+tools+
+   (has?`<div class="note">${res>=0?'✅ ربحان':'🔻 خسران'} <b>${cyUSD(Math.abs(res))}</b>${dep?` (${Math.round(Math.abs(res)/dep*100)}% من اللي حطيته)`:''}. يعني من كل 100$ حطيتهم باقي عندك ${dep?fmt(Math.round(C.bal/dep*100)):'—'}$.</div>`:'')+
+   (C.coins.length?`<section class="panel"><h3>🪙 العملات (${C.coins.length})</h3>${table([{l:'العملة',f:c=>`<b>${esc(c.sym)}</b>`},{l:'اشتريت $',n:1,f:c=>fmt(c.bu)},{l:'بعت $',n:1,f:c=>c.su?fmt(c.su):''},{l:'صافي المدفوع $',n:1,f:c=>`<span class="${c.bu-c.su>0?'neg':'pos'}">${fmt(Math.round((c.bu-c.su)*100)/100)}</span>`},{l:'الكمية الباقية',n:1,f:c=>fmt(Math.max(0,c.bq-c.sq))},{l:'الفترة',f:c=>`<span class="mut" style="font-size:12px">${c.from===c.to?c.from:c.from+' ← '+c.to} · ${c.n} عملية</span>`}],[...C.coins].sort((a,b)=>(b.bu-b.su)-(a.bu-a.su)),{actions:false,foot:`<td>المجموع</td><td class="n">${fmt(bu)}</td><td class="n">${fmt(su)}</td><td class="n">${fmt(Math.round((bu-su)*100)/100)}</td><td></td><td></td>`})}<div class="mut" style="font-size:12px">«صافي المدفوع» = اللي اشتريت فيه ناقص اللي بعته. ${C.src?'المصدر: '+esc(C.src):''}</div></section>`:'')+
+   `<section class="panel"><h3>💵 المبالغ اللي حطيتها (${C.deps.length})</h3>${C.deps.length?table([{l:'التاريخ',f:d=>esc(d.date)},{l:'المبلغ $',n:1,f:d=>`<span class="${d.amt<0?'neg':''}">${fmt(d.amt)}</span>`},{l:'ملاحظة',f:d=>esc(d.note||'')},{l:'',f:d=>`<button class="btn sec sm" onclick="A.cyDep('${d.id}')">✏️</button> <button class="btn sec sm" onclick="A.cyDepDel('${d.id}')">حذف</button>`}],[...C.deps].sort((a,b)=>a.date.localeCompare(b.date)),{actions:false,foot:`<td>المجموع</td><td class="n">${fmt(dep)}</td><td></td><td></td>`}):'<div class="mut">ما في مبالغ.</div>'}</section>`};
+{const i=PAGES.findIndex(p=>p[0]==='assets');PAGES.splice(i+1,0,['crypto','🪙 العملات الرقمية']);const g=NAVG.find(x=>x[1].includes('assets'));if(g)g[1].splice(g[1].indexOf('assets')+1,0,'crypto')}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -8532,7 +8569,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L213';
+const APP_VER='L214';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
