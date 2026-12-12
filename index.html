@@ -3115,6 +3115,33 @@ function sgHead(s,t,n){const on=s.from&&!s.to,st=s.gen?'📂 بلا تواريخ
   return `<div class="sghd"><div class="sghd-d">${s.from?`<div><small>من</small><b>${sgDF(s.from)}</b></div><span class="sghd-ar">←</span><div><small>إلى</small><b>${s.to?sgDF(s.to):'لهلأ'}</b></div><div><small>المدة</small><b>${sgDays(s)} يوم</b></div>`:`<div><small>التواريخ</small><b class="mut">${s.gen?'بتشمل كل المشروع':'لسا ما تحددت'}</b></div>`}<span class="sghd-st">${st}</span></div>
    <div class="sghd-m"><small>مصروف هالمرحلة</small><b>${fmt(t)} ₪</b><span class="mut">${n} قيد</span></div><button class="btn sec sm" onclick="A.sgEdit('${s.id}')">✏️ عدّل التواريخ</button></div>`}
 document.head.insertAdjacentHTML('beforeend','<style>.sghd{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin:0 0 14px}.sghd-d{display:flex;flex-wrap:wrap;align-items:center;gap:18px;flex:1}.sghd small{display:block;font-size:11.5px;opacity:.65}.sghd b{font-size:17px}.sghd-ar{opacity:.5;font-size:18px}.sghd-st{padding:3px 10px;border-radius:99px;background:var(--line);font-size:12.5px}.sghd-m{text-align:end}.sghd-m b{color:#e5484d;font-size:20px;display:block}.sghd-m .mut{font-size:12px}@media(max-width:640px){.sghd{flex-direction:column;align-items:stretch}.sghd-m{text-align:start}}</style>');
+
+/* ========= 🗂 v86: وزّع المصاريف على المراحل (كل المصاريف بجدول، فلتر، قائمة جنب كل وحدة، وتحديد جماعي) ========= */
+UI.sgF=UI.sgF||{s:'',c:'',q:''};UI.sgSel=UI.sgSel||new Set();
+const sgWhere=e=>{if((e.sgSplit||[]).length)return e.sgSplit.length>1?'*':e.sgSplit[0].sg;if(sgVR(e))return 'vr';const r=sgRule(e);if(r)return r;const s=sgOf(e.date);return s?s.id:'none'};
+const sgWL=v=>v==='*'?'✂️ مقسّمة':v==='vr'?'🔗 اتفاق':v==='none'?'📂 برّا المراحل':((sgAll().find(a=>a.id===v)||{}).l||'؟');
+function sgDistRows(){const f=UI.sgF,q=norm(f.q);return (S.expenses||[]).filter(e=>e.date&&(+e.amt||0)>0).filter(e=>(!f.s||sgWhere(e)===f.s)&&(!f.c||norm(e.cat)===f.c)&&(!q||norm((e.desc||'')+' '+(e.cat||'')).includes(q))).sort((a,b)=>(b.date||'').localeCompare(a.date||''))}
+function sgDistPanel(){const f=UI.sgF,L=sgDistRows(),sel=UI.sgSel,all=S.expenses||[];
+  const cnt={};all.forEach(e=>{if(e.date){const w=sgWhere(e);cnt[w]=(cnt[w]||0)+1}});
+  const cats=[...new Set(all.map(e=>norm(e.cat)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const stO=[...sgAll().map(a=>[a.id,a.l]),['none','📂 برّا المراحل'],['*','✂️ مقسّمة'],['vr','🔗 اتفاق']].filter(([k])=>cnt[k]);
+  const ns=L.filter(e=>sel.has(e.id)).length,allOn=L.length&&L.every(e=>sel.has(e.id));
+  return `<details class="panel sgdist" ${UI.sgDistOpen!==false?'open':''} ontoggle="UI.sgDistOpen=this.open" style="margin-top:12px"><summary><h3 style="display:inline">🗂 وزّع المصاريف على المراحل</h3> <span class="mut" style="font-size:12.5px">فلتر، وغيّر مرحلة أي مصروف من القائمة جنبه، أو حدّد كذا وحدة وانقلهم سوا</span></summary>
+   <div class="sgdf"><select onchange="UI.sgF.s=this.value;render()"><option value="">كل المراحل (${all.filter(e=>e.date).length})</option>${stO.map(([k,l])=>`<option value="${k}" ${k===f.s?'selected':''}>${esc(l)} (${cnt[k]})</option>`).join('')}</select>
+    <select onchange="UI.sgF.c=this.value;render()"><option value="">كل البنود</option>${cats.map(c=>`<option ${c===f.c?'selected':''}>${esc(c)}</option>`).join('')}</select>
+    <input type="search" placeholder="🔍 دوّر بالوصف…" value="${esc(f.q)}" onchange="UI.sgF.q=this.value;render()">
+    ${f.s||f.c||f.q?`<button class="btn sec sm" onclick="UI.sgF={s:'',c:'',q:''};render()">🧹 مسح</button>`:''}</div>
+   <div class="sgdb"><b>${L.length}</b> مصروف · ${fmt(sum(L,e=>e.amt),0)} ₪${ns?` · <b>${ns} محدد</b> <span>انقلهم لـ</span><select id="sgbto"><option value="">📅 حسب التاريخ</option>${sgAll().map(a=>`<option value="${a.id}">${esc(a.l)}</option>`).join('')}</select><button class="btn sm" onclick="A.sgBulk($('#sgbto').value)">نقل</button><button class="btn sec sm" onclick="UI.sgSel.clear();render()">إلغاء التحديد</button>`:''}</div>
+   <div class="tw"><table><thead><tr><th style="width:34px"><input type="checkbox" ${allOn?'checked':''} onchange="A.sgSelAll(this.checked)" aria-label="حدد الكل"></th><th>التاريخ</th><th>المصروف</th><th>البند</th><th class="n">المبلغ ₪</th><th>المرحلة</th></tr></thead><tbody>
+   ${L.slice(0,UI.sgLim||200).map(e=>{const w=sgWhere(e),ru=!(e.sgSplit||[]).length&&sgRule(e);return `<tr class="${sel.has(e.id)?'sgon':''}"><td>${w==='vr'?'':`<input type="checkbox" ${sel.has(e.id)?'checked':''} onchange="A.sgSelT('${e.id}',this.checked)">`}</td><td>${sgDF(e.date)}</td><td>${esc(e.desc||'')}</td><td class="mut">${esc(e.cat||'')}</td><td class="n">${fmt(e.amt)}</td><td>${w==='vr'?'<span class="mut">🔗 حسب الاتفاق</span>':sgPickSel(e)}${ru?'<div class="mut" style="font-size:11px">حسب قاعدة البند</div>':''}</td></tr>`}).join('')}</tbody></table></div>
+   ${L.length>(UI.sgLim||200)?`<button class="btn sec" style="margin-top:8px" onclick="UI.sgLim=(UI.sgLim||200)+300;render()">اعرض أكتر (${L.length-(UI.sgLim||200)} باقي)</button>`:''}</details>`}
+A.sgSelT=(id,on)=>{on?UI.sgSel.add(id):UI.sgSel.delete(id);render()};
+A.sgSelAll=on=>{sgDistRows().forEach(e=>{if(sgWhere(e)!=='vr')on?UI.sgSel.add(e.id):UI.sgSel.delete(e.id)});render()};
+A.sgBulk=v=>{const L=(S.expenses||[]).filter(e=>UI.sgSel.has(e.id)&&sgWhere(e)!=='vr');if(!L.length)return;const snap=L.map(e=>[e,e.sgSplit]);
+  L.forEach(e=>{if(v)e.sgSplit=[{sg:v,amt:+e.amt||0}];else delete e.sgSplit});UI.sgSel.clear();save();render();
+  toast('✓ انتقل '+L.length+' مصروف لـ'+(v?(sgAll().find(a=>a.id===v)||{}).l:'حسب التاريخ'),()=>{snap.forEach(([e,o])=>{if(o)e.sgSplit=o;else delete e.sgSplit});save();render()})};
+{const _r=R.stages;R.stages=(...a)=>{const h=_r(...a);if(ST.sg)return h;const k=h.indexOf('<details class="panel sgexp"');return (k<0?h:h.slice(0,k))+sgDistPanel()}}
+document.head.insertAdjacentHTML('beforeend','<style>.sgdf{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.sgdf select,.sgdf input{flex:1;min-width:150px}.sgdb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;font-size:13.5px}.sgdist tr.sgon td{background:rgba(229,72,77,.08)}</style>');
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3404,7 +3431,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v85';
+const APP_VER='v86';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
