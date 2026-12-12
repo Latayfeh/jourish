@@ -8252,6 +8252,20 @@ R.crypto=()=>{const C=CRY(),dep=sum(C.deps,d=>d.amt),bu=sum(C.coins,c=>c.bu),su=
    `<section class="panel"><h3>💵 المبالغ اللي حطيتها (${C.deps.length})</h3>${C.deps.length?table([{l:'التاريخ',f:d=>esc(d.date)},{l:'المبلغ $',n:1,f:d=>`<span class="${d.amt<0?'neg':''}">${fmt(d.amt)}</span>`},{l:'ملاحظة',f:d=>esc(d.note||'')},{l:'',f:d=>`<button class="btn sec sm" onclick="A.cyDep('${d.id}')">✏️</button> <button class="btn sec sm" onclick="A.cyDepDel('${d.id}')">حذف</button>`}],[...C.deps].sort((a,b)=>a.date.localeCompare(b.date)),{actions:false,foot:`<td>المجموع</td><td class="n">${fmt(dep)}</td><td></td><td></td>`}):'<div class="mut">ما في مبالغ.</div>'}</section>`};
 {const i=PAGES.findIndex(p=>p[0]==='assets');PAGES.splice(i+1,0,['crypto','🪙 العملات الرقمية']);const g=NAVG.find(x=>x[1].includes('assets'));if(g)g[1].splice(g[1].indexOf('assets')+1,0,'crypto')}
 
+/* ========= 👛 L215: المحفظة هلأ (لصق من شاشة التطبيق): عملة، كمية، قيمة $، ربح/خسارة غير محققة ========= */
+const cyHoldParse=t=>String(t||'').split(/\n/).map(l=>l.replace(/[,$]/g,'').trim()).filter(Boolean).map(l=>{const p=l.split(/[\s\t;|]+/);return p.length>=3?{sym:p[0].toUpperCase(),qty:cyN(p[1]),val:cyN(p[2]),pl:p[3]!=null&&p[3]!==''?cyN(p[3]):null}:null}).filter(x=>x&&x.sym&&isFinite(x.val));
+A.cyHold=async()=>{const C=CRY(),cur=(C.hold||[]).map(h=>[h.sym,h.qty,h.val,h.pl??''].join(' ').trim()).join('\n');
+  const r=await askForm('👛 المحفظة هلأ',[{k:'t',l:'كل عملة بسطر: الرمز  الكمية  القيمة$  الربح/الخسارة$ (اختياري)',t:'textarea',v:cur,wide:1,ph:'XRP 404.76 315.35 -33.73'},{k:'d',l:'بتاريخ',t:'date',v:C.holdDate||today()},{k:'b',l:'خلّي الرصيد الحالي = مجموع المحفظة',t:'select',o:[{v:'1',l:'آه'},{v:'',l:'لا'}],v:'1'}],
+    {ok:'احفظ',note:'انسخ من شاشة المحفظة بالتطبيق. الفواصل والـ$ بتنشال لحالها.'});if(!r)return;
+  const L=cyHoldParse(r.t),old=JSON.stringify(C);C.hold=L;C.holdDate=r.d||today();if(r.b&&L.length){C.bal=Math.round(sum(L,h=>h.val)*100)/100;C.balDate=C.holdDate}save();render();
+  toast('✓ انحفظت '+L.length+' عملة',()=>{S.crypto=JSON.parse(old);save();render()})};
+function cyHoldPanel(){const C=CRY(),L=[...(C.hold||[])].sort((a,b)=>b.val-a.val),t=sum(L,h=>h.val),pl=sum(L.filter(h=>h.pl!=null),h=>h.pl);
+  return `<section class="panel"><h3>👛 المحفظة هلأ ${L.length?`<span class="mut" style="font-size:13px;font-weight:400">(${L.length} عملة · ${esc(C.holdDate||'')})</span>`:''} <button class="btn sm" style="margin-inline-start:8px" onclick="A.cyHold()">${L.length?'✏️ حدّث':'📋 الصق المحفظة'}</button></h3>`+
+   (L.length?table([{l:'العملة',f:h=>`<b>${esc(h.sym)}</b>`},{l:'الكمية',n:1,f:h=>fmt(h.qty)},{l:'القيمة $',n:1,f:h=>`<b>${fmt(h.val)}</b>`},{l:'من المحفظة',n:1,f:h=>t?Math.round(h.val/t*100)+'%':''},{l:'ربح/خسارة غير محققة $',n:1,f:h=>h.pl==null?'<span class="mut">—</span>':`<span class="${h.pl<0?'neg':'pos'}">${h.pl>0?'+':''}${fmt(h.pl)}</span>`}],L,{actions:false,foot:`<td>المجموع</td><td></td><td class="n"><b>${fmt(Math.round(t*100)/100)}</b></td><td></td><td class="n"><span class="${pl<0?'neg':'pos'}">${fmt(Math.round(pl*100)/100)}</span></td>`})+
+    `<div class="mut" style="font-size:12px">العملات اللي قيمتها صفر (اتشالت من المنصة) بتضل بالقائمة للتذكير.</div>`
+    :'<div class="mut">الصق قائمة العملات من شاشة المحفظة، وبيطلع شو عندك هلأ وقديش قيمة كل وحدة.</div>')+'</section>'}
+{const o=R.crypto;R.crypto=(...a)=>{const h=o(...a),k=h.indexOf('<section class="panel"><h3>🪙 العملات (');return h.includes('استورد ملف الإكسل')&&!(CRY().hold||[]).length?h+cyHoldPanel():k<0?h+cyHoldPanel():h.slice(0,k)+cyHoldPanel()+h.slice(k)}}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -8569,7 +8583,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L214';
+const APP_VER='L215';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
