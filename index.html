@@ -3087,6 +3087,22 @@ A.repPdf=()=>repSend2('pdf','save');A.repImg=()=>repSend2('img','save');
 const HO_OLD=['vault','bank','oldlink'];
 {NAVG.forEach(g=>g[1]=g[1].filter(k=>!HO_OLD.includes(k)));for(let i=NAVG.length-1;i>=0;i--)if(!NAVG[i][1].length)NAVG.splice(i,1);
  const o=R.settings;R.settings=(...a)=>o(...a)+`<section class="panel hoold"><h3>🗄 الأقسام القديمة (مخفية من القائمة)</h3><div class="mut" style="font-size:13px">صار إلها بديل بالموقع الرسمي (🔐 الخزنة، 🏦 الحسابات البنكية). بياناتها محفوظة وما انحذفت، وبتنفتح من هون إذا احتجت ترجع لشي.</div><div class="tool" style="margin-top:8px">${HO_OLD.filter(k=>PAGES.some(p=>p[0]===k)).map(k=>`<button class="btn sec sm" type="button" onclick="go('${k}')">${esc(PAGES.find(p=>p[0]===k)[1])}</button>`).join('')}</div></section>`}
+/* ========= 🔀 v83: تغيير مرحلة أي مصروف من قائمة منسدلة (بيستعمل sgSplit: مرحلة وحدة بكامل المبلغ، أو «حسب التاريخ» بيلغيها) ========= */
+const sgCurOf=e=>{const L=e.sgSplit||[];return L.length===1?L[0].sg:L.length>1?'*':''};
+function sgPickSel(e){const v=sgCurOf(e);if(v==='*')return `<button class="btn sec sm" onclick="A.sgSplit('${e.id}','')">✂️ مقسّمة (${e.sgSplit.length})</button>`;
+  return `<select class="sgpk" onchange="A.sgMove('${e.id}',this.value)" aria-label="مرحلة المصروف"><option value="">📅 حسب التاريخ${!v&&sgOf(e.date)?' ('+esc(sgOf(e.date).name)+')':''}</option>${sgAll().map(a=>`<option value="${a.id}" ${a.id===v?'selected':''}>${esc(a.l)}</option>`).join('')}</select>`}
+A.sgMove=(eid,v)=>{const e=(S.expenses||[]).find(x=>x.id===eid);if(!e)return;const old=e.sgSplit;
+  if(v)e.sgSplit=[{sg:v,amt:+e.amt||0}];else delete e.sgSplit;save();render();
+  toast(v?'✓ انتقل لـ'+(sgAll().find(a=>a.id===v)||{}).l:'✓ رجع يتحسب حسب تاريخه',()=>{if(old)e.sgSplit=old;else delete e.sgSplit;save();render()})};
+function sgExpTable(L){L=[...L].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  return `<div class="tw"><table><thead><tr><th>التاريخ</th><th>المصروف</th><th class="n">المبلغ ₪</th><th>المرحلة</th></tr></thead><tbody>${L.map(e=>{const o=(S.expenses||[]).find(x=>x.id===e.id)||e;
+    return `<tr><td>${sgDF(e.date)}</td><td>${esc(e.desc||'')}${e.cat?` <span class="mut" style="font-size:11.5px">· ${esc(e.cat)}</span>`:''}</td><td class="n">${fmt(e.amt)}</td><td>${e._vr?'<span class="mut">🔗 حسب الاتفاق</span>':sgPickSel(o)}</td></tr>`}).join('')}</tbody></table></div>`}
+function sgExpPanel(s){const R_=sgRows(s);
+  return `<details class="panel sgexp"${UI.sgExpOpen?' open':''} ontoggle="UI.sgExpOpen=this.open"><summary><h3 style="display:inline">🧾 مصاريف هالمرحلة (${R_.length})</h3> <span class="mut" style="font-size:12.5px">غيّر مرحلة أي مصروف من القائمة جنبه، مثلاً قصارة خارجية على دفعات ← «عام»</span></summary>${R_.length?sgExpTable(R_):'<div class="mut">ما في مصاريف.</div>'}</details>`}
+{const _p=sgPage;sgPage=function(s,par){return _p(s,par)+sgExpPanel(s)}}
+{const _r=R.stages;R.stages=(...a)=>{const h=_r(...a);if(ST.sg)return h;const none=(S.expenses||[]).filter(e=>e.date&&!(e.sgSplit||[]).length&&!sgVR(e)&&!sgOf(e.date));
+  return none.length?h+`<details class="panel sgexp" style="margin-top:10px"><summary><b>📂 المصاريف اللي برّا كل المراحل (${none.length})</b> <span class="mut" style="font-size:12.5px">حطّ كل وحدة بمرحلتها</span></summary>${sgExpTable(none)}</details>`:h}}
+document.head.insertAdjacentHTML('beforeend','<style>.sgexp>summary{cursor:pointer;list-style:revert}.sgpk{max-width:220px;padding:4px 6px;font-size:13px}</style>');
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3376,7 +3392,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v82';
+const APP_VER='v83';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
