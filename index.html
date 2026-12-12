@@ -3495,6 +3495,16 @@ document.head.insertAdjacentHTML('beforeend','<style>.sgct .sgcth td{background:
   window.mwCalc = { show: show, hide: hide };
 })();
 
+/* ========= ✍️ v92/L221: زر «مع التوقيع / بدون» بكل تقرير ========= */
+const sgShow=()=>{const v=localStorage.getItem('jhSigShow');return v===null?!!SG_().on:v==='1'};
+function sgFootAny(){const s=SG_();if(s.on)return sigFoot();const o=cfgS().sig;cfgS().sig={...s,on:1};try{return sigFoot()}finally{if(o)cfgS().sig=o;else delete cfgS().sig}}
+function sgApply(){const pp=$('#paper'),b=$('#sgTgl');if(!pp)return;const on=sgShow();
+  if(on&&!pp.querySelector('.sigft'))pp.insertAdjacentHTML('beforeend',sgFootAny());pp.classList.toggle('nosig',!on);
+  if(b){b.textContent=on?'✍️ مع التوقيع':'✍️ بدون توقيع';b.classList.toggle('sec',!on)}}
+A.sgTgl=()=>{localStorage.setItem('jhSigShow',sgShow()?'0':'1');sgApply()};
+{const o=repWin;repWin=function(){const r=o.apply(this,arguments);try{const t=document.querySelector('#modal .reptool .x');
+  if(t&&!$('#sgTgl'))t.insertAdjacentHTML('beforebegin',`<button class="btn" id="sgTgl" type="button" onclick="A.sgTgl()" title="حط الاسم والتوقيع تحت التقرير أو شيلهم">✍️</button>`);sgApply()}catch(e){}return r}}
+{const st=document.createElement('style');st.textContent='.paper.nosig .sigft{display:none!important}';document.head.appendChild(st)}
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3784,7 +3794,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v91';
+const APP_VER='v92';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
