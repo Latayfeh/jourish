@@ -2643,8 +2643,9 @@ const sgTo=s=>s.to||today();
 const sgIn=(s,d)=>!!(s&&s.from&&d&&d>=s.from&&d<=sgTo(s));
 /* القيد بيتبع أول مرحلة تاريخها بيغطيه */
 const sgOf=d=>SG().find(s=>!s.gen&&sgIn(s,d));
+const sgRule=e=>{const r=cfgS().sgRules||{},v=r[norm(e.cat)];return v&&sgFind(v)?v:''};
 const sgIds=s=>[s.id,...((s.parts)||[]).map(p=>p.id)];
-const sgRows=s=>{const ids=sgIds(s),o=[];(S.expenses||[]).forEach(e=>{if((e.sgSplit||[]).length){const a=sum(e.sgSplit.filter(x=>ids.includes(x.sg)),x=>x.amt);if(a)o.push({...e,amt:a,_sp:1})}else{const vr=sgVR(e);if(vr){const a=sum(ids,id=>vr[id]||0);if(a)o.push({...e,amt:e.amt*a,_vr:1})}else if(sgIn(s,e.date))o.push(e)}});return o};
+const sgRows=s=>{const ids=sgIds(s),o=[];(S.expenses||[]).forEach(e=>{if((e.sgSplit||[]).length){const a=sum(e.sgSplit.filter(x=>ids.includes(x.sg)),x=>x.amt);if(a)o.push({...e,amt:a,_sp:1})}else{const vr=sgVR(e);if(vr){const a=sum(ids,id=>vr[id]||0);if(a)o.push({...e,amt:e.amt*a,_vr:1})}else{const ru=sgRule(e);if(ru?ids.includes(ru):sgIn(s,e.date))o.push(e)}}});return o};
 const sgDays=s=>s.from?Math.max(1,Math.round((new Date(sgTo(s))-new Date(s.from))/864e5)+1):0;
 const sgDF=d=>d?d.split('-').reverse().join('/'):'—';
 function sgCard(s){const R_=sgRows(s),t=sum(R_,e=>e.amt),na=attsOf('stage',s.id).length,on=s.from&&!s.to;
@@ -2653,16 +2654,16 @@ function sgCard(s){const R_=sgRows(s),t=sum(R_,e=>e.amt),na=attsOf('stage',s.id)
 function sgCats(R_){const m={};R_.forEach(e=>{const k=norm(e.cat)||'بدون تصنيف';m[k]=(m[k]||0)+(+e.amt||0)});return Object.entries(m).sort((a,b)=>b[1]-a[1])}
 function sgPage(s,par){const R_=sgRows(s),t=sum(R_,e=>e.amt),cs=sgCats(R_);
   return `<h2 style="margin:0 0 10px">🏗 ${esc(s.name)}${par?` <span class="mut" style="font-size:14px">· ${esc(par.name)}</span>`:''}</h2><div class="tool"><button class="btn sec" onclick="ST.sg='${par?par.id:''}';render()">↩ ${par?esc(par.name):'كل المراحل'}</button><button class="btn" onclick="A.sgEdit('${s.id}')">✏️ التفاصيل والتواريخ</button>${par?'':`<button class="btn sec" onclick="A.sgEv('${s.id}')">📌 حدث / إنجاز</button><button class="btn sec" onclick="A.sgPart('${s.id}')">＋ قسم</button>`}</div>
-  <div class="cards">${card('من',sgDF(s.from))}${card('إلى',s.to?sgDF(s.to):(s.from?'لهلأ':'—'))}${card('المدة',s.from?sgDays(s)+' يوم':'—')}${card('المصروف بهالفترة',fmt(t)+' ₪','r')}</div>
+  ${sgHead(s,t,R_.length)}
   ${s.note?`<div class="panel"><h3>📝 ملاحظات</h3><div style="white-space:pre-wrap">${esc(s.note)}</div></div>`:''}
   ${(s.ev||[]).length?`<div class="panel"><h3>📌 أحداث وإنجازات</h3>${[...s.ev].sort((a,b)=>(a.d||'').localeCompare(b.d||'')).map((e,i)=>`<div style="display:flex;gap:10px;padding:4px 0;border-top:1px dashed var(--line)"><b>${sgDF(e.d)}</b><span>${esc(e.t)}</span><span style="flex:1"></span><button class="btn sec sm" onclick="A.sgEvDel('${s.id}',${s.ev.indexOf(e)})">✕</button></div>`).join('')}</div>`:''}
   ${(s.parts||[]).length?`<div class="panel"><h3>🧩 الأقسام</h3><section class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${s.parts.map(sgCard).join('')}</section></div>`:''}
   <div class="panel">${attBoxHTML('stage',s.id)}<div class="mut" style="font-size:12px">صور وفيديوهات الشغل بتنرفع مشفّرة متل باقي المرفقات.</div></div>
   ${s.gen&&!R_.length?'<div class="note">هاي المرحلة بدون تواريخ، فما بتسحب مصاريف لحالها. تقسيم الفواتير عليها رح يجي بالخطوة الجاية.</div>':
-   (s.from||s.gen?`<div class="panel"><h3>📊 المصروف حسب البند (حسب تواريخ المرحلة)</h3>${cs.length?table([{l:'البند',f:x=>esc(x[0])},{l:'المبلغ ₪',n:1,f:x=>fmt(x[1])},{l:'النسبة',n:1,f:x=>t?Math.round(x[1]/t*100)+'%':''}],cs,{actions:false,foot:`<td>المجموع</td><td class="n">${fmt(t)}</td><td></td>`}):'<div class="mut">ما في مصاريف بهالفترة.</div>'}</div>`:'<div class="note">حط تاريخ البداية لتطلع مصاريف المرحلة.</div>')}`}
+   (s.from||s.gen?`<div class="panel"><h3>📊 المصروف حسب البند</h3><div class="mut" style="font-size:12.5px;margin:-4px 0 8px">بند بيخصّ كل المشروع (معلم البناء، قصارة خارجية…)؟ اختار «عام» جنبه، وكل مصاريفه بكل التواريخ بتروح لهناك.</div>${cs.length?table([{l:'البند',f:x=>esc(x[0])},{l:'المبلغ ₪',n:1,f:x=>fmt(x[1])},{l:'النسبة',n:1,f:x=>t?Math.round(x[1]/t*100)+'%':''},{l:'مرحلة هالبند',f:x=>sgRuleSel(x[0])}],cs,{actions:false,foot:`<td>المجموع</td><td class="n">${fmt(t)}</td><td></td><td></td>`}):'<div class="mut">ما في مصاريف بهالفترة.</div>'}</div>`:'<div class="note">حط تاريخ البداية لتطلع مصاريف المرحلة.</div>')}`}
 R.stages=()=>{const s=ST.sg&&sgFind(ST.sg);
   if(s){const par=SG().find(x=>(x.parts||[]).includes(s));return sgPage(s,par)}
-  const L=SG(),none=(S.expenses||[]).filter(e=>e.date&&!(e.sgSplit||[]).length&&!sgVR(e)&&!sgOf(e.date)),nt=sum(none,e=>e.amt);
+  const L=SG(),none=(S.expenses||[]).filter(e=>e.date&&!(e.sgSplit||[]).length&&!sgVR(e)&&!sgRule(e)&&!sgOf(e.date)),nt=sum(none,e=>e.amt);
   return `<div class="note">🏗 مراحل البناء حسب <b>التواريخ</b>: كل مصروف بينحسب على المرحلة اللي تاريخه جوّا فترتها. هاي غير «مراحل الحسابات» (العامة/الأولى/الثانية) وما بتغيّر ولا قيد.</div>
   <div class="tool"><button class="btn" onclick="A.sgAdd()">＋ مرحلة</button></div>
   <section class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${L.map(sgCard).join('')}</section>
@@ -3098,11 +3099,22 @@ function sgExpTable(L){L=[...L].sort((a,b)=>(b.date||'').localeCompare(a.date||'
   return `<div class="tw"><table><thead><tr><th>التاريخ</th><th>المصروف</th><th class="n">المبلغ ₪</th><th>المرحلة</th></tr></thead><tbody>${L.map(e=>{const o=(S.expenses||[]).find(x=>x.id===e.id)||e;
     return `<tr><td>${sgDF(e.date)}</td><td>${esc(e.desc||'')}${e.cat?` <span class="mut" style="font-size:11.5px">· ${esc(e.cat)}</span>`:''}</td><td class="n">${fmt(e.amt)}</td><td>${e._vr?'<span class="mut">🔗 حسب الاتفاق</span>':sgPickSel(o)}</td></tr>`}).join('')}</tbody></table></div>`}
 function sgExpPanel(s){const R_=sgRows(s);
-  return `<details class="panel sgexp"${UI.sgExpOpen!==false?' open':''} ontoggle="UI.sgExpOpen=this.open"><summary><h3 style="display:inline">🧾 مصاريف هالمرحلة (${R_.length})</h3> <span class="mut" style="font-size:12.5px">غيّر مرحلة أي مصروف من القائمة جنبه، مثلاً قصارة خارجية على دفعات ← «عام»</span></summary>${R_.length?sgExpTable(R_):'<div class="mut">ما في مصاريف.</div>'}</details>`}
+  return `<details class="panel sgexp"${UI.sgExpOpen?' open':''} ontoggle="UI.sgExpOpen=this.open"><summary><h3 style="display:inline">🧾 مصاريف هالمرحلة (${R_.length})</h3> <span class="mut" style="font-size:12.5px">غيّر مرحلة أي مصروف من القائمة جنبه، مثلاً قصارة خارجية على دفعات ← «عام»</span></summary>${R_.length?sgExpTable(R_):'<div class="mut">ما في مصاريف.</div>'}</details>`}
 {const _p=sgPage;sgPage=function(s,par){const h=_p(s,par),i=h.indexOf('<div class="panel">');return i<0?h+sgExpPanel(s):h.slice(0,i)+sgExpPanel(s)+h.slice(i)}}
-{const _r=R.stages;R.stages=(...a)=>{const h=_r(...a);if(ST.sg)return h;const none=(S.expenses||[]).filter(e=>e.date&&!(e.sgSplit||[]).length&&!sgVR(e)&&!sgOf(e.date));
+{const _r=R.stages;R.stages=(...a)=>{const h=_r(...a);if(ST.sg)return h;const none=(S.expenses||[]).filter(e=>e.date&&!(e.sgSplit||[]).length&&!sgVR(e)&&!sgRule(e)&&!sgOf(e.date));
   return none.length?h+`<details class="panel sgexp" style="margin-top:10px"><summary><b>📂 المصاريف اللي برّا كل المراحل (${none.length})</b> <span class="mut" style="font-size:12.5px">حطّ كل وحدة بمرحلتها</span></summary>${sgExpTable(none)}</details>`:h}}
 document.head.insertAdjacentHTML('beforeend','<style>.sgexp>summary{cursor:pointer;list-style:revert}.sgpk{max-width:220px;padding:4px 6px;font-size:13px}</style>');
+
+/* ========= 🧭 v85: قاعدة مرحلة لكل بند + شريط تواريخ مرتب ========= */
+function sgRuleSel(cat){const r=cfgS().sgRules||{},v=r[norm(cat)]||'';
+  return `<select class="sgpk" onchange="A.sgRuleSet(${esc(JSON.stringify(norm(cat)))},this.value)" aria-label="مرحلة البند"><option value="">📅 حسب التاريخ</option>${sgAll().map(a=>`<option value="${a.id}" ${a.id===v?'selected':''}>${esc(a.l)}</option>`).join('')}</select>`}
+A.sgRuleSet=(cat,v)=>{const c=cfgS(),r=c.sgRules=c.sgRules||{},old=r[cat];if(v)r[cat]=v;else delete r[cat];save();render();
+  toast(v?'✓ كل مصاريف «'+cat+'» صارت على '+(sgAll().find(a=>a.id===v)||{}).l:'✓ «'+cat+'» رجع حسب التاريخ',()=>{if(old)r[cat]=old;else delete r[cat];save();render()})};
+function sgHead(s,t,n){const on=s.from&&!s.to,st=s.gen?'📂 بلا تواريخ':on?'🟠 شغّالة':s.to?'✅ خلصت':'⏳ لسا ما بلّشت';
+  const pct=s.from&&s.to?100:on?null:0;
+  return `<div class="sghd"><div class="sghd-d">${s.from?`<div><small>من</small><b>${sgDF(s.from)}</b></div><span class="sghd-ar">←</span><div><small>إلى</small><b>${s.to?sgDF(s.to):'لهلأ'}</b></div><div><small>المدة</small><b>${sgDays(s)} يوم</b></div>`:`<div><small>التواريخ</small><b class="mut">${s.gen?'بتشمل كل المشروع':'لسا ما تحددت'}</b></div>`}<span class="sghd-st">${st}</span></div>
+   <div class="sghd-m"><small>مصروف هالمرحلة</small><b>${fmt(t)} ₪</b><span class="mut">${n} قيد</span></div><button class="btn sec sm" onclick="A.sgEdit('${s.id}')">✏️ عدّل التواريخ</button></div>`}
+document.head.insertAdjacentHTML('beforeend','<style>.sghd{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin:0 0 14px}.sghd-d{display:flex;flex-wrap:wrap;align-items:center;gap:18px;flex:1}.sghd small{display:block;font-size:11.5px;opacity:.65}.sghd b{font-size:17px}.sghd-ar{opacity:.5;font-size:18px}.sghd-st{padding:3px 10px;border-radius:99px;background:var(--line);font-size:12.5px}.sghd-m{text-align:end}.sghd-m b{color:#e5484d;font-size:20px;display:block}.sghd-m .mut{font-size:12px}@media(max-width:640px){.sghd{flex-direction:column;align-items:stretch}.sghd-m{text-align:start}}</style>');
 /* ========= 📱 الجوال: شريط سفلي + فتح بالبصمة (Passkey PRF) + كاميرا ========= */
 /* الشريط السفلي: البرنامج الشخصي بيعرّف LIFE_MBAR، والحبايل بياخذ الافتراضي */
 const mbarItems=()=>typeof LIFE_MBAR!=='undefined'?LIFE_MBAR:[['dash','🏠','الرئيسية',"go('dash')"],['expenses','🧾','المصاريف',"go('expenses')"],['+','＋','جديد',"A.newMenu(event);$('#newdrop').classList.add('fabdrop')"],['bell','🔔','التنبيهات','A.bell(event)'],['more','☰','المزيد',"$('#nav').classList.toggle('open')"]];
@@ -3392,7 +3404,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v84';
+const APP_VER='v85';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
