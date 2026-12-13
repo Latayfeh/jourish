@@ -8739,38 +8739,60 @@ function rkWordsAr(n){n=Math.floor(+n||0);if(!n)return 'صفر';const O=['','و�
 function rkWordsEn(n){n=Math.floor(+n||0);if(!n)return 'zero';const O='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '),T='  twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
   const u=x=>x<20?O[x]:T[Math.floor(x/10)]+(x%10?'-'+O[x%10]:''),h=x=>(x>=100?O[Math.floor(x/100)]+' hundred'+(x%100?' and ':''):'')+(x%100?u(x%100):'');
   const P=[];[[1e6,'million'],[1e3,'thousand']].forEach(([d,w])=>{if(n>=d){P.push(h(Math.floor(n/d))+' '+w);n%=d}});if(n)P.push(h(n));return P.join(' ')}
-/* ✍️ الفورم */
-function rkInp(id,l,v,o){o=o||{};return `<label class="rkf${o.w?' rkw':''}"><span>${l}</span>${o.ta?`<textarea id="${id}" rows="2">${esc(v||'')}</textarea>`:o.sel?`<select id="${id}">${o.sel.map(x=>`<option value="${esc(x[0])}" ${x[0]===v?'selected':''}>${esc(x[1])}</option>`).join('')}</select>`:`<input id="${id}" type="${o.t||'text'}" value="${esc(v??'')}" ${o.ph?`placeholder="${esc(o.ph)}"`:''}>`}</label>`}
-function rkParty(k,t,c){return `<fieldset class="rkp"><legend>${t}</legend>${rkInp('rk_'+k+'_name','الاسم الكامل',c[k].name)}${rkInp('rk_'+k+'_id','رقم الهوية / الجواز',c[k].id)}${rkInp('rk_'+k+'_phone','الهاتف',c[k].phone)}${rkInp('rk_'+k+'_addr','العنوان للتبليغ',c[k].addr)}</fieldset>`}
+/* ========= ✍️ L231: شاشة العقد مرتبة بأقسام (كمبيوتر + موبايل) ========= */
+const rkCls=k=>RK_BASE.filter(b=>b[1]==='all'||b[1]===k||(k!=='home'&&b[1]==='shop')).filter(b=>b[0]!=='guar').map(b=>({id:b[0],on:1}));
+function rkInp(id,l,v,o){o=o||{};const at=o.ph?` placeholder="${esc(o.ph)}"`:'';return `<label class="rkf${o.w?' rkw':''}"><span>${l}${o.req?' <b class="neg">*</b>':''}</span>${o.ta?`<textarea id="${id}" rows="${o.rows||2}"${at}>${esc(v||'')}</textarea>`:o.sel?`<select id="${id}">${o.sel.map(x=>`<option value="${esc(x[0])}" ${String(x[0])===String(v??'')?'selected':''}>${esc(x[1])}</option>`).join('')}</select>`:`<input id="${id}" type="${o.t||'text'}" ${o.t==='number'?'step="any" inputmode="decimal"':''} value="${esc(v??'')}"${at}>`}${o.hint?`<small class="mut">${o.hint}</small>`:''}</label>`}
+const rkSec=(id,ic,t,body,o)=>`<section class="rks" id="rks_${id}"><h4>${ic} ${t}${o&&o.sub?` <small class="mut">${o.sub}</small>`:''}</h4>${body}</section>`;
+function rkParty(k,t,c){return `<div class="rkp"><b>${t}</b><div class="rkg2">${rkInp('rk_'+k+'_name','الاسم الكامل',c[k].name)}${rkInp('rk_'+k+'_id','رقم الهوية / الجواز',c[k].id)}${rkInp('rk_'+k+'_phone','الهاتف',c[k].phone,{t:'tel'})}${rkInp('rk_'+k+'_addr','العنوان للتبليغ',c[k].addr)}</div></div>`}
 function rkClHtml(c){const B=Object.fromEntries(RK_BASE.map(x=>[x[0],x]));
   return c.cl.map((x,i)=>{const b=B[x.id];const ar=x.ar??(b?b[3]:''),en=x.en??(b?b[5]:''),tt=x.t??(b?b[2]:'شرط');
-   return `<div class="rkc${x.on?'':' off'}" data-i="${i}"><div class="rkch"><label class="lkc"><input type="checkbox" ${x.on?'checked':''} onchange="A.rkClOn(${i},this.checked)"> <b>${i+1}. ${esc(tt)}</b></label><span class="rkcb"><button type="button" class="btn sec sm" onclick="A.rkClMv(${i},-1)" title="لفوق">↑</button><button type="button" class="btn sec sm" onclick="A.rkClMv(${i},1)" title="لتحت">↓</button><button type="button" class="btn sec sm" onclick="A.rkClDel(${i})" title="حذف الشرط">🗑</button></span></div>
-    <textarea class="rkar" rows="3" oninput="A.rkClTx(${i},'ar',this.value)">${esc(ar)}</textarea><details><summary>English</summary><input class="rkti" value="${esc(x.te??(b?b[4]:''))}" placeholder="Clause title" oninput="A.rkClTx(${i},'te',this.value)"><textarea rows="3" oninput="A.rkClTx(${i},'en',this.value)" placeholder="English text (optional)">${esc(en)}</textarea></details>${b&&(x.ar!=null||x.en!=null)?`<button type="button" class="lnk" onclick="A.rkClReset(${i})">↩ رجّع النص الأصلي</button>`:''}</div>`}).join('')}
-A.rkOpen=id=>{const l=lease(id);if(!l)return;UI.rkL=id;const c=rkCk(l),p=prop(l.prop)||{},cur=l.cur||p.cur||'JOD';
-  const missing=RK_BASE.filter(b=>!c.cl.some(x=>x.id===b[0]));
-  dlg(`<form id="rkf" class="rkform" novalidate><div class="dhd"><h3>📝 كتابة عقد الإيجار · ${esc(p.name||'')}${l.unit?' · '+esc(l.unit):''}</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
-   <div class="note">المبلغ والمدة ومواعيد الدفع بتيجي من بيانات العقد بالموقع (${fmt(yearAmt(l))} ${esc(cur)} بالسنة · ${esc(l.start||'')} ← ${esc(l.end||'')}). عدّل الشروط متل ما بدك، وبعدين اطبع عربي أو إنجليزي. <b>نصيحة:</b> راجع النص النهائي مع محامي قبل التوقيع، وصدّقه بالبلدية.</div>
-   <div class="rkgrid">${rkInp('rk_law','القانون',c.law,{sel:[['ps','🇵🇸 فلسطين (الضفة)'],['jo','🇯🇴 الأردن']]})}${rkInp('rk_kind','نوع المأجور',c.kind,{sel:Object.entries(RK_KIND).map(([k,v])=>[k,v[0]])})}${rkInp('rk_city','مكان تحرير العقد',c.city,{ph:'مثلاً: نابلس'})}${rkInp('rk_date','تاريخ التحرير',c.date,{t:'date'})}</div>
-   <div class="rkgrid">${rkParty('ll','المؤجر (الطرف الأول)',c)}${rkParty('tn','المستأجر (الطرف الثاني)',c)}${rkParty('gr','الكفيل (اختياري)',c)}</div>
-   <div class="rkgrid">${rkInp('rk_addr','عنوان المأجور',c.addr,{w:1})}${rkInp('rk_desc','وصف المأجور (المساحة، الطابق، رقم القطعة والحوض، العدادات…)',c.desc,{ta:1,w:1})}${rkInp('rk_use','غاية الاستعمال',c.use)}${rkInp('rk_useEn','Use (English)',c.useEn)}${rkInp('rk_pay','طريقة الدفع (اختياري، غير هيك بتنكتب تلقائياً)',c.payWhen)}${rkInp('rk_grace','مهلة التأخر (يوم)',c.grace,{t:'number'})}${rkInp('rk_inc','زيادة الأجرة عند التجديد %',c.inc,{t:'number'})}${rkInp('rk_notice','إشعار عدم التجديد (يوم)',c.notice,{t:'number'})}${rkInp('rk_khm','الخلو (الفروغ)',c.khm||'none',{sel:[['none','ما انتدفع خلو'],['paid','انتدفع خلو · ما بيرجع وما بيتنازل'],['assign','انتدفع خلو · بيحق له يتنازل بموافقة المؤجر']]})}${rkInp('rk_kha','مبلغ الخلو المدفوع',c.kha||'',{t:'number'})}${rkInp('rk_w1','الشاهد الأول (اختياري)',c.w1)}${rkInp('rk_w2','الشاهد الثاني (اختياري)',c.w2)}</div>
-   <h4 style="margin:14px 0 6px">📜 الشروط <small class="mut">(علّم/شيل الصح لتخفي شرط، عدّل النص بحرية، ↑↓ للترتيب، 🗑 للحذف)</small></h4><div id="rkcl">${rkClHtml(c)}</div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn sec sm" onclick="A.rkClAdd()">＋ شرط إضافي</button>${missing.length?`<select class="rkadd" onchange="A.rkClBack(this.value);this.value=''"><option value="">↩ رجّع شرط من القائمة…</option>${missing.map(b=>`<option value="${b[0]}">${esc(b[2])}</option>`).join('')}</select>`:''}<button type="button" class="btn sec sm" onclick="A.rkReset()">♻️ رجّع الشروط الافتراضية</button></div>
-   <div class="dft"><button class="btn" type="button" onclick="A.rkPrint('ar')">🖨 العقد بالعربي</button><button class="btn sec" type="button" onclick="A.rkPrint('en')">🖨 English</button><button class="btn sec" type="button" onclick="A.rkSave(1)">💾 حفظ</button><button class="btn sec" type="button" onclick="dlgCancel()">إغلاق</button></div></form>`);
-  $('#rk_kind').addEventListener('change',()=>{const k=$('#rk_kind').value;if(!confirm('ترجّع الشروط على نوع المأجور الجديد؟ (تعديلاتك على الشروط بتنشال)')){$('#rk_kind').value=c.kind;return}rkRead();c.kind=k;c.cl=RK_BASE.filter(b=>b[1]==='all'||b[1]===k||(k!=='home'&&b[1]==='shop')).filter(b=>b[0]!=='guar'||c.gr.name).map(b=>({id:b[0],on:1}));save();A.rkOpen(id)})};
-function rkRead(){const l=lease(UI.rkL);if(!l||!$('#rkf'))return;const c=rkCk(l),v=i=>($('#'+i)||{}).value;
-  c.law=v('rk_law');c.kind=v('rk_kind');c.city=v('rk_city');c.date=v('rk_date');['ll','tn','gr'].forEach(k=>['name','id','phone','addr'].forEach(f=>c[k][f]=norm(v('rk_'+k+'_'+f)||'')));
-  c.addr=v('rk_addr');c.desc=v('rk_desc');c.use=v('rk_use');c.useEn=v('rk_useEn');c.payWhen=v('rk_pay');c.grace=+v('rk_grace')||10;c.inc=+v('rk_inc')||0;c.notice=+v('rk_notice')||60;c.w1=v('rk_w1');c.w2=v('rk_w2');c.khm=v('rk_khm')||'none';c.kha=+v('rk_kha')||0;if(c.khm!=='none'&&!c.cl.some(x=>x.id==='khulu'))c.cl.splice(Math.min(9,c.cl.length),0,{id:'khulu',on:1});
-  if(c.gr.name&&!c.cl.some(x=>x.id==='guar'))c.cl.splice(Math.max(0,c.cl.findIndex(x=>x.id==='notice')),0,{id:'guar',on:1});return c}
+   return `<div class="rkc${x.on?'':' off'}" data-i="${i}"><div class="rkch"><label class="lkc"><input type="checkbox" ${x.on?'checked':''} onchange="A.rkClOn(${i},this.checked)"> <b>${i+1}.</b></label><input class="rktt" value="${esc(tt)}" oninput="A.rkClTx(${i},'t',this.value)" aria-label="عنوان الشرط"><span class="rkcb"><button type="button" class="btn sec sm" onclick="A.rkClMv(${i},-1)" title="لفوق">↑</button><button type="button" class="btn sec sm" onclick="A.rkClMv(${i},1)" title="لتحت">↓</button><button type="button" class="btn sec sm" onclick="A.rkClDel(${i})" title="حذف الشرط">🗑</button></span></div>
+    <textarea class="rkar" rows="3" oninput="A.rkClTx(${i},'ar',this.value)" placeholder="${x.id==='khulu'?'(بيتعبّى لحاله حسب خيار الخلو، أو اكتب نصك)':'اكتب نص الشرط'}">${esc(x.id==='khulu'&&x.ar==null?'':ar)}</textarea><details><summary>English</summary><input class="rkti" value="${esc(x.te??(b?b[4]:''))}" placeholder="Clause title" oninput="A.rkClTx(${i},'te',this.value)"><textarea rows="3" oninput="A.rkClTx(${i},'en',this.value)" placeholder="English text (اختياري — إذا فاضي بينطبع العربي)">${esc(x.id==='khulu'&&x.en==null?'':en)}</textarea></details>${b&&(x.ar!=null||x.en!=null||x.t!=null)?`<button type="button" class="lnk" onclick="A.rkClReset(${i})">↩ رجّع النص الأصلي</button>`:''}</div>`}).join('')}
+const RK_EV=()=>Object.keys(EVERY).map(k=>[k,k]);
+A.rkOpen=id=>{const l=lease(id);if(!l)return;UI.rkL=id;const c=rkCk(l),p=prop(l.prop)||{},cur=l.cur||p.cur||'JOD',T=(cfgS().rkTpl||{})[c.kind],n=attsOf('leases',l.id).length;
+  const missing=RK_BASE.filter(b=>!c.cl.some(x=>x.id===b[0]));const KM=[['none','ما انتدفع خلو'],['paid','انتدفع خلو · ما بيرجع وما بيتنازل'],['assign','انتدفع خلو · بيتنازل بموافقة المؤجر']];
+  const nav=[['base','⚙️','الأساسيات'],['pty','👥','الأطراف'],['prem','🏬','المأجور والأجرة'],['cl','📜','الشروط'],['ex','➕','إضافات']];
+  dlg(`<form id="rkf" class="rkform" novalidate><div class="dhd"><h3>📝 عقد إيجار · ${esc(p.name||'')}${l.unit?' · '+esc(l.unit):''}</h3><button type="button" class="x" onclick="A.rkClose()" aria-label="إغلاق">✕</button></div>
+   <div class="rknav">${nav.map(x=>`<a onclick="document.getElementById('rks_${x[0]}').scrollIntoView({behavior:'smooth',block:'start'})">${x[1]} ${x[2]}</a>`).join('')}</div>
+   <div class="rkbody">
+   ${rkSec('base','⚙️','الأساسيات',`<div class="rkg">${rkInp('rk_law','الدولة (القانون)',c.law,{sel:[['ps','🇵🇸 فلسطين (الضفة)'],['jo','🇯🇴 الأردن']]})}${rkInp('rk_kind','نوع المأجور',c.kind,{sel:Object.entries(RK_KIND).map(([k,v])=>[k,v[0]])})}${rkInp('rk_unit','اسم المحل / الوحدة',l.unit||'',{ph:'مثلاً: محل 1 / سوبرماركت',hint:'بيتغيّر اسمه بالقائمة كمان'})}${rkInp('rk_city','مكان تحرير العقد',c.city,{ph:'مثلاً: نابلس'})}${rkInp('rk_date','تاريخ التحرير',c.date,{t:'date'})}</div>`)}
+   ${rkSec('pty','👥','الأطراف',`<div class="rkg3">${rkParty('ll','المؤجر (الطرف الأول)',c)}${rkParty('tn','المستأجر (الطرف الثاني)',c)}${rkParty('gr','الكفيل (اختياري)',c)}</div><div class="rkg">${rkInp('rk_w1','الشاهد الأول (اختياري)',c.w1)}${rkInp('rk_w2','الشاهد الثاني (اختياري)',c.w2)}</div>`)}
+   ${rkSec('prem','🏬','المأجور والأجرة',`<div class="rkg">${rkInp('rk_addr','عنوان المأجور',c.addr,{w:1})}${rkInp('rk_desc','وصف المأجور',c.desc,{ta:1,w:1,ph:'المساحة، الطابق، رقم القطعة والحوض، المرافق…'})}${rkInp('rk_use','غاية الاستعمال',c.use)}${rkInp('rk_useEn','Use (English)',c.useEn)}
+     ${rkInp('rk_yr','الإيجار السنوي',yearAmt(l)||'',{t:'number',req:1})}${rkInp('rk_cur','العملة',cur,{sel:Object.keys(RK_CUR).concat(RK_CUR[cur]?[]:[cur]).map(k=>[k,k+' · '+((RK_CUR[k]||[k])[0])])})}${rkInp('rk_every','بيندفع كل',l.every||'شهري',{sel:RK_EV()})}${rkInp('rk_dep','مبلغ التأمين',l.deposit||'',{t:'number'})}${rkInp('rk_start','بداية العقد',l.start||'',{t:'date',req:1})}${rkInp('rk_end','نهاية العقد',l.end||'',{t:'date'})}
+     ${rkInp('rk_pay','طريقة الدفع (اختياري)',c.payWhen,{w:1,ph:'إذا فاضي بتنكتب تلقائياً من المبلغ والدورة'})}
+     ${rkInp('rk_khm','الخلو (الفروغ)',c.khm||'none',{sel:KM})}${rkInp('rk_kha','مبلغ الخلو',c.kha||'',{t:'number'})}${rkInp('rk_grace','مهلة التأخر بالدفع (يوم)',c.grace,{t:'number'})}${rkInp('rk_inc','زيادة الأجرة عند التجديد %',c.inc,{t:'number'})}${rkInp('rk_notice','إشعار عدم التجديد (يوم)',c.notice,{t:'number'})}</div>`)}
+   ${rkSec('cl','📜','الشروط',`<div id="rkcl">${rkClHtml(c)}</div><div class="rkrow"><button type="button" class="btn sec sm" onclick="A.rkClAdd()">＋ شرط إضافي</button>${missing.length?`<select class="rkadd" onchange="A.rkClBack(this.value);this.value=''"><option value="">↩ رجّع شرط محذوف…</option>${missing.map(b=>`<option value="${b[0]}">${esc(b[2])}</option>`).join('')}</select>`:''}<button type="button" class="btn sec sm" onclick="A.rkReset()">♻️ الشروط الافتراضية</button><button type="button" class="btn sec sm" onclick="A.rkTplSave()">💾 احفظها قالب لـ«${esc((RK_KIND[c.kind]||[])[0])}»</button>${T?`<button type="button" class="btn sec sm" onclick="A.rkTplUse()">📥 طبّق قالبي (${T.cl.length})</button>`:''}</div>`,{sub:'✔ لإظهار/إخفاء · عدّل النص والعنوان · ↑↓ ترتيب · 🗑 حذف'})}
+   ${rkSec('ex','➕','إضافات اختيارية',`<label class="lkc"><input type="checkbox" id="rk_inv_on" ${c.invOn?'checked':''} onchange="$('#rk_invb').hidden=!this.checked"> 📋 ملحق جرد المحتويات والعدادات</label>
+     <div id="rk_invb" class="rkg" ${c.invOn?'':'hidden'}>${rkInp('rk_inv','المحتويات (كل سطر: البند | العدد | الحالة)',c.inv,{ta:1,w:1,rows:3,ph:'مكيف | 2 | جديد'})}${rkInp('rk_elN','رقم عداد الكهرباء',c.elN)}${rkInp('rk_elR','قراءته يوم الاستلام',c.elR)}${rkInp('rk_waN','رقم عداد المية',c.waN)}${rkInp('rk_waR','قراءته يوم الاستلام',c.waR)}${rkInp('rk_keys','عدد المفاتيح المسلّمة',c.keys,{t:'number'})}</div>
+     <label class="lkc"><input type="checkbox" id="rk_ph_on" ${c.phOn?'checked':''}> 📷 صور حالة المأجور يوم الاستلام جزء من العقد</label>
+     <div class="mut rkhint">${n?`مرفق مع العقد ${n} ملف/صورة.`:'لسا ما في صور مرفقة.'} <a class="lnk" onclick="A.rkSave();A.attAdd('leases','${l.id}',1)">📷 صوّر</a> · <a class="lnk" onclick="A.rkSave();A.attAdd('leases','${l.id}')">📎 أرفق</a></div>
+     <div class="rkrow"><button type="button" class="btn sec sm" onclick="A.rkRenew()">🔁 جدّد العقد لسنة جاية</button></div>`)}
+   <div class="note rknote">⚖️ هاد نموذج منظّم مش استشارة قانونية: راجعه مع محامي قبل التوقيع، وصدّقه حسب الأصول بمنطقتك.</div></div>
+   <div class="dft rkft"><button class="btn" type="button" onclick="A.rkPrint('ar')">🖨 عربي</button><button class="btn sec" type="button" onclick="A.rkPrint('en')">🖨 English</button><button class="btn sec" type="button" onclick="A.rkSave(1)">💾 حفظ</button></div></form>`);
+  $('#rk_kind').addEventListener('change',()=>{const k=$('#rk_kind').value;if(!confirm('ترجّع الشروط على نوع المأجور الجديد؟ تعديلاتك على الشروط بتنشال.')){$('#rk_kind').value=c.kind;return}rkRead();c.kind=k;c.cl=rkCls(k);const T2=(cfgS().rkTpl||{})[k];if(T2)Object.assign(c,JSON.parse(JSON.stringify(T2)));save();A.rkOpen(id)});
+  $('#rk_khm').addEventListener('change',()=>{rkRead();rkRe()});
+  $('#rk_gr_name').addEventListener('change',()=>{rkRead();rkRe()})};
+A.rkClose=()=>{A.rkSave();dlgCancel();render()};
+function rkRead(){const l=lease(UI.rkL);if(!l||!$('#rkf'))return;const c=rkCk(l),v=i=>{const e=$('#'+i);return e?e.value:''};
+  c.law=v('rk_law')||c.law;c.kind=v('rk_kind')||c.kind;c.city=v('rk_city');c.date=v('rk_date');['ll','tn','gr'].forEach(k=>['name','id','phone','addr'].forEach(f=>c[k][f]=norm(v('rk_'+k+'_'+f)||'')));
+  c.addr=v('rk_addr');c.desc=v('rk_desc');c.use=v('rk_use');c.useEn=v('rk_useEn');c.payWhen=v('rk_pay');c.grace=+v('rk_grace')||10;c.inc=+v('rk_inc')||0;c.notice=+v('rk_notice')||60;c.w1=norm(v('rk_w1')||'');c.w2=norm(v('rk_w2')||'');
+  c.khm=v('rk_khm')||'none';c.kha=+v('rk_kha')||0;
+  if(c.khm!=='none'&&!c.cl.some(x=>x.id==='khulu'))c.cl.splice(Math.min(9,c.cl.length),0,{id:'khulu',on:1});
+  if(c.gr.name&&!c.cl.some(x=>x.id==='guar'))c.cl.splice(Math.max(0,c.cl.findIndex(x=>x.id==='notice')),0,{id:'guar',on:1});
+  if($('#rk_inv_on')){c.invOn=$('#rk_inv_on').checked;c.inv=v('rk_inv');c.elN=v('rk_elN');c.elR=v('rk_elR');c.waN=v('rk_waN');c.waR=v('rk_waR');c.keys=v('rk_keys');c.phOn=$('#rk_ph_on').checked}
+  /* بيانات العقد نفسه بتتحدّث كمان (الاسم، المبلغ، المدة) */
+  const u=norm(v('rk_unit')||'');l.unit=u;const yr=num(v('rk_yr'));if(yr>0)l.yearly=yr;if(v('rk_cur'))l.cur=v('rk_cur');if(v('rk_every'))l.every=v('rk_every');l.deposit=num(v('rk_dep'))||0;if(v('rk_start'))l.start=v('rk_start');l.end=v('rk_end');leaseFix(l);
+  return c}
 const rkRe=()=>{const h=$('#rkcl');if(h)h.innerHTML=rkClHtml(rkCk(lease(UI.rkL)))};
 A.rkSave=q=>{rkRead();save();if(q)toast('✓ انحفظ العقد')};
-A.rkClOn=(i,on)=>{const c=rkCk(lease(UI.rkL));c.cl[i].on=on?1:0;$('#rkcl .rkc[data-i="'+i+'"]').classList.toggle('off',!on)};
+A.rkClOn=(i,on)=>{const c=rkCk(lease(UI.rkL));c.cl[i].on=on?1:0;const e=$('#rkcl .rkc[data-i="'+i+'"]');e&&e.classList.toggle('off',!on)};
 A.rkClTx=(i,f,v)=>{rkCk(lease(UI.rkL)).cl[i][f]=v};
 A.rkClMv=(i,d)=>{const c=rkCk(lease(UI.rkL)),j=i+d;if(j<0||j>=c.cl.length)return;[c.cl[i],c.cl[j]]=[c.cl[j],c.cl[i]];rkRe()};
-A.rkClDel=i=>{const c=rkCk(lease(UI.rkL));if(!confirm('تحذف هالشرط من العقد؟'))return;c.cl.splice(i,1);rkRe()};
-A.rkClAdd=()=>{const c=rkCk(lease(UI.rkL));c.cl.push({id:'x'+uid(),t:'شرط إضافي',te:'Additional clause',ar:'',en:'',on:1});rkRe();setTimeout(()=>{const t=[...document.querySelectorAll('#rkcl .rkar')].pop();t&&t.focus()},30)};
-A.rkClBack=id=>{if(!id)return;const c=rkCk(lease(UI.rkL));if(!c.cl.some(x=>x.id===id))c.cl.push({id,on:1});A.rkSave();A.rkOpen(UI.rkL)};
+A.rkClDel=i=>{const c=rkCk(lease(UI.rkL));if(!confirm('تحذف هالشرط من العقد؟ (بتقدر ترجّعه من «↩ رجّع شرط محذوف»)'))return;c.cl.splice(i,1);A.rkSave();A.rkOpen(UI.rkL);setTimeout(()=>$('#rks_cl')&&$('#rks_cl').scrollIntoView({block:'start'}),50)};
+A.rkClAdd=()=>{const c=rkCk(lease(UI.rkL));c.cl.push({id:'x'+uid(),t:'شرط إضافي',te:'Additional clause',ar:'',en:'',on:1});rkRe();setTimeout(()=>{const t=[...document.querySelectorAll('#rkcl .rkar')].pop();t&&(t.scrollIntoView({block:'center'}),t.focus())},30)};
+A.rkClBack=id=>{if(!id)return;const c=rkCk(lease(UI.rkL));if(!c.cl.some(x=>x.id===id))c.cl.push({id,on:1});A.rkSave();A.rkOpen(UI.rkL);setTimeout(()=>$('#rks_cl')&&$('#rks_cl').scrollIntoView({block:'start'}),50)};
 A.rkClReset=i=>{const x=rkCk(lease(UI.rkL)).cl[i];delete x.ar;delete x.en;delete x.te;delete x.t;rkRe()};
-A.rkReset=()=>{const l=lease(UI.rkL);if(!confirm('ترجع كل الشروط للنص الأصلي؟ التعديلات والشروط الإضافية بتنشال.'))return;rkRead();const c=rkCk(l),k=c.kind;c.cl=RK_BASE.filter(b=>b[1]==='all'||b[1]===k||(k!=='home'&&b[1]==='shop')).filter(b=>b[0]!=='guar'||c.gr.name).map(b=>({id:b[0],on:1}));save();A.rkOpen(l.id)};
+A.rkReset=()=>{const l=lease(UI.rkL);if(!confirm('ترجع كل الشروط للنص الأصلي؟ التعديلات والشروط الإضافية بتنشال.'))return;rkRead();const c=rkCk(l);c.cl=rkCls(c.kind);save();A.rkOpen(l.id)};
 /* 🖨 الطباعة */
 A.rkPrint=lang=>{rkRead();save();const l=lease(UI.rkL),c=rkCk(l),p=prop(l.prop)||{},en=lang==='en',cur=l.cur||p.cur||'JOD',CN=RK_CUR[cur]||[cur,cur],L=RK_LAW[c.law]||RK_LAW.ps;
   const yr=yearAmt(l),per=EVERY[l.every]||12,inst=Math.round(yr*per/12*100)/100,B=Object.fromEntries(RK_BASE.map(x=>[x[0],x]));
@@ -8798,23 +8820,6 @@ A.rkPrint=lang=>{rkRead();save();const l=lease(UI.rkL),c=rkCk(l),p=prop(l.prop)|
   const ttl=en?'Lease Agreement — '+(RK_KIND[c.kind]||[])[1]:'عقد إيجار '+(RK_KIND[c.kind]||[])[0];
   repWin(ttl,(en?L.ce:L.c)+' · '+(p.name||'')+(l.unit?' · '+l.unit:''),body);
   const pp=$('#paper');if(pp&&en){pp.setAttribute('dir','ltr');pp.style.textAlign='left'}};
-/* زر بكل عقد */
-{const o=propPage;propPage=function(){return String(o.apply(this,arguments)).replace(/<button class="btn sec sm" onclick="A\.leaseDoc\('([^']+)'\)">/g,(m,id)=>`<button class="btn sm" onclick="A.rkOpen('${id}')">📝 كتابة العقد</button>`+m)}}
-{const st=document.createElement('style');st.textContent=`.rkform{max-width:980px}.rkgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 12px;margin-top:8px}.rkf{display:flex;flex-direction:column;gap:3px;font-size:13px}.rkf.rkw{grid-column:1/-1}.rkp{border:1px solid var(--line,#ddd);border-radius:10px;padding:6px 10px 10px;display:grid;gap:6px}.rkp legend{font-weight:700;font-size:13px;padding:0 4px}
-.rkc{border:1px solid var(--line,#ddd);border-radius:10px;padding:8px;margin-bottom:8px;background:var(--card)}.rkc.off{opacity:.45}.rkc.off textarea{display:none}.rkch{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.rkcb{display:flex;gap:4px}.rkc textarea,.rkc .rkti{width:100%;margin-top:6px}.rkc details summary{cursor:pointer;font-size:12px;opacity:.75;margin-top:4px}
-.rkdoc{font-size:13.5px;line-height:1.75}.rkbs{text-align:center;font-weight:700;margin:0 0 8px}.rkt{width:100%;border-collapse:collapse;margin:6px 0 12px}.rkt th,.rkt td{border:1px solid #bbb;padding:6px 8px;vertical-align:top;text-align:start}.rkt th{background:#f3f0f1;width:24%;white-space:nowrap}.rkol{padding-inline-start:22px}.rkol li{margin-bottom:6px;text-align:justify}.rkend{margin-top:14px}.rksig{flex-wrap:wrap}.rksig>div{min-width:170px}`;document.head.appendChild(st)}
-
-/* ========= ➕ L229: خيارات إضافية بالفورم: ملحق جرد وعدادات · صور الاستلام · قالب شروطي · تجديد العقد ========= */
-function rkExtraHtml(c,l){const n=attsOf('leases',l.id).length,T=(cfgS().rkTpl||{})[c.kind];
-  return `<h4 style="margin:14px 0 6px">➕ إضافات اختيارية</h4><div class="rkx">
-   <label class="lkc"><input type="checkbox" id="rk_inv_on" ${c.invOn?'checked':''} onchange="$('#rk_invb').hidden=!this.checked"> 📋 ملحق جرد المحتويات والعدادات</label>
-   <div id="rk_invb" class="rkgrid" ${c.invOn?'':'hidden'}>${rkInp('rk_inv','المحتويات (كل سطر: البند | العدد | الحالة)',c.inv,{ta:1,w:1,ph:'مكيف | 2 | جديد'})}${rkInp('rk_elN','رقم عداد الكهرباء',c.elN)}${rkInp('rk_elR','قراءته يوم الاستلام',c.elR)}${rkInp('rk_waN','رقم عداد المية',c.waN)}${rkInp('rk_waR','قراءته يوم الاستلام',c.waR)}${rkInp('rk_keys','عدد المفاتيح المسلّمة',c.keys,{t:'number'})}</div>
-   <label class="lkc"><input type="checkbox" id="rk_ph_on" ${c.phOn?'checked':''}> 📷 صور حالة المأجور يوم الاستلام جزء من العقد</label>
-   <div class="mut" style="font-size:12px;margin:-2px 0 6px 0">${n?`مرفق مع العقد ${n} ملف/صورة.`:'لسا ما في صور مرفقة.'} <a class="lnk" onclick="A.rkSave();A.attAdd('leases','${l.id}',1)">📷 صوّر</a> · <a class="lnk" onclick="A.rkSave();A.attAdd('leases','${l.id}')">📎 أرفق صور</a></div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sec sm" onclick="A.rkTplSave()">💾 احفظ الشروط قالب لـ«${esc((RK_KIND[c.kind]||[])[0])}»</button>${T?`<button type="button" class="btn sec sm" onclick="A.rkTplUse()">📥 طبّق قالبي (${T.cl.length} شرط)</button>`:''}<button type="button" class="btn sec sm" onclick="A.rkRenew()">🔁 جدّد العقد لسنة جاية</button></div></div>`}
-{const o=A.rkOpen;A.rkOpen=id=>{o(id);const l=lease(id),c=l&&rkCk(l),h=$('#rkcl');if(h&&c)h.parentNode.querySelector('.dft').insertAdjacentHTML('beforebegin',rkExtraHtml(c,l))}}
-{const o=rkRead;rkRead=function(){const c=o.apply(this,arguments);if(!c||!$('#rk_inv_on'))return c;const v=i=>($('#'+i)||{}).value||'';
-  c.invOn=$('#rk_inv_on').checked;c.inv=v('rk_inv');c.elN=v('rk_elN');c.elR=v('rk_elR');c.waN=v('rk_waN');c.waR=v('rk_waR');c.keys=v('rk_keys');c.phOn=$('#rk_ph_on').checked;return c}}
 /* الملاحق بالطباعة */
 {const o=A.rkPrint;A.rkPrint=lang=>{o(lang);const l=lease(UI.rkL),c=l&&rkCk(l),pp=$('#paper');if(!pp||!c)return;const en=lang==='en',D=pp.querySelector('.rkdoc');if(!D)return;let h='';
   if(c.phOn){const n=attsOf('leases',l.id).length;D.querySelector('.rkol').insertAdjacentHTML('beforeend',`<li><b>${en?'Condition photos':'صور حالة المأجور'}:</b> ${en?`The parties agree that the photos of the premises taken on the handover date (${n} file(s)), signed or acknowledged by both parties, form an integral part of this contract and serve as evidence of the condition of the premises at handover.`:`يتفق الطرفان على أن صور المأجور الملتقطة يوم الاستلام (${n} ملف) والموقّعة أو المعترف بها من الطرفين جزء لا يتجزأ من هذا العقد، ويُرجع إليها لإثبات حالة المأجور عند الاستلام.`}</li>`)}
@@ -8827,24 +8832,73 @@ function rkExtraHtml(c,l){const n=attsOf('leases',l.id).length,T=(cfgS().rkTpl||
 /* قالب الشروط لكل نوع مأجور */
 A.rkTplSave=()=>{rkRead();const c=rkCk(lease(UI.rkL)),s=cfgS();s.rkTpl=s.rkTpl||{};s.rkTpl[c.kind]={cl:JSON.parse(JSON.stringify(c.cl)),grace:c.grace,inc:c.inc,notice:c.notice,khm:c.khm};save();toast('✓ انحفظت الشروط قالب لكل عقود «'+(RK_KIND[c.kind]||[])[0]+'» الجاية');A.rkOpen(UI.rkL)};
 A.rkTplUse=()=>{const l=lease(UI.rkL);rkRead();const c=rkCk(l),T=(cfgS().rkTpl||{})[c.kind];if(!T||!confirm('تطبّق قالبك؟ الشروط الحالية بتتبدّل بشروط القالب.'))return;Object.assign(c,JSON.parse(JSON.stringify(T)));save();A.rkOpen(l.id);toast('✓ انطبّق القالب')};
-/* العقد الجديد بياخد القالب لحاله */
 {const o=rkDefault;rkDefault=function(l){const c=o(l),T=(cfgS().rkTpl||{})[c.kind];if(T)Object.assign(c,JSON.parse(JSON.stringify(T)));return c}}
-/* 🔁 تجديد: عقد جديد بنفس الشروط لسنة جاية وبالزيادة */
+/* 🔁 تجديد */
 A.rkRenew=()=>{rkRead();const l=lease(UI.rkL);if(!l)return;const c=rkCk(l),inc=+c.inc||0,st=l.end?addDays(l.end,1):addDays(today(),1),en=(()=>{const d=new Date(st+'T00:00:00');d.setFullYear(d.getFullYear()+1);d.setDate(d.getDate()-1);return iso(d)})(),y=Math.round(yearAmt(l)*(1+inc/100)*100)/100;
   if(!confirm(`بينعمل عقد جديد من ${st} لـ ${en} بإيجار سنوي ${fmt(y)} ${l.cur}${inc?` (زيادة ${inc}%)`:''}، وبنفس الشروط. والعقد الحالي بيصير «منتهي». أكمل؟`))return;
-  const n=leaseFix(Object.assign(JSON.parse(JSON.stringify(l)),{id:uid(),start:st,end:en,yearly:y,paidUntil:'',status:'ساري'}));n.ck=JSON.parse(JSON.stringify(c));n.ck.date=today();n.ck.phOn=false;n.ck.inv=c.inv;
+  const n=leaseFix(Object.assign(JSON.parse(JSON.stringify(l)),{id:uid(),start:st,end:en,yearly:y,paidUntil:'',status:'ساري'}));n.ck=JSON.parse(JSON.stringify(c));n.ck.date=today();n.ck.phOn=false;
   l.status='منتهي';S.leases.push(n);save();dlgClose();render();toast('✓ انعمل العقد الجديد');setTimeout(()=>A.rkOpen(n.id),300)};
-{const st=document.createElement('style');st.textContent=`.rkx{display:grid;gap:8px;border:1px dashed var(--line,#ccc);border-radius:10px;padding:10px}.rkx [hidden]{display:none!important}.rkann{margin-top:22px;page-break-before:auto}.rkann h3{font-size:15px}`;document.head.appendChild(st)}
 
-/* ========= 🧭 L230: زر واضح «📝 كتابة عقد إيجار» بصفحة الأملاك وبكل عقار (حتى لو ما في عقد) ========= */
-A.rkStart=async pid=>{const L=S.leases.filter(l=>!pid||l.prop===pid).filter(l=>prop(l.prop));
-  if(!L.length){if(!S.props.length)return info('أضف العقار أول من «＋ إضافة عقار»، وبعدين اكبس «📝 كتابة عقد إيجار».');
-    if(await ask('ما في عقد إيجار'+(pid?' لهالعقار':'')+' لسا. بدك تضيف بيانات العقد (المستأجر والمبلغ والمدة)؟ بعد الحفظ اكبس «📝 كتابة عقد إيجار» كمان مرة.',{title:'📝 كتابة عقد إيجار',ok:'＋ أضف عقد'})){if(pid)ST.prop=pid;C.leases.add()}return}
-  if(L.length===1)return A.rkOpen(L[0].id);
-  const r=await askForm('📝 أي عقد بدك تكتب؟',[{k:'l',l:'العقد',t:'select',o:L.map(l=>({v:l.id,l:(prop(l.prop)||{}).name+(l.unit?' · '+l.unit:'')+' · '+((person(l.tenant)||{}).name||'')+(leaseActive(l)?'':' (منتهي)')})),v:L[0].id}],{ok:'افتح'});if(r)A.rkOpen(r.l)};
+/* ========= 🆕 «إنشاء عقد إيجار»: شاشة الأساسيات أول ========= */
+A.rkStart=pid=>{const P=S.props.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')),p0=prop(pid)||P[0],ppl=[...S.people].filter(p=>p.kind!=='item').sort(byName);
+  const pk=p=>/محل/.test(p&&p.kind||'')?'shop':/مكتب/.test(p&&p.kind||'')?'office':/مستودع/.test(p&&p.kind||'')?'store':'home';
+  UI.rkW={pid:p0?p0.id:'__new'};
+  dlg(`<form id="rkw" class="rkform rkwiz" novalidate><div class="dhd"><h3>🆕 إنشاء عقد إيجار</h3><button type="button" class="x" onclick="if(UI.rkDirty){UI.rkDirty=0;save();render()}dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <div class="note">حدد الأساسيات هون، وبعدين بتنفتح شاشة العقد الكاملة (الأطراف، الشروط، والطباعة عربي/إنجليزي).</div>
+   <div class="rkbody">${rkSec('w1','🌍','الدولة والمأجور',`<div class="rkg">
+     ${rkInp('rkw_law','الدولة (القانون)',rkPS(p0&&p0.country)?'ps':'jo',{sel:[['ps','🇵🇸 فلسطين (الضفة)'],['jo','🇯🇴 الأردن']]})}
+     ${rkInp('rkw_kind','نوع المأجور',pk(p0),{sel:Object.entries(RK_KIND).map(([k,v])=>[k,v[0]])})}
+     ${rkInp('rkw_prop','العقار / البناية',p0?p0.id:'__new',{sel:[...P.map(p=>[p.id,p.name+(p.location?' – '+p.location:'')]),['__new','＋ عقار جديد…']]})}
+     <label class="rkf" id="rkw_pnb" ${p0?'hidden':''}><span>اسم العقار الجديد</span><input id="rkw_pn" placeholder="مثلاً: عمارة السوق"></label>
+     <label class="rkf"><span>المحل / الوحدة</span><select id="rkw_unit"></select><small class="mut">اختار وحدة موجودة أو «＋ وحدة جديدة»</small></label>
+     ${rkInp('rkw_un','اسم المحل / الوحدة',  '',{ph:'مثلاً: محل 1 · سوبرماركت',hint:'بتقدر تغيّر الاسم، وبيتغيّر بالقائمة'})}</div>`)}
+   ${rkSec('w2','👤','المستأجر والأجرة',`<div class="rkg">
+     ${rkInp('rkw_tn','المستأجر','',{sel:[['','— اختار —'],...ppl.map(p=>[p.id,p.name]),['__new','＋ مستأجر جديد…']]})}
+     <label class="rkf" id="rkw_tnb" hidden><span>اسم المستأجر الجديد</span><input id="rkw_tnn"></label>
+     ${rkInp('rkw_yr','الإيجار السنوي','',{t:'number',req:1})}${rkInp('rkw_cur','العملة',(p0&&p0.cur)||'JOD',{sel:Object.keys(RK_CUR).map(k=>[k,k+' · '+RK_CUR[k][0]])})}
+     ${rkInp('rkw_every','بيندفع كل','شهري',{sel:RK_EV()})}${rkInp('rkw_dep','مبلغ التأمين (اختياري)','',{t:'number'})}
+     ${rkInp('rkw_start','بداية العقد',today(),{t:'date',req:1})}${rkInp('rkw_end','نهاية العقد','',{t:'date'})}</div>`)}</div>
+   <div class="err" id="rkwerr"></div><div class="dft rkft"><button class="btn" type="submit">التالي ← شاشة العقد</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div></form>`);
+  const fillU=()=>{const pv=$('#rkw_prop').value,L=S.leases.filter(l=>l.prop===pv);$('#rkw_pnb').hidden=pv!=='__new';const p=prop(pv);if(p){$('#rkw_law').value=rkPS(p.country)?'ps':'jo';$('#rkw_kind').value=pk(p);if(p.cur)$('#rkw_cur').value=p.cur}
+    $('#rkw_unit').innerHTML=L.map(l=>`<option value="${l.id}">${esc((l.unit||'بدون اسم')+' · '+((person(l.tenant)||{}).name||'')+(leaseActive(l)?'':' (منتهي)'))}</option>`).join('')+`<option value="__new">＋ وحدة جديدة…</option>`;
+    $('#rkw_unit').value=L.length?L[L.length-1].id:'__new';fillL()};
+  const fillL=()=>{const l=lease($('#rkw_unit').value);$('#rkw_un').value=l?l.unit||'':'';if(l){$('#rkw_tn').value=l.tenant||'';$('#rkw_yr').value=yearAmt(l)||'';$('#rkw_cur').value=l.cur||'JOD';$('#rkw_every').value=l.every||'شهري';$('#rkw_dep').value=l.deposit||'';$('#rkw_start').value=l.start||'';$('#rkw_end').value=l.end||''}
+    else{$('#rkw_tn').value='';$('#rkw_yr').value='';$('#rkw_dep').value='';$('#rkw_start').value=today();$('#rkw_end').value=''}$('#rkw_tnb').hidden=$('#rkw_tn').value!=='__new'};
+  /* تغيير الاسم بيبيّن فوراً بالقائمة */
+  $('#rkw_un').addEventListener('input',()=>{const o=$('#rkw_unit').selectedOptions[0];if(o&&o.value!=='__new'){const l=lease(o.value);l.unit=norm($('#rkw_un').value);UI.rkDirty=1;o.textContent=($('#rkw_un').value||'بدون اسم')+' · '+((person(l.tenant)||{}).name||'')}});
+  $('#rkw_prop').onchange=fillU;$('#rkw_unit').onchange=fillL;$('#rkw_tn').onchange=()=>{$('#rkw_tnb').hidden=$('#rkw_tn').value!=='__new'};
+  $('#rkw_start').addEventListener('change',()=>{if(!$('#rkw_end').value&&$('#rkw_start').value){const d=new Date($('#rkw_start').value+'T00:00:00');d.setFullYear(d.getFullYear()+1);d.setDate(d.getDate()-1);$('#rkw_end').value=iso(d)}});
+  fillU();
+  $('#rkw').onsubmit=ev=>{ev.preventDefault();const E=m=>{$('#rkwerr').textContent=m;return 0},v=i=>$('#'+i).value;
+    let pv=v('rkw_prop');if(pv==='__new'&&!norm(v('rkw_pn')))return E('اكتب اسم العقار الجديد');
+    let tn=v('rkw_tn');if(!tn)return E('اختار المستأجر');if(tn==='__new'&&!norm(v('rkw_tnn')))return E('اكتب اسم المستأجر الجديد');
+    if(!(num(v('rkw_yr'))>0))return E('اكتب الإيجار السنوي');if(!v('rkw_start'))return E('اختار بداية العقد');
+    const law=v('rkw_law'),kind=v('rkw_kind');
+    if(pv==='__new'){const np={id:uid(),name:norm(v('rkw_pn')),kind:({shop:'محل',office:'مكتب',store:'مستودع',home:'شقة'})[kind],country:law==='ps'?(S.accounts.find(a=>rkPS(a.country))||{}).country||'Palestine':(S.accounts.find(a=>!rkPS(a.country)&&/jord|أردن/i.test(String(a.country)+ctry(a.country)))||{}).country||'Jordan',cur:v('rkw_cur'),location:''};S.props.push(np);pv=np.id}
+    if(tn==='__new'){const np={id:uid(),name:norm(v('rkw_tnn'))};S.people.push(np);tn=np.id}
+    let l=lease(v('rkw_unit'));const d={prop:pv,unit:norm(v('rkw_un')),tenant:tn,yearly:num(v('rkw_yr')),cur:v('rkw_cur'),every:v('rkw_every'),deposit:num(v('rkw_dep'))||0,start:v('rkw_start'),end:v('rkw_end')};
+    if(l&&l.prop===pv)Object.assign(l,d);else{l={id:uid(),status:'ساري',...d};S.leases.push(l)}leaseFix(l);
+    const c=rkCk(l);if(c.kind!==kind){c.kind=kind;c.cl=rkCls(kind);const T=(cfgS().rkTpl||{})[kind];if(T)Object.assign(c,JSON.parse(JSON.stringify(T)))}c.law=law;const t=person(tn);if(t&&!c.tn.name)c.tn.name=t.name;if(t&&c.tn.name!==t.name&&!c.tn.id)c.tn.name=t.name;
+    save();render();A.rkOpen(l.id)}};
+/* أزرار الدخول */
 {const o=R.props;R.props=function(){const h=o.apply(this,arguments),pid=ST.prop&&prop(ST.prop)?ST.prop:'';
-  return `<div class="rkbar"><button class="btn" type="button" onclick="A.rkStart('${pid}')">📝 كتابة عقد إيجار</button><span class="mut">عربي وإنجليزي · فلسطين أو الأردن · محل أو سكن</span></div>`+h}}
-{const st=document.createElement('style');st.textContent='.rkbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.rkbar .mut{font-size:12px}';document.head.appendChild(st)}
+  return `<div class="rkbar"><button class="btn" type="button" onclick="A.rkStart('${pid}')">🆕 إنشاء عقد إيجار</button><span class="mut">فلسطين أو الأردن · محل أو سكن · عربي وإنجليزي · مع أو بدون توقيع</span></div>`+h}}
+{const o=propPage;propPage=function(){return String(o.apply(this,arguments)).replace(/<button class="btn sec sm" onclick="A\.leaseDoc\('([^']+)'\)">/g,(m,id)=>`<button class="btn sm" onclick="A.rkOpen('${id}')">📝 العقد المكتوب</button>`+m)}}
+{const st=document.createElement('style');st.textContent=`
+.mod:has(.rkform)>div{width:min(1100px,96vw);max-width:none}
+.rkform{display:flex;flex-direction:column;max-height:88vh}.rkform .rkbody{overflow:auto;flex:1 1 auto;min-height:0;padding:2px 2px 8px}.rkform>.dhd,.rkform>.rknav,.rkform>.rkft,.rkform>.note,.rkform>.err{flex:none}
+.rknav{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;border-bottom:1px solid var(--line,#ddd);margin-bottom:8px;scrollbar-width:none}.rknav a{white-space:nowrap;cursor:pointer;padding:5px 10px;border-radius:999px;background:var(--soft,rgba(127,127,127,.12));font-size:13px}
+.rks{border:1px solid var(--line,#ddd);border-radius:14px;padding:12px 14px;margin:0 0 12px;background:var(--card);scroll-margin-top:8px}.rks h4{margin:0 0 10px;font-size:15px}
+.rkg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}.rkg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}.rkg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:10px}
+.rkf{display:flex;flex-direction:column;gap:4px;font-size:13px;min-width:0}.rkf>span{font-weight:600;opacity:.85}.rkf input,.rkf select,.rkf textarea{width:100%}.rkf.rkw{grid-column:1/-1}.rkf small{font-size:11px}.rkf[hidden],.rkg[hidden]{display:none!important}
+.rkp{border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}.rkp>b{font-size:13.5px}
+.rkc{border:1px solid var(--line,#ddd);border-radius:12px;padding:8px 10px;margin-bottom:8px}.rkc.off{opacity:.5}.rkc.off textarea,.rkc.off details{display:none}.rkch{display:flex;align-items:center;gap:8px}.rkch .rktt{flex:1;min-width:0;font-weight:700}.rkcb{display:flex;gap:4px}.rkc textarea,.rkc .rkti{width:100%;margin-top:6px}.rkc details summary{cursor:pointer;font-size:12px;opacity:.75;margin-top:4px}
+.rkrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.rkhint{font-size:12px;margin:-2px 0 6px}.rknote{margin:0 0 6px;font-size:12px}
+.rkft{position:sticky;bottom:0;background:var(--card);padding-top:10px;border-top:1px solid var(--line,#ddd);margin-top:0}
+.rkbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.rkbar .mut{font-size:12px}
+@media(max-width:900px){.rkg,.rkg3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.mod:has(.rkform)>div{width:100vw;max-height:100dvh;border-radius:0}.rkform{max-height:100dvh}.rkg,.rkg2,.rkg3{grid-template-columns:minmax(0,1fr)}.rks{padding:10px}.rkch{flex-wrap:wrap}.rkch .rktt{order:3;flex-basis:100%}.rkft .btn{flex:1}}
+.rkdoc{font-size:13.5px;line-height:1.75}.rkbs{text-align:center;font-weight:700;margin:0 0 8px}.rkt{width:100%;border-collapse:collapse;margin:6px 0 12px}.rkt th,.rkt td{border:1px solid #bbb;padding:6px 8px;vertical-align:top;text-align:start}.rkt th{background:#f3f0f1;width:24%;white-space:nowrap}.rkol{padding-inline-start:22px}.rkol li{margin-bottom:6px;text-align:justify}.rkend{margin-top:14px}.rksig{flex-wrap:wrap}.rksig>div{min-width:170px}.rkann{margin-top:22px}.rkann h3{font-size:15px}`;document.head.appendChild(st)}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -9163,7 +9217,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L230';
+const APP_VER='L231';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
