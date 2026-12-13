@@ -8675,16 +8675,17 @@ function cyHoldPanel(){const C=CRY(),L=[...(C.hold||[])].sort((a,b)=>b.val-a.val
 /* ========= ✍️ v92/L221: زر «مع التوقيع / بدون» بكل تقرير ========= */
 const sgShow=()=>{const v=localStorage.getItem('jhSigShow');return v===null?!!SG_().on:v==='1'};
 function sgFootAny(){const s=SG_();if(s.on)return sigFoot();const o=cfgS().sig;cfgS().sig={...s,on:1};try{return sigFoot()}finally{if(o)cfgS().sig=o;else delete cfgS().sig}}
+function sgFt2(){const s=SG_();return `<div class="sigft sgft2"><div class="sgbox"><div class="sgnm2">${s.name?`<b>${esc(s.name)}</b>`:''}${s.img?`<img src="${s.img}" alt="التوقيع">`:''}</div><div class="sgcap">الاسم والتوقيع${s.role?' · '+esc(s.role):''} · التاريخ: ${today()}</div></div>${s.two?`<div class="sgbox"><div class="sgnm2"></div><div class="sgcap">الطرف الثاني: الاسم والتوقيع</div></div>`:''}<div class="sgref">رقم مرجعي: ${repRef()}</div></div>`}
 function sgSlot(pp,on){const d=pp.querySelector('.sig>div');if(!d)return 0;if(d.dataset.o==null)d.dataset.o=d.innerHTML;const s=SG_(),lb=d.dataset.o.replace(/[.…]{3,}/g,'').trim(),nm=s.name?`<b class="sgnmt">${esc(s.name)}</b>`:'';
   if(on){d.className='sgon';d.innerHTML=`<div class="sgnm">${nm}${s.img?`<img src="${s.img}" alt="التوقيع">`:''}</div>${lb}`}
   else{d.className='';d.innerHTML=nm?`${lb} ${nm} ................`:d.dataset.o}return 1}
 function sgApply(){const pp=$('#paper'),b=$('#sgTgl');if(!pp)return;const on=sgShow(),has=sgSlot(pp,on);pp.classList.toggle('hassig',!!has);
-  if(on&&!has&&!pp.querySelector('.sigft'))pp.insertAdjacentHTML('beforeend',sgFootAny());pp.classList.toggle('nosig',!on);
+  pp.querySelectorAll('.sigft:not(.sgft2)').forEach(x=>x.remove());if(on&&!has&&!pp.querySelector('.sgft2'))pp.insertAdjacentHTML('beforeend',sgFt2());pp.classList.toggle('nosig',!on);
   if(b){b.textContent=on?'✍️ مع التوقيع':'✍️ بدون توقيع';b.classList.toggle('sec',!on)}}
 A.sgTgl=()=>{localStorage.setItem('jhSigShow',sgShow()?'0':'1');sgApply()};
 {const o=repWin;repWin=function(){const r=o.apply(this,arguments);try{const t=document.querySelector('#modal .reptool .x');
   if(t&&!$('#sgTgl'))t.insertAdjacentHTML('beforebegin',`<button class="btn" id="sgTgl" type="button" onclick="A.sgTgl()" title="حط الاسم والتوقيع تحت التقرير أو شيلهم">✍️</button>`);sgApply()}catch(e){}return r}}
-{const st=document.createElement('style');st.textContent='.paper.nosig .sigft,.paper.hassig .sigft{display:none!important}.sig>div.sgon{position:relative}.paper.hassig .sig{margin-top:96px}.sig .sgnm{border:0!important;padding:0!important;flex:none!important;position:absolute;bottom:100%;inset-inline:0;display:flex;align-items:flex-end;justify-content:center;gap:14px;margin-bottom:-2px;pointer-events:none}.sig .sgnm img{max-height:64px;max-width:55%;object-fit:contain;margin-bottom:-14px}.sig .sgnmt{color:#222;font-size:15px;white-space:nowrap}';document.head.appendChild(st)}
+{const st=document.createElement('style');st.textContent='.sgft2{display:flex!important;flex-wrap:wrap;gap:40px;align-items:flex-end;margin-top:90px;padding-top:0;border:0;page-break-inside:avoid}.sgft2 .sgbox{width:300px;max-width:45%;text-align:center}.sgft2 .sgnm2{display:flex;align-items:flex-end;justify-content:center;gap:14px;min-height:30px;border-bottom:1px solid #9a8f94;padding:0 6px 2px}.sgft2 .sgnm2 b{font-size:15px;color:#222;white-space:nowrap}.sgft2 .sgnm2 img{max-height:64px;max-width:150px;object-fit:contain;margin-bottom:-14px}.sgft2 .sgcap{color:#6e6a70;font-size:12px;padding-top:6px}.sgft2 .sgref{margin-inline-start:auto;font-size:11px;color:#666}.paper.nosig .sigft,.paper.hassig .sigft{display:none!important}.sig>div.sgon{position:relative}.paper.hassig .sig{margin-top:96px}.sig .sgnm{border:0!important;padding:0!important;flex:none!important;position:absolute;bottom:100%;inset-inline:0;display:flex;align-items:flex-end;justify-content:center;gap:14px;margin-bottom:-2px;pointer-events:none}.sig .sgnm img{max-height:64px;max-width:55%;object-fit:contain;margin-bottom:-14px}.sig .sgnmt{color:#222;font-size:15px;white-space:nowrap}';document.head.appendChild(st)}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -9003,7 +9004,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L225';
+const APP_VER='L226';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
