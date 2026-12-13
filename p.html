@@ -8804,6 +8804,38 @@ A.rkPrint=lang=>{rkRead();save();const l=lease(UI.rkL),c=rkCk(l),p=prop(l.prop)|
 .rkc{border:1px solid var(--line,#ddd);border-radius:10px;padding:8px;margin-bottom:8px;background:var(--card)}.rkc.off{opacity:.45}.rkc.off textarea{display:none}.rkch{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.rkcb{display:flex;gap:4px}.rkc textarea,.rkc .rkti{width:100%;margin-top:6px}.rkc details summary{cursor:pointer;font-size:12px;opacity:.75;margin-top:4px}
 .rkdoc{font-size:13.5px;line-height:1.75}.rkbs{text-align:center;font-weight:700;margin:0 0 8px}.rkt{width:100%;border-collapse:collapse;margin:6px 0 12px}.rkt th,.rkt td{border:1px solid #bbb;padding:6px 8px;vertical-align:top;text-align:start}.rkt th{background:#f3f0f1;width:24%;white-space:nowrap}.rkol{padding-inline-start:22px}.rkol li{margin-bottom:6px;text-align:justify}.rkend{margin-top:14px}.rksig{flex-wrap:wrap}.rksig>div{min-width:170px}`;document.head.appendChild(st)}
 
+/* ========= ➕ L229: خيارات إضافية بالفورم: ملحق جرد وعدادات · صور الاستلام · قالب شروطي · تجديد العقد ========= */
+function rkExtraHtml(c,l){const n=attsOf('leases',l.id).length,T=(cfgS().rkTpl||{})[c.kind];
+  return `<h4 style="margin:14px 0 6px">➕ إضافات اختيارية</h4><div class="rkx">
+   <label class="lkc"><input type="checkbox" id="rk_inv_on" ${c.invOn?'checked':''} onchange="$('#rk_invb').hidden=!this.checked"> 📋 ملحق جرد المحتويات والعدادات</label>
+   <div id="rk_invb" class="rkgrid" ${c.invOn?'':'hidden'}>${rkInp('rk_inv','المحتويات (كل سطر: البند | العدد | الحالة)',c.inv,{ta:1,w:1,ph:'مكيف | 2 | جديد'})}${rkInp('rk_elN','رقم عداد الكهرباء',c.elN)}${rkInp('rk_elR','قراءته يوم الاستلام',c.elR)}${rkInp('rk_waN','رقم عداد المية',c.waN)}${rkInp('rk_waR','قراءته يوم الاستلام',c.waR)}${rkInp('rk_keys','عدد المفاتيح المسلّمة',c.keys,{t:'number'})}</div>
+   <label class="lkc"><input type="checkbox" id="rk_ph_on" ${c.phOn?'checked':''}> 📷 صور حالة المأجور يوم الاستلام جزء من العقد</label>
+   <div class="mut" style="font-size:12px;margin:-2px 0 6px 0">${n?`مرفق مع العقد ${n} ملف/صورة.`:'لسا ما في صور مرفقة.'} <a class="lnk" onclick="A.rkSave();A.attAdd('leases','${l.id}',1)">📷 صوّر</a> · <a class="lnk" onclick="A.rkSave();A.attAdd('leases','${l.id}')">📎 أرفق صور</a></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sec sm" onclick="A.rkTplSave()">💾 احفظ الشروط قالب لـ«${esc((RK_KIND[c.kind]||[])[0])}»</button>${T?`<button type="button" class="btn sec sm" onclick="A.rkTplUse()">📥 طبّق قالبي (${T.cl.length} شرط)</button>`:''}<button type="button" class="btn sec sm" onclick="A.rkRenew()">🔁 جدّد العقد لسنة جاية</button></div></div>`}
+{const o=A.rkOpen;A.rkOpen=id=>{o(id);const l=lease(id),c=l&&rkCk(l),h=$('#rkcl');if(h&&c)h.parentNode.querySelector('.dft').insertAdjacentHTML('beforebegin',rkExtraHtml(c,l))}}
+{const o=rkRead;rkRead=function(){const c=o.apply(this,arguments);if(!c||!$('#rk_inv_on'))return c;const v=i=>($('#'+i)||{}).value||'';
+  c.invOn=$('#rk_inv_on').checked;c.inv=v('rk_inv');c.elN=v('rk_elN');c.elR=v('rk_elR');c.waN=v('rk_waN');c.waR=v('rk_waR');c.keys=v('rk_keys');c.phOn=$('#rk_ph_on').checked;return c}}
+/* الملاحق بالطباعة */
+{const o=A.rkPrint;A.rkPrint=lang=>{o(lang);const l=lease(UI.rkL),c=l&&rkCk(l),pp=$('#paper');if(!pp||!c)return;const en=lang==='en',D=pp.querySelector('.rkdoc');if(!D)return;let h='';
+  if(c.phOn){const n=attsOf('leases',l.id).length;D.querySelector('.rkol').insertAdjacentHTML('beforeend',`<li><b>${en?'Condition photos':'صور حالة المأجور'}:</b> ${en?`The parties agree that the photos of the premises taken on the handover date (${n} file(s)), signed or acknowledged by both parties, form an integral part of this contract and serve as evidence of the condition of the premises at handover.`:`يتفق الطرفان على أن صور المأجور الملتقطة يوم الاستلام (${n} ملف) والموقّعة أو المعترف بها من الطرفين جزء لا يتجزأ من هذا العقد، ويُرجع إليها لإثبات حالة المأجور عند الاستلام.`}</li>`)}
+  if(c.invOn){const R=String(c.inv||'').split('\n').map(x=>x.split('|').map(y=>y.trim())).filter(r=>r[0]);
+   const M=[[en?'Electricity meter':'عداد الكهرباء',c.elN,c.elR],[en?'Water meter':'عداد المية',c.waN,c.waR]].filter(r=>r[1]||r[2]);
+   h+=`<div class="rkann"><h3>${en?'Annex (1): Inventory and meter readings':'ملحق رقم (1): جرد المحتويات وقراءات العدادات'}</h3>${R.length?`<table class="rkt"><tr><th>#</th><th>${en?'Item':'البند'}</th><th>${en?'Qty':'العدد'}</th><th>${en?'Condition':'الحالة'}</th></tr>${R.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r[0])}</td><td>${esc(r[1]||'')}</td><td>${esc(r[2]||'')}</td></tr>`).join('')}</table>`:''}
+    ${M.length?`<table class="rkt"><tr><th>${en?'Meter':'العداد'}</th><th>${en?'Number':'الرقم'}</th><th>${en?'Reading at handover':'القراءة يوم الاستلام'}</th></tr>${M.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1]||'')}</td><td>${esc(r[2]||'')}</td></tr>`).join('')}</table>`:''}
+    ${c.keys?`<p>${en?'Keys handed over':'عدد المفاتيح المسلّمة'}: ${esc(c.keys)}</p>`:''}<p class="mut">${en?'This annex is signed by both parties and forms part of the contract.':'هذا الملحق موقّع من الطرفين وجزء لا يتجزأ من العقد.'}</p></div>`}
+  if(h)D.insertAdjacentHTML('beforeend',h)}}
+/* قالب الشروط لكل نوع مأجور */
+A.rkTplSave=()=>{rkRead();const c=rkCk(lease(UI.rkL)),s=cfgS();s.rkTpl=s.rkTpl||{};s.rkTpl[c.kind]={cl:JSON.parse(JSON.stringify(c.cl)),grace:c.grace,inc:c.inc,notice:c.notice,khm:c.khm};save();toast('✓ انحفظت الشروط قالب لكل عقود «'+(RK_KIND[c.kind]||[])[0]+'» الجاية');A.rkOpen(UI.rkL)};
+A.rkTplUse=()=>{const l=lease(UI.rkL);rkRead();const c=rkCk(l),T=(cfgS().rkTpl||{})[c.kind];if(!T||!confirm('تطبّق قالبك؟ الشروط الحالية بتتبدّل بشروط القالب.'))return;Object.assign(c,JSON.parse(JSON.stringify(T)));save();A.rkOpen(l.id);toast('✓ انطبّق القالب')};
+/* العقد الجديد بياخد القالب لحاله */
+{const o=rkDefault;rkDefault=function(l){const c=o(l),T=(cfgS().rkTpl||{})[c.kind];if(T)Object.assign(c,JSON.parse(JSON.stringify(T)));return c}}
+/* 🔁 تجديد: عقد جديد بنفس الشروط لسنة جاية وبالزيادة */
+A.rkRenew=()=>{rkRead();const l=lease(UI.rkL);if(!l)return;const c=rkCk(l),inc=+c.inc||0,st=l.end?addDays(l.end,1):addDays(today(),1),en=(()=>{const d=new Date(st+'T00:00:00');d.setFullYear(d.getFullYear()+1);d.setDate(d.getDate()-1);return iso(d)})(),y=Math.round(yearAmt(l)*(1+inc/100)*100)/100;
+  if(!confirm(`بينعمل عقد جديد من ${st} لـ ${en} بإيجار سنوي ${fmt(y)} ${l.cur}${inc?` (زيادة ${inc}%)`:''}، وبنفس الشروط. والعقد الحالي بيصير «منتهي». أكمل؟`))return;
+  const n=leaseFix(Object.assign(JSON.parse(JSON.stringify(l)),{id:uid(),start:st,end:en,yearly:y,paidUntil:'',status:'ساري'}));n.ck=JSON.parse(JSON.stringify(c));n.ck.date=today();n.ck.phOn=false;n.ck.inv=c.inv;
+  l.status='منتهي';S.leases.push(n);save();dlgClose();render();toast('✓ انعمل العقد الجديد');setTimeout(()=>A.rkOpen(n.id),300)};
+{const st=document.createElement('style');st.textContent=`.rkx{display:grid;gap:8px;border:1px dashed var(--line,#ccc);border-radius:10px;padding:10px}.rkx [hidden]{display:none!important}.rkann{margin-top:22px;page-break-before:auto}.rkann h3{font-size:15px}`;document.head.appendChild(st)}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -9121,7 +9153,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L228';
+const APP_VER='L229';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
