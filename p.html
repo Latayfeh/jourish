@@ -8836,6 +8836,16 @@ A.rkRenew=()=>{rkRead();const l=lease(UI.rkL);if(!l)return;const c=rkCk(l),inc=+
   l.status='منتهي';S.leases.push(n);save();dlgClose();render();toast('✓ انعمل العقد الجديد');setTimeout(()=>A.rkOpen(n.id),300)};
 {const st=document.createElement('style');st.textContent=`.rkx{display:grid;gap:8px;border:1px dashed var(--line,#ccc);border-radius:10px;padding:10px}.rkx [hidden]{display:none!important}.rkann{margin-top:22px;page-break-before:auto}.rkann h3{font-size:15px}`;document.head.appendChild(st)}
 
+/* ========= 🧭 L230: زر واضح «📝 كتابة عقد إيجار» بصفحة الأملاك وبكل عقار (حتى لو ما في عقد) ========= */
+A.rkStart=async pid=>{const L=S.leases.filter(l=>!pid||l.prop===pid).filter(l=>prop(l.prop));
+  if(!L.length){if(!S.props.length)return info('أضف العقار أول من «＋ إضافة عقار»، وبعدين اكبس «📝 كتابة عقد إيجار».');
+    if(await ask('ما في عقد إيجار'+(pid?' لهالعقار':'')+' لسا. بدك تضيف بيانات العقد (المستأجر والمبلغ والمدة)؟ بعد الحفظ اكبس «📝 كتابة عقد إيجار» كمان مرة.',{title:'📝 كتابة عقد إيجار',ok:'＋ أضف عقد'})){if(pid)ST.prop=pid;C.leases.add()}return}
+  if(L.length===1)return A.rkOpen(L[0].id);
+  const r=await askForm('📝 أي عقد بدك تكتب؟',[{k:'l',l:'العقد',t:'select',o:L.map(l=>({v:l.id,l:(prop(l.prop)||{}).name+(l.unit?' · '+l.unit:'')+' · '+((person(l.tenant)||{}).name||'')+(leaseActive(l)?'':' (منتهي)')})),v:L[0].id}],{ok:'افتح'});if(r)A.rkOpen(r.l)};
+{const o=R.props;R.props=function(){const h=o.apply(this,arguments),pid=ST.prop&&prop(ST.prop)?ST.prop:'';
+  return `<div class="rkbar"><button class="btn" type="button" onclick="A.rkStart('${pid}')">📝 كتابة عقد إيجار</button><span class="mut">عربي وإنجليزي · فلسطين أو الأردن · محل أو سكن</span></div>`+h}}
+{const st=document.createElement('style');st.textContent='.rkbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.rkbar .mut{font-size:12px}';document.head.appendChild(st)}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -9153,7 +9163,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L229';
+const APP_VER='L230';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
