@@ -8096,7 +8096,7 @@ A.dyOne=A.dyNew;A.dyNew=k=>k==='exp'?A.dyMulti():A.dyOne(k);
 .jdct .jdcc:not(.on){background:transparent;border-color:var(--line,#ccc);color:inherit;opacity:.85}.jdct .jdcc small{opacity:.8;font-size:11px}
 .dlg [role=dialog]:has(#jdmf){max-width:860px;width:96vw}.jdmh{display:grid;grid-template-columns:2fr 1fr 1.2fr;gap:8px;margin:8px 0}.jdmh label{display:flex;flex-direction:column;gap:4px;font-size:13px}
 #jdmrows{display:flex;flex-direction:column;gap:8px;margin:6px 0 8px;max-height:52vh;overflow:auto}
-.jdmr{display:grid;grid-template-columns:110px minmax(0,1.3fr) minmax(0,1fr) 150px 32px;gap:6px;align-items:center;padding:6px;border:1px solid var(--line,#ddd);border-radius:10px}
+.jdmr{display:grid;grid-template-columns:100px minmax(0,2.2fr) minmax(0,1fr) 140px 32px;gap:6px;align-items:center;padding:6px;border:1px solid var(--line,#ddd);border-radius:10px}
 .jdmr input,.jdmr select{min-width:0;width:100%}.jdmx{border:0;background:transparent;color:var(--neg,#c00);font-size:16px;cursor:pointer}
 @media(max-width:640px){.jdmh{grid-template-columns:1fr 1fr}.jdmh label:first-child{grid-column:1/-1}.jdmr{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 28px}.jdmd{grid-column:1/2;grid-row:2}.jdmdt{grid-column:2/4;grid-row:2}}`;document.head.appendChild(st)}
 
@@ -8203,19 +8203,30 @@ function dyTreeEnh(fd){const sel=$('#dq_cat');if(!sel||sel.dataset.tr)return;sel
 {const st=document.createElement('style');st.textContent=`.dytr{display:grid;gap:8px}.dyt2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dytq{position:relative}.dytres{position:absolute;inset-inline:0;top:100%;z-index:50;background:var(--card,#222);border:1px solid var(--line,#444);border-radius:10px;max-height:260px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.35)}.dytres button{display:flex;justify-content:space-between;gap:8px;width:100%;padding:9px 12px;background:none;border:0;border-bottom:1px solid var(--line,#333);color:inherit;text-align:start;cursor:pointer}.dytres button:hover{background:rgba(127,127,127,.15)}.dytres small{opacity:.65}.dytnew{display:flex;gap:8px}.dytnew[hidden]{display:none}.dytnew input{flex:1}@media(max-width:600px){.dyt2{grid-template-columns:1fr}}`;document.head.appendChild(st)}
 
 /* ========= 🔎 L219: بحث فوري بحقل البند بإدخال عدة مصاريف ========= */
-function dyCombo(sel){if(sel.dataset.cb)return;sel.dataset.cb=1;const w=document.createElement('div');w.className='dycb';
+function dyCombo(sel){if(sel.dataset.cb)return;sel.dataset.cb=1;const dir='out',w=document.createElement('div');w.className='dycb';
+  const gs=document.createElement('select');gs.className='dycg';gs.setAttribute('aria-label','القسم');
+  const U=catUse(dir,dyCtry()),GL=CT().filter(g=>g.dir===dir).map((g,i)=>({g,i})).sort((a,b)=>(U[b.g.k]||0)-(U[a.g.k]||0)||a.i-b.i).map(x=>x.g);
+  gs.innerHTML='<option value="">— القسم —</option>'+GL.map(g=>`<option value="${esc(g.k)}">${esc(g.l)}</option>`).join('');
   const q=document.createElement('input');q.type='search';q.autocomplete='off';q.placeholder='🔎 البند… اكتب حرف';const R=document.createElement('div');R.className='dytres';R.hidden=true;
-  sel.style.display='none';sel.after(w);w.append(q,R);
-  const opts=()=>[...sel.querySelectorAll('option')].filter(o=>o.value).map(o=>({v:o.value,l:o.textContent,g:o.parentNode.tagName==='OPTGROUP'?o.parentNode.label:''})).filter((o,i,a)=>a.findIndex(x=>x.v===o.v)===i);
-  const lab=()=>{const o=sel.selectedOptions[0];q.value=o&&o.value?o.textContent:''};
-  const show=()=>{const t=nz(q.value.trim()),L=opts(),m=(t?L.filter(o=>nz(o.l+' '+o.g).includes(t)):L).slice(0,t?15:80);
-    const nw=q.value.trim()&&!L.some(o=>nz(o.l.replace(/^\S+\s/,''))===t)?`<button type="button" data-new="${esc(q.value.trim())}"><b>＋ أضف «${esc(q.value.trim())}» بند جديد</b><small>تحت «أخرى»</small></button>`:'';R.innerHTML=m.filter(o=>o.v!=='__new'||!nw).map(o=>`<button type="button" data-v="${esc(o.v)}"><b>${esc(o.l)}</b><small>${esc(o.g)}</small></button>`).join('')+nw;R.hidden=false;const r=q.getBoundingClientRect(),dn=innerHeight-r.bottom>220;Object.assign(R.style,{position:'fixed',left:r.left+'px',width:Math.max(r.width,240)+'px',top:dn?r.bottom+'px':'auto',bottom:dn?'auto':(innerHeight-r.top)+'px',insetInline:'auto',zIndex:9999})};
+  sel.style.display='none';sel.after(w);w.append(gs,q,R);
+  const gOf=v=>{const k=String(v||'').split('|')[0];return String(v).includes('|')&&ctG(k)?k:''};
+  const opts=()=>{const L=[];sel.querySelectorAll('option').forEach(o=>{if(!o.value||o.value==='__new'||L.some(x=>x.v===o.value))return;const k=gOf(o.value),g=k&&ctG(k);L.push({v:o.value,l:o.textContent,k,g:g?g.l:''})});return L};
+  const lab=()=>{const o=sel.selectedOptions[0];q.value=o&&o.value&&o.value!=='__new'?o.textContent.replace(/ \(عام\)$/,''):'';const k=gOf(sel.value);if(k)gs.value=k};
+  const setV=v=>{sel.value=v;sel.dispatchEvent(new Event('change',{bubbles:true}));lab()};
+  const show=()=>{const t=nz(q.value.trim()),k=gs.value,L=opts().filter(o=>!k||o.k===k),m=(t?L.filter(o=>nz(o.l+' '+o.g).includes(t)):L).slice(0,t?15:80),nm=q.value.trim();
+    const nw=nm&&!L.some(o=>nz(o.l.replace(/^\S+\s/,''))===t)?`<button type="button" data-new="${esc(nm)}"><b>＋ أضف «${esc(nm)}» بند جديد</b><small>تحت «${esc(k?ctG(k).l:'أخرى')}»</small></button>`:'';
+    R.innerHTML=m.map(o=>`<button type="button" data-v="${esc(o.v)}"><b>${esc(o.l)}</b><small>${esc(o.g)}</small></button>`).join('')+(nw||(!m.length?`<div class="muted" style="padding:8px">اكتب اسم البند لتضيفه</div>`:''));
+    const r=q.getBoundingClientRect(),dn=innerHeight-r.bottom>220;Object.assign(R.style,{position:'fixed',left:r.left+'px',width:Math.max(r.width,240)+'px',top:dn?r.bottom+'px':'auto',bottom:dn?'auto':(innerHeight-r.top)+'px',insetInline:'auto',zIndex:9999});R.hidden=false};
+  gs.onchange=()=>{if(sel.value&&gOf(sel.value)!==gs.value){sel.value='';q.value=''}q.focus()};
   q.onfocus=()=>{q.select();show()};q.oninput=show;
   q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const b=R.querySelector('button[data-v],button[data-new]');if(b)b.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}))}};
-  R.onmousedown=e=>{const nb=e.target.closest('button[data-new]');if(nb){e.preventDefault();const n=norm(nb.dataset.new),val=dyNewCat(n,'out');if(val){if(![...sel.options].some(o=>o.value===val)){const o=document.createElement('option');o.value=val;o.textContent=n;sel.insertBefore(o,sel.querySelector('option[value="__new"]'))}sel.value=val;save()}lab();R.hidden=true;return}const b=e.target.closest('button[data-v]');if(!b)return;e.preventDefault();sel.value=b.dataset.v;sel.dispatchEvent(new Event('change',{bubbles:true}));lab();R.hidden=true};
-  q.onblur=()=>setTimeout(()=>{R.hidden=true;lab()},150);lab()}
+  R.onmousedown=e=>{const nb=e.target.closest('button[data-new]');if(nb){e.preventDefault();const n=norm(nb.dataset.new),k=gs.value,g=k&&ctG(k);let val;
+      if(g){if(!g.subs.includes(n))g.subs.push(n);val=k+'|'+n}else val=dyNewCat(n,dir);
+      if(val){document.querySelectorAll('select.jdmc').forEach(s2=>{if(![...s2.options].some(o=>o.value===val)){const o=document.createElement('option');o.value=val;o.textContent=n;s2.insertBefore(o,s2.querySelector('option[value="__new"]'))}});setV(val);save();toast('✓ انضاف البند «'+n+'»')}R.hidden=true;return}
+    const b=e.target.closest('button[data-v]');if(!b)return;e.preventDefault();setV(b.dataset.v);R.hidden=true};
+  q.onblur=()=>setTimeout(()=>{R.hidden=true;const t=q.value.trim();if(t&&!sel.value){const x=opts().find(o=>nz(o.l.replace(/^\S+\s/,''))===nz(t));if(x)setV(x.v)}lab()},150);lab()}
 new MutationObserver(()=>document.querySelectorAll('select.jdmc:not([data-cb])').forEach(s=>{try{dyCombo(s)}catch(e){}})).observe(document.documentElement,{childList:true,subtree:true});
-{const st=document.createElement('style');st.textContent=`.dycb{position:relative;min-width:0}.dycb input{width:100%}`;document.head.appendChild(st)}
+{const st=document.createElement('style');st.textContent=`.dycb{position:relative;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:6px}.dycb input,.dycb select{width:100%}`;document.head.appendChild(st)}
 
 /* ========= 🗓 L212: روتين الشهر — شاشة وحدة: (1) رحّل مسودات الشهر (2) طابق كل حساب مع كشفه (3) نسخة احتياطية (4) اقفل الشهر.
    S.mRec={'YYYY-MM':{accId:رصيد الكشف}} ، S.mLock='YYYY-MM' = آخر شهر مقفول (هو واللي قبله ما بيتعدّلوا).
@@ -8989,7 +9000,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L223';
+const APP_VER='L224';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
