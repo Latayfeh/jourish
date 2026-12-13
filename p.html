@@ -8900,6 +8900,47 @@ A.rkStart=pid=>{const P=S.props.slice().sort((a,b)=>String(a.name).localeCompare
 @media(max-width:600px){.mod:has(.rkform)>div{width:100vw;max-height:100dvh;border-radius:0}.rkform{max-height:100dvh}.rkg,.rkg2,.rkg3{grid-template-columns:minmax(0,1fr)}.rks{padding:10px}.rkch{flex-wrap:wrap}.rkch .rktt{order:3;flex-basis:100%}.rkft .btn{flex:1}}
 .rkdoc{font-size:13.5px;line-height:1.75}.rkbs{text-align:center;font-weight:700;margin:0 0 8px}.rkt{width:100%;border-collapse:collapse;margin:6px 0 12px}.rkt th,.rkt td{border:1px solid #bbb;padding:6px 8px;vertical-align:top;text-align:start}.rkt th{background:#f3f0f1;width:24%;white-space:nowrap}.rkol{padding-inline-start:22px}.rkol li{margin-bottom:6px;text-align:justify}.rkend{margin-top:14px}.rksig{flex-wrap:wrap}.rksig>div{min-width:170px}.rkann{margin-top:22px}.rkann h3{font-size:15px}`;document.head.appendChild(st)}
 
+/* ========= 🧾 L232: شيكات وكمبيالات الضمان · العقود المحفوظة · الرجوع للتعديل بعد الطباعة ========= */
+ATT_OK_L.push('rkg');
+const RKG_T={chq:['شيك ضمان','Guarantee cheque'],bill:['كمبيالة ضمان','Promissory note (guarantee)']};
+const RKG_ST={hold:'محفوظ عند المؤجر',ret:'رجع للمستأجر',used:'انصرف / استُعمل'};
+function rkgHtml(c){const G=c.gs||[];return `<div id="rkgl">${G.length?G.map((g,i)=>{const n=attsOf('rkg',g.id);return `<div class="rkgc"><div class="rkg">
+   ${rkInp('rkg_t_'+i,'النوع',g.t||'chq',{sel:Object.entries(RKG_T).map(([k,v])=>[k,v[0]])})}${rkInp('rkg_no_'+i,'رقم الشيك / الكمبيالة',g.no)}${rkInp('rkg_bank_'+i,'البنك / الساحب',g.bank)}
+   ${rkInp('rkg_amt_'+i,'المبلغ',g.amt||'',{t:'number'})}${rkInp('rkg_date_'+i,'تاريخ الاستحقاق',g.date,{t:'date'})}${rkInp('rkg_st_'+i,'الحالة',g.st||'hold',{sel:Object.entries(RKG_ST)})}
+   ${rkInp('rkg_why_'+i,'السبب / مقابل شو',g.why,{w:1,ph:'مثلاً: ضمان دفع الأجرة · ضمان الأضرار والفواتير'})}</div>
+   <div class="rkrow"><span class="mut rkhint">📎 ${n.length?n.length+' صورة':'ما في صور'}</span>${n.map(a=>`<a class="lnk" onclick="A.attView('${a.id}')">👁 ${esc(a.name||'صورة')}</a>`).join(' ')}<a class="lnk" onclick="A.rkgPic(${i},1)">📷 صوّر</a><a class="lnk" onclick="A.rkgPic(${i},0)">📎 أرفق</a><span style="flex:1"></span><button type="button" class="btn sec sm" onclick="A.rkgDel(${i})">🗑 حذف</button></div></div>`}).join(''):'<div class="mut rkhint">ما في ضمانات لسا.</div>'}</div>
+   <div class="rkrow"><button type="button" class="btn sec sm" onclick="A.rkgAdd('chq')">＋ شيك ضمان</button><button type="button" class="btn sec sm" onclick="A.rkgAdd('bill')">＋ كمبيالة ضمان</button></div>`}
+function rkgRead(c){if(!$('#rkgl'))return;(c.gs||[]).forEach((g,i)=>{const v=k=>{const e=$('#rkg_'+k+'_'+i);return e?e.value:''};if(!$('#rkg_t_'+i))return;g.t=v('t');g.no=norm(v('no'));g.bank=norm(v('bank'));g.amt=num(v('amt'))||0;g.date=v('date');g.st=v('st');g.why=norm(v('why'))})}
+const rkgRe=()=>{const c=rkCk(lease(UI.rkL)),b=$('#rks_gs .rkgbox');if(b)b.innerHTML=rkgHtml(c)};
+A.rkgAdd=t=>{const c=rkCk(lease(UI.rkL));rkgRead(c);c.gs=c.gs||[];c.gs.push({id:uid(),t,no:'',bank:'',amt:'',date:'',st:'hold',why:t==='bill'?'ضمان الالتزامات المالية والأضرار':'ضمان دفع الأجرة'});rkgRe()};
+A.rkgDel=i=>{const c=rkCk(lease(UI.rkL));rkgRead(c);if(!confirm('تحذف هالضمان من العقد؟'))return;c.gs.splice(i,1);save();rkgRe()};
+A.rkgPic=(i,cam)=>{const c=rkCk(lease(UI.rkL));rkgRead(c);save();const g=c.gs[i];if(!g)return;const n0=attsOf('rkg',g.id).length;A.attAdd('rkg',g.id,cam);
+  let k=0;const t=setInterval(()=>{if(++k>120||!$('#rkgl')){clearInterval(t);return}if(attsOf('rkg',g.id).length!==n0){clearInterval(t);rkgRe()}},1000)};
+/* القسم بالشاشة */
+{const o=A.rkOpen;A.rkOpen=id=>{o(id);const l=lease(id),c=l&&rkCk(l),ex=$('#rks_ex');if(!c||!ex)return;
+  ex.insertAdjacentHTML('beforebegin',rkSec('gs','🧾','شيكات وكمبيالات الضمان',`<div class="rkgbox">${rkgHtml(c)}</div>`,{sub:'بتطلع بالعقد بجدول، والصور بتنحفظ معها'}));
+  const nv=$('.rknav');if(nv)nv.lastElementChild.insertAdjacentHTML('beforebegin',`<a onclick="document.getElementById('rks_gs').scrollIntoView({behavior:'smooth',block:'start'})">🧾 الضمانات</a>`)}}
+{const o=rkRead;rkRead=function(){const c=o.apply(this,arguments);if(c)rkgRead(c);return c}}
+/* بالطباعة: جدول + شرط */
+{const o=A.rkPrint;A.rkPrint=lang=>{UI.rkBack=UI.rkL;o(lang);const l=lease(UI.rkL),c=l&&rkCk(l),D=$('#paper .rkdoc');if(!D||!c)return;const en=lang==='en',G=(c.gs||[]).filter(g=>g.amt||g.no);
+  if(G.length){const cur=l.cur||'JOD',tot=G.reduce((s,g)=>s+(+g.amt||0),0);
+   D.querySelector('.rkol').insertAdjacentHTML('beforeend',`<li><b>${en?'Guarantees':'الضمانات'}:</b> ${en?`The Tenant has delivered to the Landlord the guarantee instruments listed in the table below (total ${fmt(tot)} ${cur}) as security for its obligations under this contract. The Landlord may present them for payment only for amounts actually due and unpaid, and shall return them to the Tenant upon expiry of the contract and settlement of all obligations.`:`سلّم المستأجر للمؤجر الضمانات المبيّنة في الجدول أدناه (بمجموع ${fmt(tot)} ${(RK_CUR[cur]||[cur])[0]}) ضماناً لالتزاماته بموجب هذا العقد، ولا يحق للمؤجر استعمالها إلا بقدر المبالغ المستحقة فعلاً وغير المدفوعة، ويلتزم بإعادتها للمستأجر عند انتهاء العقد وتسوية جميع الالتزامات.`}</li>`);
+   D.querySelector('.rkol').insertAdjacentHTML('afterend',`<table class="rkt rkgt"><tr><th>#</th><th>${en?'Type':'النوع'}</th><th>${en?'No.':'الرقم'}</th><th>${en?'Bank / drawer':'البنك / الساحب'}</th><th>${en?'Amount':'المبلغ'}</th><th>${en?'Due date':'الاستحقاق'}</th><th>${en?'Purpose':'السبب'}</th></tr>${G.map((g,i)=>`<tr><td>${i+1}</td><td>${esc((RKG_T[g.t]||RKG_T.chq)[en?1:0])}</td><td>${esc(g.no||'')}</td><td>${esc(g.bank||'')}</td><td>${fmt(+g.amt||0)} ${esc(cur)}</td><td>${esc(g.date||'')}</td><td>${esc(g.why||'')}</td></tr>`).join('')}</table>`)}
+  const t=document.querySelector('#modal .reptool .x');if(t&&!$('#rkBk'))t.insertAdjacentHTML('beforebegin',`<button class="btn sec" id="rkBk" type="button" onclick="A.rkBackEdit()">✏️ رجوع للتعديل</button>`)}}
+A.rkBackEdit=()=>{const id=UI.rkBack;UI.rkBack=null;closeM(true);if(id)A.rkOpen(id)};
+/* سكّرت التقرير؟ بترجع لشاشة العقد */
+{const o=closeM;closeM=function(){const b=UI.rkBack,isRep=!!$('#modal .repov');const r=o.apply(this,arguments);if(b&&isRep&&!$('#modal').innerHTML){UI.rkBack=null;setTimeout(()=>A.rkOpen(b),0)}return r}}
+/* 📂 العقود المحفوظة */
+A.rkList=()=>{const L=S.leases.filter(l=>l.ck&&prop(l.prop)).sort((a,b)=>String(b.start||'').localeCompare(String(a.start||'')));
+  if(!L.length)return info('ما في عقود مكتوبة لسا. اكبس «🆕 إنشاء عقد إيجار».');
+  dlg(`<div class="dhd"><h3>📂 العقود المحفوظة (${L.length})</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <div class="rkls">${L.map(l=>{const p=prop(l.prop),t=person(l.tenant),G=(l.ck.gs||[]).length;return `<div class="rkli"><div class="rklm"><b>${esc(p.name)}${l.unit?' · '+esc(l.unit):''}</b><small class="mut">${esc((t||{}).name||'')} · ${esc(l.start||'')} ← ${esc(l.end||'')} · ${fmt(yearAmt(l))} ${esc(l.cur||'')}/سنة${G?' · 🧾 '+G+' ضمان':''} · <span class="pill">${leaseActive(l)?'ساري':'منتهي'}</span></small></div>
+    <div class="rkrow"><button class="btn sm" type="button" onclick="A.rkOpen('${l.id}')">✏️ فتح</button><button class="btn sec sm" type="button" onclick="UI.rkL='${l.id}';A.rkPrint('ar')">🖨 عربي</button><button class="btn sec sm" type="button" onclick="UI.rkL='${l.id}';A.rkPrint('en')">🖨 English</button></div></div>`}).join('')}</div>`)};
+/* rkRead بيحتاج الفورم مفتوح؛ من القائمة منطبع مباشرة بدون قراءة */
+{const o=rkRead;rkRead=function(){if(!$('#rkf'))return rkCk(lease(UI.rkL));return o.apply(this,arguments)}}
+{const o=R.props;R.props=function(){const h=o.apply(this,arguments),n=S.leases.filter(l=>l.ck).length;return h.replace('</button><span class="mut">عربي',`</button><button class="btn sec" type="button" onclick="A.rkList()">📂 العقود المحفوظة${n?' ('+n+')':''}</button><span class="mut">عربي`).replace('</button><span class="mut">فلسطين',`</button><button class="btn sec" type="button" onclick="A.rkList()">📂 العقود المحفوظة${n?' ('+n+')':''}</button><span class="mut">فلسطين`)}}
+{const st=document.createElement('style');st.textContent='.rkgc{border:1px dashed var(--line,#ccc);border-radius:12px;padding:10px;margin-bottom:8px}.rkgc .rkrow{align-items:center}.rkgt th,.rkgt td{font-size:12px}.rkls{display:grid;gap:8px;max-height:70vh;overflow:auto}.rkli{border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}.rklm{display:flex;flex-direction:column;gap:2px;min-width:0}';document.head.appendChild(st)}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -9217,7 +9258,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L231';
+const APP_VER='L232';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
