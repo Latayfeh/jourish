@@ -3103,7 +3103,7 @@ const HO_OLD=['vault','bank','oldlink'];
 const sgOptL=a=>a.l;
 const sgCurOf=e=>{const L=e.sgSplit||[];return L.length===1?L[0].sg:L.length>1?'*':''};
 function sgPickSel(e){const v=sgCurOf(e);if(v==='*')return `<button class="btn sec sm" onclick="A.sgSplit('${e.id}','')">✂️ مقسّمة (${e.sgSplit.length})</button>`;
-  return `<select class="sgpk" onchange="A.sgMove('${e.id}',this.value)" aria-label="مرحلة المصروف"><option value="">📅 حسب التاريخ${!v&&sgOf(e.date)?' ('+esc(sgOf(e.date).name)+')':''}</option>${sgAll().map(a=>`<option value="${a.id}" ${a.id===v?'selected':''}>${esc(sgOptL(a))}</option>`).join('')}</select>`}
+  return `<select class="sgpk" onchange="A.sgMove('${e.id}',this.value)" aria-label="مرحلة المصروف"><option value="" title="${sgOf(e.date)?esc(sgOf(e.date).name)+' (تلقائي حسب التاريخ)':'حسب التاريخ'}">📅 ${sgOf(e.date)?esc(String(sgOf(e.date).name).split(' - ')[0].trim()):'حسب التاريخ'}</option>${sgAll().map(a=>`<option value="${a.id}" ${a.id===v?'selected':''}>${esc(sgOptL(a))}</option>`).join('')}</select>`}
 A.sgMove=(eid,v)=>{const e=(S.expenses||[]).find(x=>x.id===eid);if(!e)return;const old=e.sgSplit;
   if(v)e.sgSplit=[{sg:v,amt:+e.amt||0}];else delete e.sgSplit;save();render();
   toast(v?'✓ انتقل لـ'+(sgAll().find(a=>a.id===v)||{}).l:'✓ رجع يتحسب حسب تاريخه',()=>{if(old)e.sgSplit=old;else delete e.sgSplit;save();render()})};
@@ -3115,7 +3115,7 @@ function sgExpPanel(s){const R_=sgRows(s);
 {const _p=sgPage;sgPage=function(s,par){const h=_p(s,par),i=h.indexOf('<div class="panel">');return i<0?h+sgExpPanel(s):h.slice(0,i)+sgExpPanel(s)+h.slice(i)}}
 {const _r=R.stages;R.stages=(...a)=>{const h=_r(...a);if(ST.sg)return h;const none=(S.expenses||[]).filter(e=>e.date&&!(e.sgSplit||[]).length&&!sgVR(e)&&!sgRule(e)&&!sgOf(e.date));
   return none.length?h+`<details class="panel sgexp" style="margin-top:10px"><summary><b>📂 المصاريف اللي برّا كل المراحل (${none.length})</b> <span class="mut" style="font-size:12.5px">حطّ كل وحدة بمرحلتها</span></summary>${sgExpTable(none)}</details>`:h}}
-document.head.insertAdjacentHTML('beforeend','<style>.sgexp>summary{cursor:pointer;list-style:revert}.sgpk{max-width:220px;padding:4px 6px;font-size:13px}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>.sgexp>summary{cursor:pointer;list-style:revert}.sgpk{max-width:260px;min-width:150px;padding:4px 6px;font-size:13px}</style>');
 
 /* ========= 🧭 v85: قاعدة مرحلة لكل بند + شريط تواريخ مرتب ========= */
 function sgRuleSel(cat){const r=cfgS().sgRules||{},v=r[norm(cat)]||'';
@@ -3809,7 +3809,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v98';
+const APP_VER='v99';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
