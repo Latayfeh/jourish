@@ -8955,6 +8955,49 @@ A.txFlip=async()=>{const p=person(ST.person);if(!p)return;const ids=[...(UI.sel|
   if(!(await ask(`رح ينعكس اتجاه ${ok.length} حركة بكشف «${p.name}» (اللي «سلّمته» بيصير «استلمته» والعكس).${bad?`\n\n⚠️ ${bad} حركة ما بتنعكس (فيها رسوم أو من موقع البيت) وبتضل زي ما هي.`:''}\n\nالرصيد هلأ: ${b0}\nالرصيد بعد العكس: ${b1}\n\nإذا طلع غلط: حدّدهم واعكسهم كمان مرة.`,{title:'⇄ عكس الاتجاه',ok:'اعكس'})))return;
   ok.forEach(sw);save();A.selClear();render();toast('✓ انعكس اتجاه '+ok.length+' حركة')};
 
+/* ========= 🏠 L234: تفاصيل المأجور · بنود جاهزة · جدول الدفعات · العقد الورقي · حذف العقد المكتوب ========= */
+ATT_OK_L.push('rkp');
+const RKX_F=[['ptyp','جنس المأجور','مثلاً: سكن عائلي / تجاري'],['pcity','المدينة',''],['dist','الحي / المنطقة',''],['basin','رقم الحوض',''],['parcel','رقم القطعة',''],['bld','رقم البناية',''],['apt','رقم الشقة / المحل',''],['acc','توابع المأجور المسلّمة','مثلاً: كراج سيارة، مخزن، سطح'],['ntf','وسيلة الإخطار المعتمدة','إيميل أو رقم واتساب يعتبر التبليغ عليه رسمي']];
+const RKX_EN={ptyp:'Type',pcity:'City',dist:'District',basin:'Basin No.',parcel:'Parcel No.',bld:'Building No.',apt:'Unit No.'};
+/* بنود جاهزة اختيارية (صياغتنا) */
+const RKX_OPT=[
+ ['jnt','التضامن بين المستأجرين','Joint liability','إذا كان المستأجر أكثر من شخص، فهم متضامنون في جميع الالتزامات، وأي تبليغ لأحدهم يُعتبر تبليغاً للجميع.','If the Tenant consists of more than one person, they are jointly liable for all obligations, and notice to one of them is notice to all.'],
+ ['util','الفواتير والرسوم','Utilities and fees','يتحمل المستأجر أثمان الكهرباء والمياه وما يتعلق باستعماله للمأجور من رسوم خدمات طوال مدة الإيجار.','The Tenant shall bear electricity, water and service charges related to its use of the premises during the term.'],
+ ['front','حدود المأجور والواجهة','Premises boundaries','لا يحق للمستأجر وضع بضائع أو ديكورات أو لافتات خارج حدود المأجور أو على الأعمدة والواجهات المشتركة إلا بموافقة المؤجر الخطية.','The Tenant may not place goods, decorations or signs outside the premises or on shared columns and façades without the Landlord\'s written consent.'],
+ ['build','أعمال المؤجر في العقار','Landlord works','للمؤجر إجراء أعمال الصيانة أو الإضافة في العقار، على ألا تمنع المستأجر من الانتفاع المعتاد بالمأجور.','The Landlord may carry out maintenance or additions to the property, provided they do not prevent the Tenant\'s normal use of the premises.'],
+ ['impr','التحسينات عند الإخلاء','Improvements','ما يضيفه المستأجر من تحسينات ثابتة يبقى للمؤجر دون مقابل، ما لم يطلب المؤجر إعادة المأجور لحالته الأصلية على نفقة المستأجر.','Fixed improvements made by the Tenant remain with the Landlord without compensation, unless the Landlord requests restoration to the original condition at the Tenant\'s cost.'],
+ ['nfee','عدم الإبلاغ بالإخلاء','Failure to give notice','إذا أخلى المستأجر قبل نهاية المدة أو دون الإشعار المتفق عليه، يلتزم بأجرة شهرين تعويضاً للمؤجر.','If the Tenant vacates before the end of the term or without the agreed notice, it shall pay two months\' rent as compensation.'],
+ ['cond','حالة المأجور عند الاستلام','Handover condition','يُقر المستأجر بأنه استلم المأجور بحالة جيدة صالحة للاستعمال، ويلتزم بإعادته بنفس الحالة عند الإخلاء مع مراعاة الاستهلاك العادي.','The Tenant acknowledges receiving the premises in good usable condition and shall return it in the same condition, normal wear excepted.']];
+function rkxPaper(l){const n=attsOf('rkp',l.id);return `<div id="rkxp"><div class="rkrow"><span class="mut rkhint">📄 ${n.length?n.length+' صفحة/ملف':'ما في نسخة ورقية مرفقة'}</span>${n.map(a=>`<a class="lnk" onclick="A.attView('${a.id}')">👁 ${esc(a.name||'صفحة')}</a>`).join(' ')}<a class="lnk" onclick="A.rkxPic(1)">📷 صوّر</a><a class="lnk" onclick="A.rkxPic(0)">📎 أرفق</a></div></div>`}
+A.rkxPic=cam=>{const l=lease(UI.rkL);if(!l)return;A.rkSave();const n0=attsOf('rkp',l.id).length;A.attAdd('rkp',l.id,cam);
+  let k=0;const t=setInterval(()=>{if(++k>120||!$('#rkxp')){clearInterval(t);return}if(attsOf('rkp',l.id).length!==n0){clearInterval(t);$('#rkxp').outerHTML=rkxPaper(l)}},1000)};
+A.rkxOpt=k=>{const o=RKX_OPT.find(x=>x[0]===k);if(!o)return;rkRead();const c=rkCk(lease(UI.rkL));c.cl.push({id:'x'+uid(),t:o[1],te:o[2],ar:o[3],en:o[4],on:1});A.rkSave();A.rkOpen(UI.rkL);setTimeout(()=>$('#rks_cl')&&$('#rks_cl').scrollIntoView({block:'start'}),50)};
+{const o=A.rkOpen;A.rkOpen=id=>{o(id);const l=lease(id),c=l&&rkCk(l);if(!c||!$('#rkf'))return;const x=c.x||{};
+  const d=$('#rk_desc');if(d)d.closest('label').insertAdjacentHTML('afterend',RKX_F.map(f=>rkInp('rkx_'+f[0],f[1],x[f[0]],{ph:f[2],w:f[0]==='acc'||f[0]==='ntf'})).join(''));
+  const pay=$('#rk_pay');if(pay)pay.closest('label').insertAdjacentHTML('afterend',`<label class="lkc rkw" style="grid-column:1/-1"><input type="checkbox" id="rkx_sch" ${x.sch?'checked':''}> 📅 اطبع جدول الدفعات بتواريخها مع العقد</label>`);
+  const row=$('#rks_cl .rkrow');if(row)row.insertAdjacentHTML('beforeend',`<select class="rkadd" onchange="A.rkxOpt(this.value);this.value=''"><option value="">＋ بند جاهز…</option>${RKX_OPT.map(b=>`<option value="${b[0]}">${esc(b[1])}</option>`).join('')}</select>`);
+  const cl=$('#rks_cl');if(cl)cl.insertAdjacentHTML('beforeend',`<div class="rkg" style="margin-top:10px">${rkInp('rkx_xtra','شروط إضافية خاصة (كل سطر شرط)',x.xtra,{ta:1,w:1,rows:3,ph:'مثلاً: استُلمت الشقة كاملة وتُسلَّم بنفس الحالة'})}</div>`);
+  const ex=$('#rks_ex');if(ex)ex.insertAdjacentHTML('afterbegin',`<div class="rkxpb"><b>📄 العقد الورقي الموقّع</b> <small class="mut">صوّر العقد اليدوي وخلّيه محفوظ مع سنته</small>${rkxPaper(l)}</div>`)}}
+{const o=rkRead;rkRead=function(){const c=o.apply(this,arguments);if(c&&$('#rkx_pcity')){c.x=c.x||{};RKX_F.forEach(f=>c.x[f[0]]=norm($('#rkx_'+f[0]).value||''));c.x.sch=$('#rkx_sch').checked;c.x.xtra=$('#rkx_xtra').value}return c}}
+/* جدول الدفعات */
+function rkxSched(l){const per=EVERY[l.every]||12,yr=yearAmt(l),amt=Math.round(yr*per/12*100)/100,out=[];if(!l.start)return out;
+  const end=l.end||(()=>{const d=new Date(l.start+'T00:00:00');d.setFullYear(d.getFullYear()+1);d.setDate(d.getDate()-1);return iso(d)})();
+  for(let i=0;i<60;i++){const d=new Date(l.start+'T00:00:00');d.setMonth(d.getMonth()+i*per);const s=iso(d);if(s>end)break;out.push([s,amt])}return out}
+{const o=A.rkPrint;A.rkPrint=lang=>{o(lang);const l=lease(UI.rkL),c=l&&rkCk(l),D=$('#paper .rkdoc');if(!D||!c)return;const en=lang==='en',x=c.x||{},T=D.querySelector('.rkt');
+  const loc=['ptyp','pcity','dist','basin','parcel','bld','apt'].filter(k=>x[k]).map(k=>(en?RKX_EN[k]:RKX_F.find(f=>f[0]===k)[1])+': '+x[k]).join(' · ');
+  const add=(t,v)=>{if(v&&T)T.insertAdjacentHTML('beforeend',`<tr><th>${esc(t)}</th><td>${esc(v)}</td></tr>`)};
+  add(en?'Location details':'تفاصيل الموقع',loc);add(en?'Accessories handed over':'توابع المأجور',x.acc);add(en?'Official notice channel':'وسيلة الإخطار المعتمدة',x.ntf);
+  const ol=D.querySelector('.rkol');String(x.xtra||'').split('\n').map(s=>s.trim()).filter(Boolean).forEach(s=>ol&&ol.insertAdjacentHTML('beforeend',`<li><b>${en?'Special condition':'شرط خاص'}:</b> ${esc(s)}</li>`));
+  if(x.sch){const S2=rkxSched(l),cur=l.cur||'JOD';if(S2.length)D.insertAdjacentHTML('beforeend',`<div class="rkann"><h3>${en?'Payment schedule':'جدول الدفعات'}</h3><table class="rkt"><tr><th>#</th><th>${en?'Due date':'تاريخ الاستحقاق'}</th><th>${en?'Amount':'المبلغ'}</th></tr>${S2.map((r,i)=>`<tr><td>${i+1}</td><td class="dt">${r[0]}</td><td>${fmt(r[1])} ${esc(cur)}</td></tr>`).join('')}<tr><th colspan="2">${en?'Total':'المجموع'}</th><th>${fmt(S2.reduce((s,r)=>s+r[1],0))} ${esc(cur)}</th></tr></table></div>`)}}}
+/* 📂 القائمة: مجمّعة حسب السنة + حذف العقد المكتوب */
+A.rkxDel=id=>{const l=lease(id);if(!l||!l.ck)return;if(!confirm('تحذف نص العقد المكتوب (الأطراف والشروط)؟\nالإيجار والدفعات والصور الورقية بيضلوا زي ما هم.'))return;delete l.ck;save();dlgCancel();render();toast('✓ انحذف العقد المكتوب');if(S.leases.some(z=>z.ck))A.rkList()};
+{const o=A.rkList;A.rkList=()=>{o();const box=$('.rkls');if(!box)return;
+  [...box.querySelectorAll('.rkli')].forEach(el=>{const b=el.querySelector('button[onclick^="A.rkOpen"]');const id=b&&(b.getAttribute('onclick').match(/'([^']+)'/)||[])[1];const l=lease(id);if(!l)return;
+    const n=attsOf('rkp',id).length;if(n)el.querySelector('small').insertAdjacentHTML('beforeend',` · 📄 ${n} ورقي`);
+    el.querySelector('.rkrow').insertAdjacentHTML('beforeend',`<button class="btn sec sm" type="button" onclick="A.rkxDel('${id}')">🗑 حذف</button>`);el.dataset.y=String(l.start||'').slice(0,4)||'—'});
+  let last='';[...box.querySelectorAll('.rkli')].forEach(el=>{if(el.dataset.y!==last){last=el.dataset.y;el.insertAdjacentHTML('beforebegin',`<h4 class="rkyr">📅 ${esc(last)}</h4>`)}})}}
+{const st=document.createElement('style');st.textContent='.rkxpb{border:1px dashed var(--line,#ccc);border-radius:12px;padding:10px;margin-bottom:10px}.rkyr{margin:6px 0 0;font-size:14px;opacity:.8}';document.head.appendChild(st)}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -9272,7 +9315,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L233';
+const APP_VER='L234';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
