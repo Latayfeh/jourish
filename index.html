@@ -1146,7 +1146,7 @@ R.custody=()=>{
      [chipsRow('استلم من',sortedPairs(groupSum(rows.filter(r=>r.type==='in'),r=>r.from||'غير محدد')),{tot:inn}),chipsRow('سلّم إلى',sortedPairs(groupSum(rows.filter(r=>r.type==='out'),r=>r.to||'غير محدد')),{tot:out})])})()}
   <div class="tool"><button class="btn" onclick="A.mv(null,{t:'cust:'+ST.cust})">⬇ استلم ${esc(ST.cust)}</button><button class="btn sec" onclick="A.mv(null,{f:'cust:'+ST.cust,t:'exp'})">⬆ صرف / سلّم ${esc(ST.cust)}</button><span style="flex:1"></span><button class="btn sec sm" onclick="A.custMonth(ST.cust)">🖨 كشف هالشهر</button><button class="btn sec sm" onclick="A.custMonth(ST.cust,1)">🖨 كشف كامل</button></div>`+
   table([{l:'التاريخ',f:dateF},{l:'الحركة',f:r=>r.type==='in'?'<span class="pos">استلام</span>':'<span class="neg">تسليم/صرف</span>'},{l:'التفاصيل',k:'desc'},{l:'من',k:'from'},{l:'إلى',k:'to'},{l:'المبلغ ₪',n:1,f:r=>money(r)}],rows,{tab:'custody',extra:r=>`<button class="btn sec sm" data-a="print" data-id="${r.id}">سند</button> `})+
-  `<div class="panel" style="margin-top:14px"><h3>سلسلة التسليم (من ➜ إلى) – كل العُهَد</h3>${Object.keys(flows).length?hbars(Object.entries(flows).map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v)):'<span class="mut">عبّي حقلَي "من" و"إلى" بالحركات لتظهر السلسلة</span>'}</div>`;
+  `<details class="panel" style="margin-top:14px" ${localStorage.getItem('jhChain')==='1'?'open':''} ontoggle="localStorage.setItem('jhChain',this.open?'1':'0')"><summary style="cursor:pointer;font-weight:700;font-size:16px">سلسلة التسليم (من ➜ إلى) – كل العُهَد <small class="mut">(اكبس للفتح/الإغلاق)</small></summary><div style="margin-top:10px">${Object.keys(flows).length?hbars(Object.entries(flows).map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v)):'<span class="mut">عبّي حقلَي "من" و"إلى" بالحركات لتظهر السلسلة</span>'}</div></details>`;
 };
 A.custMonth=(n,all)=>{const d=new Date();ST.rp={type:'custody',cust:n,from:all?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01',to:all?'':today()};A.runReport()};
 A.addCust=async()=>{const r=await askForm('أمين عهدة جديد',[{k:'n',l:'الاسم',req:1}],{ok:'إضافة',check:v=>cfgS().custodians.includes(v.n)?'الاسم موجود':null});if(!r)return;cfgS().custodians.push(r.n);ST.cust=r.n;save();render();toast('✓ انضاف '+r.n)};
@@ -3798,7 +3798,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v94';
+const APP_VER='v95';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
