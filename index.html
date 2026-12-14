@@ -2611,6 +2611,16 @@ const rpReminder=()=>{const L=rpPend();if(!L.length)return '';
   return `<div class="panel" style="border:1px solid #f0c36d;background:#fff8e6;margin-bottom:12px"><h3>⏳ دفعات إيجار لسا ما ترحّلت (${L.length}) · ${fmt(sum(L,p=>p.amt))} ₪</h3><div class="mut" style="font-size:12.5px;margin-bottom:6px">الدفعة ما بتدخل عهدة ولا حساب إلا لما ترحّلها بإيدك.</div>`+
    byDate(L).map(p=>`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-top:1px dashed #ecd9a8"><b>${fmt(p.amt)} ₪</b><span>${esc(rpTN(p))}</span><span class="mut">${esc(p.date||'')}</span><span style="margin-inline-start:auto">${rpBadge(p)}</span></div>`).join('')+'</div>'};
 {const _R=R.rent;R.rent=()=>rpReminder()+_R()}
+/* v96: دفعة إيجار من الإدخال الموحّد واخترت لوين راحت؟ بيسألك ترحّلها فوراً (بدل ما تضل معلّقة وما تبيّن بالعهدة) */
+function rpPostTo(p,d){if(!p||rpPosted(p)||!d)return 0;const lk=p.link||('rp'+uid());p.link=lk;const desc='إيجار – '+rpTN(p);
+  if(d.startsWith('cust:'))S.custody.push({id:uid(),link:lk,custodian:d.slice(5),type:'in',date:p.date,desc,amt:p.amt,cur:'ILS',rate:1,orig:p.amt,from:rpTN(p),to:'',src:'',cat:'',phase:cfgS().activePhase,rpA:1});
+  else if(d.startsWith('acc:')){const a=accOf(d.slice(4));if(!a)return 0;S.bank.push({id:uid(),link:lk,acc:a.id,type:'in',date:p.date,amt:a.cur&&a.cur!=='ILS'?Math.round(p.amt/rateOf(a.cur)*100)/100:p.amt,party:rpTN(p),desc,ref:p.ref||'',note:'',rpA:1})}else return 0;
+  p.posted=1;p.dest=d;return 1}
+{const o=A.mvSave;A.mvSave=async function(){const n0=(S.rentPays||[]).length,ed=!!UI.mvLk;await o.apply(this,arguments);if(ed)return;
+  const p=(S.rentPays||[]).length>n0?S.rentPays[S.rentPays.length-1]:null;if(!p||rpPosted(p)||!/^(cust|acc):/.test(p.dest||''))return;
+  const nm=p.dest.startsWith('cust:')?'عهدة '+p.dest.slice(5):'حساب '+(accOf(p.dest.slice(4))||{}).name;
+  if(await ask(`انحفظت دفعة الإيجار ${fmt(p.amt)} ₪ على المستأجر (${rpTN(p)}).\n\nترحّلها هلأ لـ«${nm}» عشان تبيّن برصيدها؟`,{title:'⬆ ترحيل دفعة الإيجار',ok:'رحّلها هلأ'})){rpPostTo(p,p.dest);save();render();toast('✓ انرحّلت لـ'+nm)}
+  else toast('الدفعة معلّقة: بتلاقيها بصفحة الإيجارات تحت «⏳ لسا ما ترحّلت»')}}
 
 /* --- مصروف مصدره أمين عهدة --- */
 const cuIs=n=>!!n&&cfgS().custodians.includes(n);
@@ -3798,7 +3808,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v95';
+const APP_VER='v96';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
