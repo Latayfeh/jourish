@@ -3809,7 +3809,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v97';
+const APP_VER='v98';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
@@ -3828,6 +3828,20 @@ window.addEventListener('error',ev=>{setTimeout(()=>bootFallback(String(ev.messa
 window.addEventListener('unhandledrejection',ev=>{setTimeout(()=>bootFallback(String((ev.reason&&ev.reason.message)||ev.reason||'').slice(0,120)),50)});
 setTimeout(()=>bootFallback(''),6000);
 boot().catch(e=>bootFallback(String(e&&e.message||e).slice(0,120)));
+/* ========= ⚖️ v98: خصم على المعلم + تسوية الفروقات ========= */
+A.vAdj=async()=>{const v=S.vendors.find(x=>x.id===ST.vend);if(!v)return;const L=S.vledger.filter(x=>x.vendor===v.id),rem=sum(L,x=>x.owed-x.paid),last=byDate(L)[0];
+  const r=await askForm('⚖️ خصم / تسوية · '+v.name,[
+    {k:'m',l:'شو بدك تعمل؟',t:'select',req:1,v:rem<-0.5?'set':'disc',o:[{v:'disc',l:'➖ خصم على المعلم (بينقص المستحق)'},{v:'set',l:'⚖️ تسوية الفرق لصفر (الباقي الحالي '+fmt(rem)+' ₪)'},{v:'ref',l:'↩ المعلم رجّعلنا مبلغ دفعناه زيادة'}]},
+    {k:'amt',l:'المبلغ ₪ (للتسوية بيتحسب لحاله إذا فاضي)',t:'number',v:''},
+    {k:'phase',l:'المرحلة',t:'select',o:PH().map(p=>({v:p.id,l:p.short||p.name})),v:ST.ph||(last&&last.phase)||(PH()[0]||{}).id},
+    {k:'date',l:'التاريخ',t:'date',v:today()},{k:'desc',l:'السبب',v:'',ph:'مثلاً: خصم نهاية الحساب · فروقات القصارة',wide:1}],
+    {ok:'سجّل',note:'الخصم والتسوية بيتسجّلوا حركة واضحة بكشف المعلم (⚖️) وما بيلمسوا أي دفعة قديمة ولا العهدة.'});if(!r)return;
+  let a=Math.abs(num(r.amt)||0),row={id:uid(),vendor:v.id,date:r.date||today(),phase:r.phase,adj:r.m,src:'⚖️ تسوية',owed:0,paid:0};
+  if(r.m==='disc'){if(!a)return toast('اكتب مبلغ الخصم');row.owed=-a;row.desc='➖ خصم: '+(r.desc||'خصم على الحساب')}
+  else if(r.m==='set'){const d=Math.round(rem*100)/100;if(Math.abs(d)<0.01)return toast('الحساب أصلاً صفر');row.owed=-d;row.desc='⚖️ تسوية فرق '+(d<0?'دفع زيادة ':'باقي ')+fmt(Math.abs(d))+' ₪'+(r.desc?': '+r.desc:'')}
+  else{if(!a)return toast('اكتب المبلغ المرجوع');row.paid=-a;row.desc='↩ مرجوع من المعلم: '+(r.desc||'دفع زيادة')+' (سجّل استلامه بالعهدة/البنك)'}
+  S.vledger.push(row);save();render();toast('✓ انسجّلت: '+row.desc)};
+{const o=R.vendors;R.vendors=function(){const h=o.apply(this,arguments);return h.replace(`data-t="vledger">+ اتفاق / حركة يدوية</button>`,`data-t="vledger">+ اتفاق / حركة يدوية</button><button class="btn sec" onclick="A.vAdj()">⚖️ خصم / تسوية</button>`)}}
 </script>
 </body>
 </html>
