@@ -343,6 +343,7 @@ body.fit #page>*{flex:none}
 body.fit #page>.tw.fitw{flex:1 1 auto;min-height:120px;overflow:auto}
 body.fit #page>.tw.fitw th{top:0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+td.dt,th.dt{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1886,7 +1887,7 @@ R.reports=()=>{
 };
 const inR=(d,f,t)=>(!f&&!t)||(d&&(!f||d>=f)&&(!t||d<=t));
 const perStr=(f,t)=>(f||t)?`الفترة: ${f||'البداية'} إلى ${t||'اليوم'}`:'كل الفترات';
-const rt=(cols,rows,foot)=>`<table><thead><tr>${cols.map(c=>`<th class="${c.n?'n':''}">${c.l}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td class="${c.n?'n':''}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="9">لا يوجد بيانات</td></tr>'}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table>`;
+const rt=(cols,rows,foot)=>`<table><thead><tr>${cols.map(c=>`<th class="${c.n?'n':''}${c.k==='date'||/^التاريخ|^Date/.test(c.l)?' dt':''}">${c.l}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td class="${c.n?'n':''}${c.k==='date'||/^التاريخ|^Date/.test(c.l)?' dt':''}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="9">لا يوجد بيانات</td></tr>'}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table>`;
 const kp=(a)=>`<div class="k">${a.map(x=>`<div><small>${x[0]}</small><b>${x[1]}</b></div>`).join('')}</div>`;
 const asc=a=>[...a].sort((x,y)=>(x.date||'').localeCompare(y.date||''));
 let phTag='',repHead='مشروع الحبايل';
@@ -3808,7 +3809,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v96';
+const APP_VER='v97';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
