@@ -8941,6 +8941,19 @@ A.rkList=()=>{const L=S.leases.filter(l=>l.ck&&prop(l.prop)).sort((a,b)=>String(
 {const o=R.props;R.props=function(){const h=o.apply(this,arguments),n=S.leases.filter(l=>l.ck).length;return h.replace('</button><span class="mut">عربي',`</button><button class="btn sec" type="button" onclick="A.rkList()">📂 العقود المحفوظة${n?' ('+n+')':''}</button><span class="mut">عربي`).replace('</button><span class="mut">فلسطين',`</button><button class="btn sec" type="button" onclick="A.rkList()">📂 العقود المحفوظة${n?' ('+n+')':''}</button><span class="mut">فلسطين`)}}
 {const st=document.createElement('style');st.textContent='.rkgc{border:1px dashed var(--line,#ccc);border-radius:12px;padding:10px;margin-bottom:8px}.rkgc .rkrow{align-items:center}.rkgt th,.rkgt td{font-size:12px}.rkls{display:grid;gap:8px;max-height:70vh;overflow:auto}.rkli{border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}.rklm{display:flex;flex-direction:column;gap:2px;min-width:0}';document.head.appendChild(st)}
 
+/* ========= ⇄ L233: اعكس الاتجاه للمحدد بكشف الشخص/الجهة ========= */
+const FLIP_T={party_dr:'party_cr',party_cr:'party_dr',t_pay:'t_recv',t_recv:'t_pay'};
+const flipOk=t=>t&&FLIP_T[t.type]&&!(+t.fee)&&!t.hb;
+{const o=selBar;selBar=function(){o.apply(this,arguments);const b=$('#bulk');if(!b||!b.classList.contains('on')||page!=='people'||!ST.person)return;
+  const n=[...(UI.sel||[])].filter(k=>k.startsWith('tx|')).length;if(!n||b.querySelector('.flipb'))return;
+  const d=b.querySelector('.btn.red');d&&d.insertAdjacentHTML('beforebegin',`<button type="button" class="btn sm flipb" onclick="A.txFlip()">⇄ اعكس الاتجاه (${n})</button>`)}}
+A.txFlip=async()=>{const p=person(ST.person);if(!p)return;const ids=[...(UI.sel||[])].filter(k=>k.startsWith('tx|')).map(k=>k.slice(3));
+  const T=ids.map(id=>S.tx.find(x=>x.id===id)).filter(Boolean),ok=T.filter(flipOk),bad=T.length-ok.length;if(!ok.length)return info('الحركات المحددة ما بتنعكس (فيها رسوم أو مربوطة بموقع البيت). عدّلها وحدة وحدة.');
+  const bt=b=>Object.keys(b).map(c=>`${fmt(Math.abs(b[c]))} ${c} ${b[c]>0.005?'عليه':b[c]<-0.005?'إله':''}`).join(' · ')||'صفر';
+  const sw=t=>{[t.frm,t.to]=[t.to,t.frm];t.type=FLIP_T[t.type]};const b0=bt(partyBals(p));ok.forEach(sw);const b1=bt(partyBals(p));ok.forEach(sw);
+  if(!(await ask(`رح ينعكس اتجاه ${ok.length} حركة بكشف «${p.name}» (اللي «سلّمته» بيصير «استلمته» والعكس).${bad?`\n\n⚠️ ${bad} حركة ما بتنعكس (فيها رسوم أو من موقع البيت) وبتضل زي ما هي.`:''}\n\nالرصيد هلأ: ${b0}\nالرصيد بعد العكس: ${b1}\n\nإذا طلع غلط: حدّدهم واعكسهم كمان مرة.`,{title:'⇄ عكس الاتجاه',ok:'اعكس'})))return;
+  ok.forEach(sw);save();A.selClear();render();toast('✓ انعكس اتجاه '+ok.length+' حركة')};
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -9258,7 +9271,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L232';
+const APP_VER='L233';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
