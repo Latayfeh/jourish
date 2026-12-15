@@ -8999,14 +8999,16 @@ A.rkxDel=id=>{const l=lease(id);if(!l||!l.ck)return;if(!confirm('تحذف نص �
 {const st=document.createElement('style');st.textContent='.rkxpb{border:1px dashed var(--line,#ccc);border-radius:12px;padding:10px;margin-bottom:10px}.rkyr{margin:6px 0 0;font-size:14px;opacity:.8}';document.head.appendChild(st)}
 
 /* ========= 🕊 L235: اسم الأم ورقمه بالعائلة بالشاشة الرئيسية + إدخال عدة وفيات بشاشة وحدة ========= */
-{const of=openForm;openForm=function(t,F,row,fn){if(F&&F.px==='m'&&!F.some(f=>f.k==='mom')){const i=F.findIndex(f=>f.k==='fam');F.splice(i+1,0,{k:'mom',l:'👩 اسم الأم',t:'text'},{k:'fno',l:'🔢 رقمه بالعائلة',t:'text'})}return of.apply(this,arguments)}}
+{const of=openForm;openForm=function(t,F,row,fn){if(F&&F.px==='m'&&!F.some(f=>f.k==='mom')){const i=F.findIndex(f=>f.k==='fam');F.splice(i+1,0,{k:'mom',l:'👩 اسم الأم',t:'text'},{k:'fno',l:'🔢 ترتيبه بين الإخوة',t:'number'})}const r=of.apply(this,arguments);if(F&&F.px==='m')mtFnoT();return r}}
+/* ترتيبه بين الإخوة: بيظهر بس إذا أخ أو أخت */
+function mtFnoT(){const k=$('#f_kin'),n=$('#f_fno');if(!k||!n)return;const box=n.closest('.fgrid>*')||n.parentElement,t=()=>{const on=/^(أخ|أخت|اخ|اخت)$/.test(norm(k.value||''))||!!n.value;box.hidden=!on;box.style.display=on?'':'none'};k.addEventListener('input',t);k.addEventListener('change',t);t()}
 /* البحث بيشمل اسم الأم والرقم */
 {const o=mtList;mtList=function(){const L=o.apply(this,arguments),q=mtN(ST.mtQ);if(!q)return L;const ids=new Set(L.map(x=>x.id));
   MT().forEach(x=>{if(!ids.has(x.id)&&mtN([x.mom,x.fno].join(' ')).includes(q))L.push(x)});return L}}
 /* البطاقة بتعرضهم */
-{const o=A.mtCard;A.mtCard=id=>{o(id);const x=mtX(id),h=$('#modal h2');if(!x||!h||(!x.mom&&!x.fno))return;h.insertAdjacentHTML('afterend',`<div class="mut">${x.fno?'🔢 رقمه بالعائلة: <b>'+esc(x.fno)+'</b>':''}${x.fno&&x.mom?' · ':''}${x.mom?'👩 الأم: <b>'+esc(x.mom)+'</b>':''}</div>`)}}
+{const o=A.mtCard;A.mtCard=id=>{o(id);const x=mtX(id),h=$('#modal h2');if(!x||!h||(!x.mom&&!x.fno))return;h.insertAdjacentHTML('afterend',`<div class="mut">${x.fno?'🔢 ترتيبه بين الإخوة: <b>'+esc(x.fno)+'</b>':''}${x.fno&&x.mom?' · ':''}${x.mom?'👩 الأم: <b>'+esc(x.mom)+'</b>':''}</div>`)}}
 /* ＋ عدة وفيات */
-const MTB_C=[['name','الاسم الكامل *','text'],['g','الجنس','g'],['mom','اسم الأم','text'],['fno','رقمه بالعائلة','text'],['fam','العائلة','fam'],['dod','تاريخ الوفاة','date'],['ageAt','العمر','number'],['pod','مكان الوفاة','text']];
+const MTB_C=[['name','الاسم الكامل *','text'],['g','الجنس','g'],['mom','اسم الأم','text'],['fno','ترتيبه بين الإخوة','number'],['fam','العائلة','fam'],['dod','تاريخ الوفاة','date'],['ageAt','العمر','number'],['pod','مكان الوفاة','text']];
 function mtbRow(r){r=r||{g:'m'};return `<tr>${MTB_C.map(([k,,t])=>`<td>${t==='g'?`<select data-k="g"><option value="m" ${r.g!=='f'?'selected':''}>ذكر</option><option value="f" ${r.g==='f'?'selected':''}>أنثى</option></select>`:`<input data-k="${k}" type="${t==='fam'?'text':t}" ${t==='fam'?'list="mtbfam"':''} ${t==='number'?'inputmode="numeric"':''} value="${esc(r[k]||'')}">`}</td>`).join('')}<td><button type="button" class="btn sec sm" onclick="this.closest('tr').remove()" title="شيل السطر">✕</button></td></tr>`}
 A.mtBulk=()=>{const fams=[...new Set(MT().map(x=>x.fam).filter(Boolean))];
   dlg(`<div class="dhd"><h3>🕊 إدخال عدة وفيات</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
@@ -9340,7 +9342,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L235';
+const APP_VER='L236';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
