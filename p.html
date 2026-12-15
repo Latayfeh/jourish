@@ -9031,6 +9031,9 @@ A.mtbSave=()=>{const R_=[...document.querySelectorAll('#mtbb tr')].map(tr=>{cons
   fn=function(o){const r=f0.apply(this,arguments);try{const n=norm(o.moN||'');if(n){const x=TR().p.find(p=>(row&&row.id?p.id===row.id:p.name===o.name&&p.moN===o.moN))||TR().p[TR().p.length-1];
     if(x&&!x.mo){const m=TR().p.find(p=>p.g==='f'&&(norm(p.full||'')===n||norm(p.name||'')===n));if(m&&m.id!==x.id){x.mo=m.id;save()}}}}catch(e){}return r}}return of.call(this,t,F,row,fn)}}
 
+/* 🛡 النافذة ما بتسكّر إلا إذا الضغطة بلّشت وخلصت على الخلفية (مش لما تختار من قائمة بتطلع برا النافذة) */
+{let _mdT=null;const md=e=>{_mdT=e.target};document.addEventListener("pointerdown",md,true);document.addEventListener("mousedown",md,true);document.addEventListener("click",e=>{const t=e.target;if(t&&t.classList&&t.classList.contains("mod")&&_mdT!==t){e.stopPropagation();e.preventDefault()}},true)}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -9348,7 +9351,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L237';
+const APP_VER='L238';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
@@ -9381,6 +9384,8 @@ A.vAdj=async()=>{const v=S.vendors.find(x=>x.id===ST.vend);if(!v)return;const L=
   else{if(!a)return toast('اكتب المبلغ المرجوع');row.paid=-a;row.desc='↩ مرجوع من المعلم: '+(r.desc||'دفع زيادة')+' (سجّل استلامه بالعهدة/البنك)'}
   S.vledger.push(row);save();render();toast('✓ انسجّلت: '+row.desc)};
 {const o=R.vendors;R.vendors=function(){const h=o.apply(this,arguments);return h.replace(`data-t="vledger">+ اتفاق / حركة يدوية</button>`,`data-t="vledger">+ اتفاق / حركة يدوية</button><button class="btn sec" onclick="A.vAdj()">⚖️ خصم / تسوية</button>`)}}
+/* 🛡 النافذة ما بتسكّر إلا إذا الضغطة بلّشت وخلصت على الخلفية (مش لما تختار من قائمة بتطلع برا النافذة) */
+{let _mdT=null;const md=e=>{_mdT=e.target};document.addEventListener("pointerdown",md,true);document.addEventListener("mousedown",md,true);document.addEventListener("click",e=>{const t=e.target;if(t&&t.classList&&t.classList.contains("mod")&&_mdT!==t){e.stopPropagation();e.preventDefault()}},true)}
 </script>
 </body>
 </html>

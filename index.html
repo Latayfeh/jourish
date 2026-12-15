@@ -3809,7 +3809,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v99';
+const APP_VER='v100';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
@@ -3842,6 +3842,8 @@ A.vAdj=async()=>{const v=S.vendors.find(x=>x.id===ST.vend);if(!v)return;const L=
   else{if(!a)return toast('اكتب المبلغ المرجوع');row.paid=-a;row.desc='↩ مرجوع من المعلم: '+(r.desc||'دفع زيادة')+' (سجّل استلامه بالعهدة/البنك)'}
   S.vledger.push(row);save();render();toast('✓ انسجّلت: '+row.desc)};
 {const o=R.vendors;R.vendors=function(){const h=o.apply(this,arguments);return h.replace(`data-t="vledger">+ اتفاق / حركة يدوية</button>`,`data-t="vledger">+ اتفاق / حركة يدوية</button><button class="btn sec" onclick="A.vAdj()">⚖️ خصم / تسوية</button>`)}}
+/* 🛡 النافذة ما بتسكّر إلا إذا الضغطة بلّشت وخلصت على الخلفية (مش لما تختار من قائمة بتطلع برا النافذة) */
+{let _mdT=null;const md=e=>{_mdT=e.target};document.addEventListener("pointerdown",md,true);document.addEventListener("mousedown",md,true);document.addEventListener("click",e=>{const t=e.target;if(t&&t.classList&&t.classList.contains("mod")&&_mdT!==t){e.stopPropagation();e.preventDefault()}},true)}
 </script>
 </body>
 </html>
