@@ -9024,6 +9024,12 @@ A.mtbSave=()=>{const R_=[...document.querySelectorAll('#mtbb tr')].map(tr=>{cons
   R_.forEach(o=>{o.ageAt=num(o.ageAt)||'';const t={id:uid(),dob:'',dobA:'',photo:'',...o};MT().push(t);mtSeq(t)});save();dlgCancel();render();toast('✓ انحفظ '+R_.length+' شخص')};
 {const o=R.mort;R.mort=function(){return o.apply(this,arguments).replace(`onclick="A.mtEdit()">＋ إضافة وفاة</button>`,`onclick="A.mtEdit()">＋ إضافة وفاة</button><button class="btn sec" onclick="A.mtBulk()">＋ عدة وفيات</button>`)}}
 {const st=document.createElement('style');st.textContent='.mod:has(.mtbt)>div{width:min(1150px,97vw);max-width:none}.mtbw{overflow:auto;max-height:60vh}.mtbt{width:100%;border-collapse:collapse}.mtbt th{font-size:12px;text-align:start;padding:4px;white-space:nowrap}.mtbt td{padding:3px}.mtbt input,.mtbt select{width:100%;min-width:90px}.mtbt td:first-child input{min-width:190px}';document.head.appendChild(st)}
+/* ========= 🌳 L237: شجرة العائلة «فرد جديد»: اسم الأم + الترتيب بين الإخوة فوق ========= */
+{const i=T_F.findIndex(f=>f.k==='ord');if(i>=0){const o=T_F.splice(i,1)[0];delete o.more;o.l='🔢 الترتيب بين إخوته';T_F.splice(T_F.findIndex(f=>f.k==='g')+1,0,o)}
+ T_F.splice(T_F.findIndex(f=>f.k==='g')+1,0,{k:'moN',l:'👩 اسم الأم',t:'list',o:()=>[...new Set(TR().p.filter(p=>p.g==='f').map(p=>p.full||p.name).filter(Boolean))]})}
+{const of=openForm;openForm=function(t,F,row,fn){if(F===T_F&&typeof fn==='function'){const mo=row&&row.mo&&tp(row.mo);if(row&&mo&&!row.moN)row={...row,moN:mo.full||mo.name};const f0=fn;
+  fn=function(o){const r=f0.apply(this,arguments);try{const n=norm(o.moN||'');if(n){const x=TR().p.find(p=>(row&&row.id?p.id===row.id:p.name===o.name&&p.moN===o.moN))||TR().p[TR().p.length-1];
+    if(x&&!x.mo){const m=TR().p.find(p=>p.g==='f'&&(norm(p.full||'')===n||norm(p.name||'')===n));if(m&&m.id!==x.id){x.mo=m.id;save()}}}}catch(e){}return r}}return of.call(this,t,F,row,fn)}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -9342,7 +9348,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L236';
+const APP_VER='L237';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
