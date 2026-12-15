@@ -8998,6 +8998,31 @@ A.rkxDel=id=>{const l=lease(id);if(!l||!l.ck)return;if(!confirm('تحذف نص �
   let last='';[...box.querySelectorAll('.rkli')].forEach(el=>{if(el.dataset.y!==last){last=el.dataset.y;el.insertAdjacentHTML('beforebegin',`<h4 class="rkyr">📅 ${esc(last)}</h4>`)}})}}
 {const st=document.createElement('style');st.textContent='.rkxpb{border:1px dashed var(--line,#ccc);border-radius:12px;padding:10px;margin-bottom:10px}.rkyr{margin:6px 0 0;font-size:14px;opacity:.8}';document.head.appendChild(st)}
 
+/* ========= 🕊 L235: اسم الأم ورقمه بالعائلة بالشاشة الرئيسية + إدخال عدة وفيات بشاشة وحدة ========= */
+{const of=openForm;openForm=function(t,F,row,fn){if(F&&F.px==='m'&&!F.some(f=>f.k==='mom')){const i=F.findIndex(f=>f.k==='fam');F.splice(i+1,0,{k:'mom',l:'👩 اسم الأم',t:'text'},{k:'fno',l:'🔢 رقمه بالعائلة',t:'text'})}return of.apply(this,arguments)}}
+/* البحث بيشمل اسم الأم والرقم */
+{const o=mtList;mtList=function(){const L=o.apply(this,arguments),q=mtN(ST.mtQ);if(!q)return L;const ids=new Set(L.map(x=>x.id));
+  MT().forEach(x=>{if(!ids.has(x.id)&&mtN([x.mom,x.fno].join(' ')).includes(q))L.push(x)});return L}}
+/* البطاقة بتعرضهم */
+{const o=A.mtCard;A.mtCard=id=>{o(id);const x=mtX(id),h=$('#modal h2');if(!x||!h||(!x.mom&&!x.fno))return;h.insertAdjacentHTML('afterend',`<div class="mut">${x.fno?'🔢 رقمه بالعائلة: <b>'+esc(x.fno)+'</b>':''}${x.fno&&x.mom?' · ':''}${x.mom?'👩 الأم: <b>'+esc(x.mom)+'</b>':''}</div>`)}}
+/* ＋ عدة وفيات */
+const MTB_C=[['name','الاسم الكامل *','text'],['g','الجنس','g'],['mom','اسم الأم','text'],['fno','رقمه بالعائلة','text'],['fam','العائلة','fam'],['dod','تاريخ الوفاة','date'],['ageAt','العمر','number'],['pod','مكان الوفاة','text']];
+function mtbRow(r){r=r||{g:'m'};return `<tr>${MTB_C.map(([k,,t])=>`<td>${t==='g'?`<select data-k="g"><option value="m" ${r.g!=='f'?'selected':''}>ذكر</option><option value="f" ${r.g==='f'?'selected':''}>أنثى</option></select>`:`<input data-k="${k}" type="${t==='fam'?'text':t}" ${t==='fam'?'list="mtbfam"':''} ${t==='number'?'inputmode="numeric"':''} value="${esc(r[k]||'')}">`}</td>`).join('')}<td><button type="button" class="btn sec sm" onclick="this.closest('tr').remove()" title="شيل السطر">✕</button></td></tr>`}
+A.mtBulk=()=>{const fams=[...new Set(MT().map(x=>x.fam).filter(Boolean))];
+  dlg(`<div class="dhd"><h3>🕊 إدخال عدة وفيات</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>
+   <div class="note">كل سطر شخص. اللي بيضل اسمه فاضي ما بينحفظ. التفاصيل الزيادة (الصورة، السبب، الدفن…) بتكمّلها بعدين من بطاقته.</div>
+   <datalist id="mtbfam">${fams.map(f=>`<option value="${esc(f)}">`).join('')}</datalist>
+   <div class="mtbw"><table class="mtbt"><thead><tr>${MTB_C.map(c=>`<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody id="mtbb">${mtbRow()+mtbRow()+mtbRow()}</tbody></table></div>
+   <div class="rkrow" style="margin-top:8px"><button type="button" class="btn sec sm" onclick="$('#mtbb').insertAdjacentHTML('beforeend',mtbRow())">＋ سطر</button><button type="button" class="btn sec sm" onclick="A.mtbDup()">⧉ كرّر آخر عائلة وأم</button></div>
+   <div class="dft"><button class="btn" type="button" onclick="A.mtbSave()">💾 حفظ الكل</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div>`);
+  setTimeout(()=>{const e=$('#mtbb input');e&&e.focus()},50)};
+A.mtbDup=()=>{const T=[...document.querySelectorAll('#mtbb tr')],l=T[T.length-1],v=k=>l?(l.querySelector(`[data-k="${k}"]`)||{}).value||'':'';$('#mtbb').insertAdjacentHTML('beforeend',mtbRow({g:'m',fam:v('fam'),mom:v('mom')}))};
+A.mtbSave=()=>{const R_=[...document.querySelectorAll('#mtbb tr')].map(tr=>{const o={};tr.querySelectorAll('[data-k]').forEach(e=>o[e.dataset.k]=norm(e.value||''));return o}).filter(o=>o.name);
+  if(!R_.length)return toast('اكتب اسم واحد على الأقل',null,1);
+  R_.forEach(o=>{o.ageAt=num(o.ageAt)||'';const t={id:uid(),dob:'',dobA:'',photo:'',...o};MT().push(t);mtSeq(t)});save();dlgCancel();render();toast('✓ انحفظ '+R_.length+' شخص')};
+{const o=R.mort;R.mort=function(){return o.apply(this,arguments).replace(`onclick="A.mtEdit()">＋ إضافة وفاة</button>`,`onclick="A.mtEdit()">＋ إضافة وفاة</button><button class="btn sec" onclick="A.mtBulk()">＋ عدة وفيات</button>`)}}
+{const st=document.createElement('style');st.textContent='.mod:has(.mtbt)>div{width:min(1150px,97vw);max-width:none}.mtbw{overflow:auto;max-height:60vh}.mtbt{width:100%;border-collapse:collapse}.mtbt th{font-size:12px;text-align:start;padding:4px;white-space:nowrap}.mtbt td{padding:3px}.mtbt input,.mtbt select{width:100%;min-width:90px}.mtbt td:first-child input{min-width:190px}';document.head.appendChild(st)}
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -9315,7 +9340,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L234';
+const APP_VER='L235';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
@@ -9334,6 +9359,20 @@ window.addEventListener('error',ev=>{setTimeout(()=>bootFallback(String(ev.messa
 window.addEventListener('unhandledrejection',ev=>{setTimeout(()=>bootFallback(String((ev.reason&&ev.reason.message)||ev.reason||'').slice(0,120)),50)});
 setTimeout(()=>bootFallback(''),6000);
 boot().catch(e=>bootFallback(String(e&&e.message||e).slice(0,120)));
+/* ========= ⚖️ v98: خصم على المعلم + تسوية الفروقات ========= */
+A.vAdj=async()=>{const v=S.vendors.find(x=>x.id===ST.vend);if(!v)return;const L=S.vledger.filter(x=>x.vendor===v.id),rem=sum(L,x=>x.owed-x.paid),last=byDate(L)[0];
+  const r=await askForm('⚖️ خصم / تسوية · '+v.name,[
+    {k:'m',l:'شو بدك تعمل؟',t:'select',req:1,v:rem<-0.5?'set':'disc',o:[{v:'disc',l:'➖ خصم على المعلم (بينقص المستحق)'},{v:'set',l:'⚖️ تسوية الفرق لصفر (الباقي الحالي '+fmt(rem)+' ₪)'},{v:'ref',l:'↩ المعلم رجّعلنا مبلغ دفعناه زيادة'}]},
+    {k:'amt',l:'المبلغ ₪ (للتسوية بيتحسب لحاله إذا فاضي)',t:'number',v:''},
+    {k:'phase',l:'المرحلة',t:'select',o:PH().map(p=>({v:p.id,l:p.short||p.name})),v:ST.ph||(last&&last.phase)||(PH()[0]||{}).id},
+    {k:'date',l:'التاريخ',t:'date',v:today()},{k:'desc',l:'السبب',v:'',ph:'مثلاً: خصم نهاية الحساب · فروقات القصارة',wide:1}],
+    {ok:'سجّل',note:'الخصم والتسوية بيتسجّلوا حركة واضحة بكشف المعلم (⚖️) وما بيلمسوا أي دفعة قديمة ولا العهدة.'});if(!r)return;
+  let a=Math.abs(num(r.amt)||0),row={id:uid(),vendor:v.id,date:r.date||today(),phase:r.phase,adj:r.m,src:'⚖️ تسوية',owed:0,paid:0};
+  if(r.m==='disc'){if(!a)return toast('اكتب مبلغ الخصم');row.owed=-a;row.desc='➖ خصم: '+(r.desc||'خصم على الحساب')}
+  else if(r.m==='set'){const d=Math.round(rem*100)/100;if(Math.abs(d)<0.01)return toast('الحساب أصلاً صفر');row.owed=-d;row.desc='⚖️ تسوية فرق '+(d<0?'دفع زيادة ':'باقي ')+fmt(Math.abs(d))+' ₪'+(r.desc?': '+r.desc:'')}
+  else{if(!a)return toast('اكتب المبلغ المرجوع');row.paid=-a;row.desc='↩ مرجوع من المعلم: '+(r.desc||'دفع زيادة')+' (سجّل استلامه بالعهدة/البنك)'}
+  S.vledger.push(row);save();render();toast('✓ انسجّلت: '+row.desc)};
+{const o=R.vendors;R.vendors=function(){const h=o.apply(this,arguments);return h.replace(`data-t="vledger">+ اتفاق / حركة يدوية</button>`,`data-t="vledger">+ اتفاق / حركة يدوية</button><button class="btn sec" onclick="A.vAdj()">⚖️ خصم / تسوية</button>`)}}
 </script>
 </body>
 </html>
