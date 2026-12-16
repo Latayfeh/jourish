@@ -4566,7 +4566,7 @@ A.pfSave=async ag=>{const u=PF;if(!u||u.busy)return;if(u.tree)u.tree.again=ag===
   if(!c){pNos();c=rgNew({name:nm});pfWrite(c,u);if(u.party)p=pfParty(c)}else pfWrite(c,u);
   regSync();const k=pfKey(c);if(M.length)pxDecide(k,M,m);if(m)c=rgByKey(k)||c;pfDone(u,c,p)};
 const pfKey=c=>c.pid?'p:'+c.pid:c.famId?'f:'+c.famId:c.trId?'t:'+c.trId:c.mId?'m:'+c.mId:c.hId?'h:'+c.hId:'r:'+c.id;
-function pfDone(u,c,p){if(u.tree||rgTr(c.trId))pfTree(u,c);regSync();PX=RGD=null;save();pfEnd({c,p:p||(c.pid?person(c.pid):null)});toast('✓ انحفظ '+rgNm(c)+' #'+c.no);if(MODE==='dbx')u.files.forEach(([f,id])=>attUpload([f],c.pid?'docs':'reg',c.pid?id:c.id))}
+function pfDone(u,c,p){if(u.tree||rgTr(c.trId))pfTree(u,c);if(u.wed)pfWed(u,c);regSync();PX=RGD=null;save();pfEnd({c,p:p||(c.pid?person(c.pid):null)});toast('✓ انحفظ '+rgNm(c)+' #'+c.no);if(MODE==='dbx')u.files.forEach(([f,id])=>attUpload([f],c.pid?'docs':'reg',c.pid?id:c.id))}
 A.regEdit=async id=>{const r=await pfOpen({c:id?rg(id):null});if(r&&S){if(r.c)ST.rg=r.c.id;render()}};
 /* ＋ جديد بأي نموذج */
 {const old=A.addPerson;A.addPerson=async(selId,name)=>{if(!S.regOn)return old(selId);const r=await pfOpen({party:1,name:typeof name==='string'?name:''});if(!r||!r.p)return;ppSet(selId,r.p);return r.p}}
@@ -9347,7 +9347,7 @@ A.spSave=()=>{if(!SP)return;const g=spG(),date=$('#sp_d').value,T=today();if(!g)
   const s=spSnap();if(!c.g)c.g=g;if(!o)o=rgNew({name:nm,full:nm,g:g==='f'?'m':'f',dob});const t0=rgTr(c.trId)&&rgTr(o.trId);spLink(c,o,date);const nt=!t0&&rgTr(c.trId);spClose();regSync();PX=RGD=null;save();render();toast(`✓ انربط «${rgNm(c)}» مع «${rgNm(o)}»${nt?' وانضاف للشجرة':''}`,spUndo(s))};
 /* بعد حفظ ملف الشخص: إذا الحالة صارت «متزوج» وما في زوج/ة مربوط */
 {const o=pfOpen;pfOpen=function(a){const r=o.apply(this,arguments);if(PF){PF.mar0=a&&a.c&&a.c.marital||'';const e=$('#pf_marital');if(e){const n=document.createElement('small');n.className='mut';e.after(n);const f=()=>{n.textContent=e.value===SP_M&&!(PF&&PF.c&&spOf(PF.c).some(spOn))?'💍 بعد الحفظ بنسألك مين الزوج / الزوجة':''};e.addEventListener('change',f);f()}}return r}}
-{const o=pfDone;pfDone=function(u,c,p){o.apply(this,arguments);if(S&&S.regOn&&c&&c.marital===SP_M&&u.mar0!==SP_M&&!spOf(c).some(spOn))setTimeout(()=>{if(S&&rg(c.id))spOpen(c.id)},60)}}
+{const o=pfDone;pfDone=function(u,c,p){o.apply(this,arguments);if(S&&S.regOn&&!u.tabs&&c&&c.marital===SP_M&&u.mar0!==SP_M&&!spOf(c).some(spOn))setTimeout(()=>{if(S&&rg(c.id))spOpen(c.id)},60)}}
 /* ===== بالملف ===== */
 const spSt=x=>x.m.end?'💔 مطلقين'+(x.m.end!=='1'?' من '+esc(x.m.end):''):spDead(x.o)?'🕊 '+(x.o.g==='f'?'متوفية':'متوفى'):'💍 متزوجين'+(x.m.date?' من '+esc(x.m.date):'');
 function spBox(c){const L=spOf(c),miss=c.marital===SP_M&&!L.some(spOn),can=c.g!=='f'||!L.some(spOn);
@@ -9380,7 +9380,7 @@ function pfMoms(){const u=PF,f=u&&(u.tn?tp(u.tn.fa):u.tree&&tp(pfFa(u.tree))),W=
 const pfFa=T=>{const c=T.ctx,x=c&&c.x;if(!x)return T.id?(tp(T.id)||{}).fa||'':'';return c.k==='sib'?x.fa||'':(c.k==='son'||c.k==='dau')&&x.g!=='f'?x.id:''};
 /* القيم بأسماء حقول الشجرة، لربط شخص موجود */
 const pfTVals=()=>({full:pfV('full'),dob:pfV('dob'),dod:pfV('dod'),dobA:pfV('dobA'),dodA:pfV('dodA'),nameEn:pfV('nameEn'),nick:pfV('nick'),pob:pfV('pob'),burial:pfV('burial'),job:pfV('job'),country:pfV('nat'),ord:pfV('sibN'),note:pfV('tNote'),moN:pfV('mom')});
-async function pfInTree(u,c){const T=u.tree;if(!T.ctx)return false;u.busy=1;const ok=await trLinkTo(c.trId,T.ctx,pfTVals());u.busy=0;if(ok&&PF===u){T.again=0;if(u.dead){regSync();pfMort(u,c);regSync();save()}pfEnd()}return ok}
+async function pfInTree(u,c){const T=u.tree;if(!T.ctx)return false;u.busy=1;const ok=await trLinkTo(c.trId,T.ctx,pfTVals());u.busy=0;if(ok&&PF===u){T.again=0;if(u.dead||(u.wed||[]).length){regSync();pfMort(u,c);if(u.wed)pfWed(u,c);regSync();save();render()}pfEnd()}return ok}
 /* بعد الكتابة على البطاقة: بطاقة الشجرة + ربط الأهل + الأم */
 function pfTree(u,c){let x=rgTr(c.trId);const T=u.tree,nw=!x;if(nw){if(!T)return;x=spNode(c);x.marital=c.marital||'';x.moN=c.mom||'';if(T.after)T.after(x);SPX=null;const L=spOf(c).filter(spOn);if(L.length)[c,...L.map(q=>q.o)].forEach(q=>{if(!q.marital)q.marital=SP_M})}
   const nm=pfV('tName');if($('#pf_tName')){if(nm)x.name=nm;else if(nw)x.name=spShort(c.full||rgNm(c))}if($('#pf_tNote')&&(nw||u.tn))x.note=pfV('tNote');
@@ -9404,7 +9404,7 @@ function pfDeadH(V){const x=PF.mx,v=k=>x?x[k]||'':'',r=PF.c&&PF.c.rel;
   return `<fieldset class="pfs sm" hidden><legend>🕊 الوفاة</legend><div class="pfg">${pfInp(PF_D[0],V('dod'))}${S.regM?pfInp(['mAge','⏳ العمر عند الوفاة','number'],v('ageAt')):''}${pfInp(['yob','سنة الميلاد بس (إذا اليوم مش معروف)','number'],'')}${pfInp(PF_D[1],V('dodA'))}${S.regM?pfInp(['mPod','مكان الوفاة','l',mtOpts('pod',[])],v('pod'))+pfInp(['mCause','سبب الوفاة','l',mtOpts('cause',MT_CAUSE)],v('cause')):''}${pfInp([...PF_D[2],'l',mtOpts('burial',[])],V('burial'))}${S.regM?pfInp(['mKin','صلة القرابة (فيك)','l',mtOpts('kin',MT_KIN)],x?v('kin'):MT_KIN.includes(r)?r:'')+pfInp(['mFam','اسم العائلة','l',mtOpts('fam',[])],v('fam'))+pfInp(['mLink','رابط خبر / نعي','url'],v('link'))+(v('spouse')?pfInp(['mSp','الزوج / الزوجة (مكتوب)'],v('spouse')):'')+`<div style="grid-column:1/-1"><label for="pf_mNote">ملاحظات الوفاة (بتظهر بسجل الوفيات)</label><textarea id="pf_mNote" rows="2">${esc(v('note'))}</textarea></div>`:''}</div>
    ${S.regM&&!x&&!PF.mort?`<label class="pfck"><input type="checkbox" id="pf_mAdd" ${PF.c&&PF.c.dod?'':'checked'}> ضيفه كمان لسجل الوفيات</label>`:''}</fieldset>`}
 /* بيضوّي العلامة وبيفتح حقولها */
-function pfDeadOn(){const b=$('#pf_dead'),f=$('#pf .sm');if(!b||!f)return;b.setAttribute('aria-pressed',PF.dead?'true':'false');b.classList.toggle('on',PF.dead);f.hidden=!PF.dead;const w=b.closest('.pfw');w.hidden=!!PF.mort;pfAge()}
+function pfDeadOn(){const b=$('#pf_dead'),f=$('#pf .pfs.sm');if(!b||!f)return;b.setAttribute('aria-pressed',PF.dead?'true':'false');b.classList.toggle('on',PF.dead);f.hidden=!PF.dead;const w=b.closest('.pfw');w.hidden=!!PF.mort;pfAge()}
 A.pfDead=async()=>{const u=PF;if(!u||u.busy)return;if(u.dead){if(u.mx)return info('«'+rgNm(u.c)+'» مسجّل بسجل الوفيات. إذا انضاف بالغلط، احذفه من صفحة الوفيات أول، وبعدها شيل العلامة من هون.','متوفى');
     if(pfV('dod')&&!(await ask('بينشال تاريخ الوفاة لما تحفظ، وبيرجع مسجّل حيّ بكل الأقسام.',{title:'مش متوفى؟',ok:'شيل العلامة'})))return;if(PF!==u)return;['dod','dodA'].forEach(k=>{$('#pf_'+k).value=''})}
   u.dead=!u.dead;pfDeadOn();if(u.dead)$('#pf_dod').focus()};
@@ -9416,7 +9416,7 @@ function pfAge(){const a=$('#pf_mAge'),y=$('#pf_yob');if(y&&document.activeEleme
 /* لازم ينعمل سجل وفاة جديد؟ */
 const pfNewM=u=>!!(u.dead&&S.regOn&&S.regM&&!(u.c&&u.c.mId)&&(u.mort||($('#pf_mAdd')||{}).checked));
 /* البطاقة → سجل الوفاة. السجل المفتوح بينكتب كامل، وسجل لقيناه بالمطابقة بيتعبّى الفاضي فيه بس */
-function pfMort(u,c){if(!u.dead||!S.regM||!$('#pf .sm'))return;let x=rgMt(c.mId);const nw=!x;if(nw){if(!pfNewM(u))return;x={id:uid(),name:c.full||rgNm(c),photo:''};MT().push(x);c.mId=x.id}
+function pfMort(u,c){if(!u.dead||!S.regM||!$('#pf .pfs.sm'))return;let x=rgMt(c.mId);const nw=!x;if(nw){if(!pfNewM(u))return;x={id:uid(),name:c.full||rgNm(c),photo:''};MT().push(x);c.mId=x.id}
   const all=nw||x===u.mx,put=(k,v)=>{if(all?true:v&&!x[k])x[k]=v||''};
   if(all)Object.entries(RG_MAP.m).forEach(([f,rf])=>{if(f!=='full'&&f!=='dob'&&(c[f]||$('#pf_'+f)))x[rf]=c[f]||''});if(all&&c.full)x.name=c.full;if(all){x.dob=c.dob||'';x.dobA=c.dob&&c.dobA?'1':''}
   PF_M.forEach(([k,rf])=>{if($('#pf_'+k))put(rf,k==='mNote'?$('#pf_mNote').value.trim():pfV(k))});const a=$('#pf_mAge');if(a)put('ageAt',a.readOnly?'':num(a.value)||'');
@@ -9428,6 +9428,68 @@ function pfMort(u,c){if(!u.dead||!S.regM||!$('#pf .sm'))return;let x=rgMt(c.mId)
 /* 🕊 صفحة الوفيات بتفتح نفس النموذج */
 {const old=A.mtEdit;A.mtEdit=async id=>{if(!S.regOn||!S.regM)return old(id);let c=null;if(id){regSync();c=rgByKey('m:'+id);if(!c)return old(id)}closeM(true);const Q={};const r=await pfOpen({c,mort:Q});if(!S)return;if(!r)return;render();if(Q.again&&!id)A.mtEdit()}}
 document.head.insertAdjacentHTML('beforeend',`<style>.pfw{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:13.5px}.pfw[hidden],.pfs[hidden]{display:none}.pfw button{min-height:40px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;padding:6px 16px;cursor:pointer}.pfw button.on{background:#2d4250;border-color:#2d4250;color:#fff;font-weight:700}.pfck{display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer}.pfck input{width:auto;min-height:0}#pf.co .pfw{display:none}#pf input.mtau{background:var(--sunk)}</style>`);
+
+/* ========= 🧭 L252: نموذج الشخص بأزرار من فوق + قسم الزواج + رفع/لصق الصورة =========
+   كل الأقسام بتضل موجودة بالصفحة (القيم ما بتضيع)، وبيبيّن القسم المختار بس (.cur). PF.tab = القسم الحالي.
+   PF.wed = [{id:رقم الزواج, o:رقم بطاقة الطرف الثاني أو '', nm:اسم جديد, date, st:''|'d', end}]، وبينكتب وقت الحفظ بـ pfWed. */
+const PT=[['main','👤 الأساسي','.s0'],['wed','💍 الزواج','.sw'],['dead','🕊 الوفاة','.pfs.sm'],['id','🪪 الهوية والجوازات','.s1,.sd'],['con','📍 التواصل','.s2'],['note','📝 ملاحظات','.sn']];
+const SP_W='أرمل/ة',ptMar=()=>[SP_M,SP_D,SP_W].includes(pfV('marital'))||!!(PF.wed&&PF.wed.length);
+const ptShow=k=>k==='wed'?!!$('#pf .sw')&&ptMar():k==='dead'?!!PF.dead&&!!$('#pf .pfs.sm'):k==='id'?!!$('#pf .s1'):true;
+const pwOn=w=>w.st!=='d'&&!(w.o&&rg(w.o)&&spDead(rg(w.o)));
+const ptMiss=k=>k==='main'?!(pfV('full')||pfV('name'))||(!!(PF.tree||PF.dead)&&!pfV('g')):k==='wed'?pfV('marital')===SP_M&&!PF.wed.some(pwOn):k==='dead'?!pfV('dod'):k==='id'?PF.docs.some(d=>d.issue&&d.exp&&d.issue>d.exp):false;
+function ptDraw(){const n=$('#pf .pfnv');if(!n||!PF)return;if(!ptShow(PF.tab))PF.tab='main';
+  const T=PT.filter(t=>ptShow(t[0])),sig=T.map(t=>t[0]+ +ptMiss(t[0])+ +(t[0]===PF.tab)).join();if(n.dataset.s===sig)return;n.dataset.s=sig;
+  n.innerHTML=T.map(([k,l])=>`<button type="button" role="tab" data-t="${k}" aria-selected="${k===PF.tab}" class="${k===PF.tab?'on':''}" onclick="A.pfTab('${k}')">${l}${ptMiss(k)?'<i class="ptd" title="ناقص" aria-label="ناقص"></i>':''}</button>`).join('');
+  PT.forEach(([k,,s])=>document.querySelectorAll(s.split(',').map(x=>'#pf '+x).join()).forEach(e=>e.classList.toggle('cur',k===PF.tab)))}
+A.pfTab=k=>{if(!PF||!$('#pf .pfnv')||!ptShow(k))return;PF.tab=k;ptDraw();const b=$('#pf .pfnv .on');if(b&&b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'nearest'})};
+/* 💍 بطاقات الزواج */
+function pwDraw(){const b=$('#pf .sw');if(!b||!PF)return;const f=pfV('g')==='f',me=PF.c,L=PF.wed;
+  b.innerHTML=`<legend>💍 الزواج</legend><div class="pwg">${L.map((w,i)=>{const o=w.o&&rg(w.o),dead=o&&spDead(o),n=o&&me&&me.trId&&o.trId?tKids(rgTr(me.trId)||{}).filter(k=>k.fa===o.trId||k.mo===o.trId).length:0,bz=!w.id&&o?spOf(o).filter(x=>spOn(x)&&x.o!==me&&(o.g==='f'||!f&&!o.g)):[];
+    return `<div class="pwc"><div class="pwh">${o?rgAv(o,38):'<span class="tav" style="width:38px;height:38px">＋</span>'}<span><b>${esc(o?spNm(o):w.nm)}</b><small>${w.st==='d'?'💔 طلاق':dead?'🕊 '+(o.g==='f'?'متوفية':'متوفى'):'💍 مستمر'}${n?' · أولادهم: '+n:''}${w.id?'':' · بينربط لما تحفظ'}</small></span>${w.id?'':`<button type="button" class="btn sec sm" onclick="A.pwDel(${i})" aria-label="شيل ${esc(o?rgNm(o):w.nm)}">✕</button>`}</div>
+     ${bz.length?`<div class="note">⚠️ مربوطة بزوج ثاني: ${bz.map(x=>esc(rgNm(x.o))).join('، ')}. إذا انتهى هداك الزواج، عدّله من ملفها.</div>`:''}
+     <div class="pfg"><div><label for="pw_st_${i}">الحالة</label><select id="pw_st_${i}" onchange="A.pwSet(${i},'st',this.value)"><option value="">مستمر</option><option value="d" ${w.st==='d'?'selected':''}>انتهى بالطلاق</option></select></div><div><label for="pw_date_${i}">تاريخ الزواج</label><input type="date" id="pw_date_${i}" value="${esc(w.date)}" onchange="A.pwSet(${i},'date',this.value)"></div>${w.st==='d'?`<div><label for="pw_end_${i}">تاريخ الطلاق (إذا معروف)</label><input type="date" id="pw_end_${i}" value="${esc(w.end)}" onchange="A.pwSet(${i},'end',this.value)"></div>`:''}${w.o||w.id?'':`<div><label for="pw_dob_${i}">تاريخ الميلاد (اختياري)</label><input type="date" id="pw_dob_${i}" value="${esc(w.dob||'')}" onchange="A.pwSet(${i},'dob',this.value)"></div>`}</div>
+     ${w.id&&o?`<button type="button" class="btn sec sm" onclick="A.pwGo('${o.id}')">افتح ${o.g==='f'?'ملفها':'ملفه'} ←</button>`:''}</div>`}).join('')}</div>
+   ${f&&L.some(pwOn)?'':`<div class="pwa"><label for="pw_q">＋ ${f?'الزوج':L.some(pwOn)?'زوجة ثانية':'الزوجة'}: اكتب الاسم أو الرقم</label><input id="pw_q" autocomplete="off" oninput="pwList()"><div id="pw_l"></div></div>`}`;pwList();ptDraw()}
+function pwCand(q){const old=SP,c={...(PF.c||{id:''}),g:pfV('g')};SP={c,sug:PF.spSug,kin:PF.spKin};try{return spCand(q).filter(x=>x!==PF.c&&!PF.wed.some(w=>w.o===x.id&&w.st!=='d'))}finally{SP=old}}
+function pwList(){const b=$('#pw_l'),i=$('#pw_q');if(!b||!i)return;const q=i.value.trim(),L=pwCand(q).slice(0,6);
+  b.innerHTML=(L.length&&!q?'<small class="mut">ممكن يكون حدا من هدول:</small>':'')+L.map(x=>spRow(x).replace('A.spPick','A.pwAdd')).join('')+(q?`<button type="button" class="spr new" onclick="A.pwNew()">＋ <span><b>أضف «${esc(q)}» شخص جديد</b><small>بتنعمل بطاقة وبتنربط لما تحفظ</small></span></button>`:'')}
+/* الحالة الاجتماعية بتتبع الزواجات */
+function pwMar(){const e=$('#pf_marital');if(!e)return;const v=PF.wed.some(pwOn)?SP_M:PF.wed.length&&PF.wed.every(w=>w.st==='d')&&[SP_M,''].includes(e.value)?SP_D:e.value;e.value=v}
+const pwErr=t=>{$('#pf_err').textContent=t||''};
+function pwPut(w){if(!pfV('g')){A.pfTab('main');pwErr('اختار الجنس أول، عشان نعرف مين الزوج ومين الزوجة.');return}pwErr();PF.wed.push({id:'',o:'',nm:'',date:'',st:'',end:'',...w});pwMar();pwDraw()}
+A.pwAdd=id=>pwPut({o:id});A.pwNew=()=>{const n=norm($('#pw_q').value);if(n)pwPut({nm:n})};
+A.pwDel=i=>{PF.wed.splice(i,1);pwDraw()};
+A.pwSet=(i,k,v)=>{const w=PF.wed[i];if(!w)return;w[k]=v;if(k==='st'){if(!v)w.end='';pwMar();pwDraw()}ptDraw()};
+A.pwGo=async id=>{const o=rg(id);if(!o||!PF||PF.busy)return;if(!o.trId&&ST.regOpen!==DEK)return info('سجل الأفراد مقفول. افتحه من صفحته لتشوف هالملف.');await A.pfCancel();if(PF||!S)return;o.trId&&rgTr(o.trId)?A.tEdit(o.trId):A.regEdit(o.id)};
+const pwBad=()=>{const T=today();for(const w of PF.wed||[]){const n=w.o&&rg(w.o)?rgNm(rg(w.o)):w.nm;if(w.date>T||w.end>T)return `الزواج مع «${n}»: التاريخ لسا ما إجا.`;if(w.st==='d'&&w.end&&w.date&&w.end<w.date)return `الزواج مع «${n}»: تاريخ الطلاق قبل تاريخ الزواج.`;if(w.date&&pfV('dob')&&!pfV('dobA')&&w.date<pfV('dob'))return `الزواج مع «${n}»: التاريخ قبل الميلاد.`}return ''};
+/* 💾 الزواجات بتنكتب بعد بطاقة الشجرة وقبل المزامنة */
+function pfWed(u,c){if(!u.wed)return;const all=()=>[...((S.tree&&S.tree.m)||[]),...WD()],fix=q=>{if(q===c)return;const on=spOf(q).some(spOn);if(!on&&(!q.marital||q.marital===SP_M)&&spOf(q).length&&spOf(q).every(x=>x.m.end))q.marital=SP_D;else if(on&&q.marital===SP_D)q.marital=SP_M};
+  u.wed.forEach(w=>{let m=w.id&&all().find(x=>x.id===w.id),o=w.o&&rg(w.o);if(w.id&&!m)return;
+    if(!m){if(!o&&w.o)return;if(!o)o=rgNew({name:w.nm,full:w.nm,g:c.g==='f'?'m':'f',dob:w.dob||''});if(o===c||spOf(c).some(x=>x.o===o&&!x.m.end))return;const keep=c.marital;m=spLink(c,o,w.date);c.marital=keep||c.marital;regSync()}
+    const end=w.st==='d'?w.end||'1':'';if((m.date||'')!==w.date)m.date=w.date;if((m.end||'')!==end)m.end=end;SPX=null;if(o)fix(o)})}
+{const o=pfDone;pfDone=function(u,c,p){u.tabs=1;return o.apply(this,arguments)}}
+/* 📷 الصورة */
+async function ptPhoto(f){const me=PF;if(!f||!me)return;const u=URL.createObjectURL(f);try{const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=u});const k=Math.min(1,256/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);if(PF===me){me.photo=c.toDataURL('image/jpeg',.82);pfPh()}}catch(e){toast('ما قدرنا نقرأ الصورة',null,1)}URL.revokeObjectURL(u)}
+A.ptUp=()=>{const i=document.createElement('input');i._ps=1;i.type='file';i.accept='image/*';i.onchange=()=>ptPhoto(i.files[0]);i.click()};
+A.ptClip=async()=>{try{for(const it of await navigator.clipboard.read()){const t=it.types.find(t=>/^image\//.test(t));if(t)return ptPhoto(await it.getType(t))}toast('ما في صورة منسوخة. انسخ الصورة نفسها أول',null,1)}catch(e){toast('المتصفح ما سمح باللصق من الزر. اضغط Ctrl + V',null,1)}};
+A.ptRm=()=>{PF.photo='';pfPh()};
+{const o=pfPh;pfPh=function(){o();const r=$('#pf_phx');if(r)r.hidden=!PF.photo}}
+{const o=pfWrite;pfWrite=function(c,u,b){o.apply(this,arguments);if(!b&&u.photo0&&!u.photo)[rgRec(c,'p'),rgRec(c,'f'),rgRec(c,'t'),rgRec(c,'m'),c].forEach(x=>{if(x&&x.photo)x.photo=''})}}
+/* تركيب الأزرار على النموذج */
+{const o=pfOpen;pfOpen=function(a){const r=o.apply(this,arguments),u=PF,w=$('#pf');if(!u||!w)return r;const c=u.c;
+  u.wed=S.regOn&&!u.party?(c?spOf(c):[]).map(x=>({id:x.m.id,o:x.o.id,nm:'',date:x.m.date||'',st:x.m.end?'d':'',end:x.m.end&&x.m.end!=='1'?x.m.end:''})):null;
+  u.spKin=c?spKin(c):new Set();u.spSug=new Set();const x=c&&rgTr(c.trId);if(x)tKids(x).forEach(k=>{const i=k.fa===x.id?k.mo:k.fa,q=i&&RG().find(z=>z.trId===i);if(q)u.spSug.add(q.id)});
+  if(u.tree&&u.tree.ctx){const t=u.tree.ctx;if(t.k!=='sp'&&t.x){const q=RG().find(z=>z.trId===t.x.id);if(q)u.spKin.add(q.trId)}}
+  const ph=w.querySelector('.pft');ph.lastElementChild.insertAdjacentHTML('afterbegin',`<div class="ptb"><button type="button" class="btn sec sm" onclick="A.ptUp()">🖼 رفع صورة</button><button type="button" class="btn sec sm" onclick="A.ptClip()">📋 لصق</button><button type="button" class="btn sec sm" id="pf_phx" onclick="A.ptRm()" ${u.photo?'':'hidden'}>🗑 شيلها</button></div>`);
+  ph.insertAdjacentHTML('afterend','<div class="pfnv" role="tablist" aria-label="أقسام النموذج"></div>');w.classList.add('pt');w.querySelectorAll('details.pfs').forEach(d=>{d.open=true;const s=d.querySelector('summary');s.tabIndex=-1;s.onclick=e=>e.preventDefault()});
+  if(u.wed)w.querySelector('.s0').insertAdjacentHTML('afterend','<fieldset class="pfs sw"></fieldset>');const h=$('#pf_marital');if(h&&h.nextElementSibling&&h.nextElementSibling.tagName==='SMALL')h.nextElementSibling.remove();
+  u.tab=u.mort&&c?'dead':'main';if(u.wed)pwDraw();ptDraw();u.s0=pfSnap();
+  w.addEventListener('input',()=>PF===u&&ptDraw());w.addEventListener('change',e=>{if(PF!==u)return;if(e.target.id==='pf_marital'||e.target.id==='pf_g')pwDraw();ptDraw();if(e.target.id==='pf_marital'&&e.target.value===SP_M&&u.wed&&!u.wed.some(pwOn))A.pfTab('wed')});return r}}
+{const o=pfDeadOn;pfDeadOn=function(){o();if(PF&&$('#pf .pfnv')){if(PF.dead)PF.tab='dead';ptDraw()}}}
+{const o=A.pfKind;A.pfKind=k=>{o(k);PF.tab='main';ptDraw()}}
+/* الخطأ بيفتح قسمه */
+{const o=A.pfSave;A.pfSave=function(ag){if(PF&&!PF.busy&&PF.wed&&!PF.co){const b=pwBad();if(b){pwErr(b);A.pfTab('wed');return}}const p=o(ag),t=PF&&$('#pf_err')&&$('#pf_err').textContent;if(t)A.pfTab(/وثيقة/.test(t)?'id':/الوفاة لسا|اكتب تاريخ الوفاة/.test(t)?'dead':'main');return p}}
+document.head.insertAdjacentHTML('beforeend',`<style>.pfnv{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 2px}.pfnv button{position:relative;min-height:40px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:13.5px;padding:6px 14px;cursor:pointer;white-space:nowrap}.pfnv button.on{background:var(--pri,#7a1f35);border-color:var(--pri,#7a1f35);color:#fff;font-weight:700}.ptd{display:inline-block;width:8px;height:8px;border-radius:50%;background:#d33;margin-inline-start:6px;box-shadow:0 0 0 2px var(--card)}#pf.pt .pfs:not(.cur){display:none}#pf.pt .pfs summary{cursor:default;list-style:none}#pf.pt .pfs summary::-webkit-details-marker{display:none}#pf.co .pfnv{display:none}#pf.co .s2,#pf.co .sn{display:block!important}#pf_phx[hidden]{display:none}.ptb{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.pwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}.pwc{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}.pwc>.btn{margin-top:8px}.pwh{display:flex;gap:10px;align-items:center}.pwh span:nth-child(2){flex:1;min-width:0}.pwh small{display:block}.pwa{margin-top:12px}@media(max-width:560px){.pfnv{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}.pwg{grid-template-columns:1fr}}</style>`);
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -9746,7 +9808,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L251';
+const APP_VER='L252';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
