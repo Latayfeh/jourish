@@ -7844,12 +7844,12 @@ async function dyForm(k,d){d=d||{};const T=TY[k],accs=S.accounts.filter(a=>!a.cl
   F.splice(1,0,{k:'cur',l:'العملة',t:'select',o:[{v:'',l:'عملة الحساب'},...cs.map(c=>({v:c,l:c}))],v:d.id?d.cur:''});
   if(k==='exp'||k==='inc')F.push({k:'cat',l:k==='exp'?'على شو؟ (القسم ← البند)':'شو هالدخل؟ (القسم ← البند)',t:'select',o:dyCatO(dyCV(d.cg,d.cat),k),v:dyCV(d.cg,d.cat),wide:1,tree:k==='inc'?'in':'out'});
   F.push({k:'date',l:'التاريخ',t:'date',v:d.date||today()},{k:'desc',l:'تفاصيل (اختياري)',t:'text',v:d.desc||''},{k:'note',l:'ملاحظة',t:'text',v:d.note||'',wide:1});
-  const r=await askForm((d.id?'✏️ ':'')+DYK[k][0]+' '+DYK[k][1],F,{ok:d.id?'حفظ التعديل':'سجّل',note:'بتنسجل <b>مسودة</b> باليومية، وما بتأثر على أي رصيد لحد ما ترحّلها.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});
+  const pr=askForm((d.id?'✏️ ':'')+DYK[k][0]+' '+DYK[k][1],F,{ok:d.id?'حفظ التعديل':'سجّل',note:'بتنسجل <b>مسودة</b> باليومية، وما بتأثر على أي رصيد لحد ما ترحّلها.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'}),stg=stgForm(d.id&&d.tid),r=await pr;
   if(!r)return null;if(r.src==='__more')r.src=await dyMore(r.src);if(r.cat==='__new'){const n=await askForm('＋ بند جديد',[{k:'c',l:'اسم البند',t:'text',req:1,v:''}]);r.cat=n?dyNewCat(n.c,k==='inc'?'in':'out'):''}const a=dyAcc(r.src)||dyAcc(r.dst);const cur=r.cur||(a?a.cur:(d.cur||cs[0]));
   const o=Object.assign(d,{k,amt:num(r.amt),src:r.src||'',dst:r.dst||'',...dyCP(r.cat),desc:r.desc||'',cur,curSet:!!r.cur,date:r.date||today(),note:r.note||''});
   if(!o.id){o.id=uid();o.tid=uid();o.st='d';o.ts=Date.now();DY().push(o)}
   dyGuess(o);const c=dyCfg();c.last=c.last||{};if(T.f==='acct'&&o.src)c.last.src=o.src;if(T.t==='acct'&&k==='inc'&&o.dst)c.last.dst=o.dst;
-  return o}
+  o.tid=o.tid||uid();if(stg._f.length||stg._d.length)setTimeout(()=>stgSave([[stg,o.tid]]),60);return o}
 A.dyNew=async k=>{if(!S.accounts.length)return info('أضف حساب واحد على الأقل أول.');const o=await dyForm(k);if(!o)return;
   if(dyCfg().mode==='now'&&dyPost1(o)){save();render();return toast('✓ انسجلت وترحّلت')}save();render();toast('✓ انسجلت مسودة باليومية')};
 A.dyLine=async()=>{if(!S.accounts.length)return info('أضف حساب واحد على الأقل أول.');
@@ -7969,10 +7969,10 @@ const dyHbOn=()=>typeof hbMatch==='function'&&!!(LK().hababil&&LK().hababil.key)
 A.dyHb=async()=>{if(!S.accounts.length)return info('أضف حساب واحد على الأقل أول.');if(!dyHbOn())return info('الحبايل مش مربوطة بالموقع. اربطها من الإعدادات أول.');
   const ppl=dyPeople().filter(p=>hbMatch(p.id));if(!ppl.length)return info('ما في ولا شخص بجهات التعامل اسمه مطابق لصنايعي أو مورّد بالحبايل.');
   const accs=S.accounts.filter(a=>!a.closed),last=dyCfg().last||{};
-  const r=await askForm('🏗 دفعة للبناء',[{k:'amt',l:'المبلغ',t:'number',req:1,v:''},{k:'dst',l:'لمين؟ (صنايعي أو مورّد)',t:'select',o:[{v:'',l:'— اختار —'},...ppl.map(p=>({v:p.id,l:p.name}))],v:''},
+  const pr=askForm('🏗 دفعة للبناء',[{k:'amt',l:'المبلغ',t:'number',req:1,v:''},{k:'dst',l:'لمين؟ (صنايعي أو مورّد)',t:'select',o:[{v:'',l:'— اختار —'},...ppl.map(p=>({v:p.id,l:p.name}))],v:''},
     {k:'src',l:'من وين؟',t:'select',o:dyAccO(),v:dyDef()||last.src||''},{k:'desc',l:'تفاصيل',t:'text',v:''},{k:'date',l:'التاريخ',t:'date',v:today()}],
-    {ok:'سجّل',note:'بتنسجل مسودة. لما ترحّلها بيفتح نموذج الحركة الكامل، وبتنسجل بالحبايل كمان.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'});if(!r)return;if(r.src==='__more')r.src=await dyMore(r.src);
-  const a=dyAcc(r.src);DY().push({id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'t_pay',hb:1,amt:num(r.amt),src:r.src,dst:r.dst,cat:'',desc:r.desc||'',cur:a?a.cur:(cfgS().currencies||[])[0],date:r.date||today(),note:''});save();render();toast('✓ انسجلت مسودة للبناء')};
+    {ok:'سجّل',note:'بتنسجل مسودة. لما ترحّلها بيفتح نموذج الحركة الكامل، وبتنسجل بالحبايل كمان.',check:v=>num(v.amt)>0?null:'اكتب المبلغ'}),stg=stgForm(),r=await pr;if(!r)return;if(r.src==='__more')r.src=await dyMore(r.src);
+  const a=dyAcc(r.src),tid=uid();if(stg._f.length)setTimeout(()=>stgSave([[stg,tid]]),60);DY().push({id:uid(),tid,st:'d',ts:Date.now(),k:'t_pay',hb:1,amt:num(r.amt),src:r.src,dst:r.dst,cat:'',desc:r.desc||'',cur:a?a.cur:(cfgS().currencies||[])[0],date:r.date||today(),note:''});save();render();toast('✓ انسجلت مسودة للبناء')};
 /* 📊 ملخص الأسبوع (من اليومية، مرحّل وغير مرحّل) */
 function dyWeek(){const[a,b]=(()=>{const t=today(),d=new Date(t);d.setDate(d.getDate()-((d.getDay()+1)%7));return[d.toISOString().slice(0,10),t]})();
   const L=DY().filter(d=>d.date>=a&&d.date<=b),A2=d=>toAED(+d.amt,d.cur,d.date);let out=0,inn=0;const C={};
@@ -8080,12 +8080,13 @@ A.dyMulti=(op)=>{op=op||{};if(!S.accounts.length)return info('أضف حساب و
    <div class="err" id="jdmerr"></div><div class="dft"><button class="btn" id="jdmok" type="submit">سجّل</button><button class="btn sec" type="button" onclick="dlgCancel()">إلغاء</button></div></form>`);
   setTimeout(()=>{const f=document.querySelector('.jdma');f&&f.focus()},40);
   $('#jdmf').onsubmit=ev=>{ev.preventDefault();const s=$('#jdmsrc').value,cu=$('#jdmcur').value,dt=$('#jdmdate').value||today();
-    const rows=[...document.querySelectorAll('.jdmr')].map(r=>({amt:num(r.querySelector('.jdma').value),cat:r.querySelector('.jdmc').value,desc:norm(r.querySelector('.jdmd').value||''),date:r.querySelector('.jdmdt').value})).filter(r=>r.amt>0);
+    const all=[...document.querySelectorAll('.jdmr')].map(r=>({amt:num(r.querySelector('.jdma').value),cat:r.querySelector('.jdmc').value,desc:norm(r.querySelector('.jdmd').value||''),date:r.querySelector('.jdmdt').value,stg:r.querySelector('.fstg')}));if(all.some(r=>!(r.amt>0)&&r.stg&&r.stg._f.length)){$('#jdmerr').textContent='في فاتورة بسطر ما إله مبلغ. اكتب المبلغ أو احذف الفاتورة.';return}
+    const rows=all.filter(r=>r.amt>0);
     if(!rows.length){$('#jdmerr').textContent='اكتب مبلغ واحد على الأقل';return}
     const bad=[...document.querySelectorAll('.jdma')].some(i=>i.value.trim()&&!(num(i.value)>0));if(bad){$('#jdmerr').textContent='في مبلغ مش صحيح';return}
     const a=dyAcc(s),mm=$('#jdmmem'),tt=$('#jdmtrip'),L=rows.map(r=>({id:uid(),tid:uid(),st:'d',ts:Date.now(),k:'exp',...(mm?{mem:mm.value}:{}),...(tt?{trip:tt.value}:{}),amt:r.amt,src:s,dst:'',...dyCP(r.cat==='__new'?'':r.cat),desc:r.desc,cur:cu,curSet:!!(a&&a.cur!==cu),date:r.date||dt,note:''}));
     L.forEach(o=>{if(!o.src)dyGuess(o);DY().push(o)});if(mm)ST.dyMem=mm.value;const d=dyCfg();d.last=d.last||{};if(s)d.last.src=s;
-    let p=0;if(d.mode==='now')L.forEach(o=>{p+=dyPost1(o)});dlgClose();save();render();
+    let p=0;if(d.mode==='now')L.forEach(o=>{p+=dyPost1(o)});dlgClose();save();render();const up=L.map((o,i)=>[rows[i].stg,o.tid]).filter(x=>x[0]&&x[0]._f.length);if(up.length)setTimeout(()=>stgSave(up),60);
     toast(p?`✓ ${p} ترحّلت${L.length>p?` · ${L.length-p} مسودة`:''}`:`✓ ${L.length>1?L.length+' مصاريف انسجلت':'انسجلت'} مسودة`)}};
 A.dyOne=A.dyNew;A.dyNew=k=>k==='exp'?A.dyMulti():A.dyOne(k);
 
@@ -9057,7 +9058,7 @@ C.safemv.add=()=>openForm('إضافة – حركة خزنة',SF_F,C.safemv.pre?C
 function sfSweep(){setTimeout(()=>{if(!S||!S.safe)return;const ids=new Set(S.safe.moves.map(m=>m.id)),dead=(S.atts||[]).filter(a=>a.t==='safemv'&&!ids.has(a.rid));if(!dead.length)return;S.atts=S.atts.filter(a=>!dead.includes(a));save();if(MODE==='dbx')dead.forEach(a=>a.path&&dbxDel(a.path))},60000)}
 ['sfDel','sfPageDel'].forEach(k=>{const o=A[k];A[k]=async(...a)=>{const n=SAFE().moves.length;await o(...a);if(S&&SAFE().moves.length<n)sfSweep()}});
 /* 🔍 تكبير الصورة: أزرار، دولاب الماوس، دبل كليك، وسحب */
-function attZoomOn(){const im=$('#dlg .mod img:not(.athumb)');if(!im||im.closest('.azw'))return;const w=document.createElement('div');w.className='azw';im.before(w);w.append(im);im.style.maxWidth='none';im.draggable=false;
+function attZoomOn(root){const im=(root||$('#dlg')).querySelector('img:not(.athumb)');if(!im||im.closest('.azw'))return;const w=document.createElement('div');w.className='azw';im.before(w);w.append(im);im.style.maxWidth='none';im.draggable=false;
   w.insertAdjacentHTML('beforebegin','<div class="azb"><button type="button" class="attb" data-z="-1" title="تصغير">➖</button><b>100%</b><button type="button" class="attb" data-z="1" title="تكبير">➕</button><button type="button" class="attb" data-z="0" title="الحجم الأصلي للشاشة">↺</button><span class="mut">دبل كليك أو دولاب الماوس للتكبير، واسحب الصورة لتتنقل</span></div>');
   const bar=w.previousElementSibling;let z=1;
   const set=(n,cx,cy)=>{const r=w.getBoundingClientRect(),x=cx==null?r.width/2:cx-r.left,y=cy==null?r.height/2:cy-r.top,k=Math.min(6,Math.max(1,n))/z;const l=(w.scrollLeft+x)*k-x,t=(w.scrollTop+y)*k-y;z*=k;im.style.width=z*100+'%';w.scrollLeft=l;w.scrollTop=t;bar.querySelector('b').textContent=Math.round(z*100)+'%';w.classList.toggle('on',z>1.01)};
@@ -9067,6 +9068,42 @@ function attZoomOn(){const im=$('#dlg .mod img:not(.athumb)');if(!im||im.closest
 {const o=A.attView;A.attView=async id=>{await o(id);const a=(S&&S.atts||[]).find(x=>x.id===id),f=$('#dlg .dft');if(!a||!f||!f.querySelector('a[download]'))return;attZoomOn();
   const L=attsOf(a.t,a.rid),i=L.findIndex(x=>x.id===id);if(L.length>1)f.querySelector('.sp').insertAdjacentHTML('beforebegin',`<button class="btn sec sm" type="button" ${i?'':'disabled'} onclick="A.attView('${(L[i-1]||a).id}')">→ السابق</button><span class="mut">${i+1} من ${L.length}</span><button class="btn sec sm" type="button" ${i<L.length-1?'':'disabled'} onclick="A.attView('${(L[i+1]||a).id}')">التالي ←</button>`)}}
 document.head.insertAdjacentHTML('beforeend',`<style>.azw{overflow:auto;max-height:65vh;border-radius:8px;direction:ltr;background:var(--sunk,#222)}.azw img{display:block;cursor:zoom-in}.azw.on img{cursor:grab}.azb{display:flex;align-items:center;gap:6px;margin:4px 0 8px;font-size:13px;flex-wrap:wrap}.azb b{min-width:46px;text-align:center}.azb .mut{font-size:12px}</style>`);
+
+/* ========= 📎 L240: فواتير اليومية من شاشة الإدخال — بتنختار قبل الحفظ (أكثر من ملف لكل سطر) وبتنرفع معه =========
+   الملفات محفوظة على عنصر الصفحة نفسه (_f)، والمرفق بينربط بـ tid (رقم الحركة بعد الترحيل) فبيضل معها. */
+function stgH(el){const F=el._f,X=(el._x||[]).filter(a=>!el._d.includes(a.id)),b=(i,x)=>`<button type="button" class="attb" data-pk="${i}" data-x="${x}" title="عرض">👁</button><button type="button" class="attb del" data-rm="${i}" data-x="${x}" title="حذف">🗑</button>`;
+  el.innerHTML=`<button type="button" class="attb" data-add="0" title="فاتورة أو إيصال: صورة أو PDF، وممكن أكثر من ملف">📎 فاتورة / إيصال</button>${isTouch()?'<button type="button" class="attb" data-add="1">📷 تصوير</button>':''}${X.map(a=>`<span class="stgi">${a.thumb?`<img class="athumb" src="${a.thumb}" alt="">`:attIcon(a)}<i>${esc(a.name)}</i>${b(a.id,1)}</span>`).join('')}${F.map((x,i)=>`<span class="stgi">${x.u?`<img class="athumb" src="${x.o}" alt="">`:attIcon({type:x.t})}<i>${esc(x.f.name)}</i>${b(i,'')}</span>`).join('')}`}
+function stgAdd(el,fs){fs.forEach(f=>{if(f.size>ATT_MAX*2)return toast('«'+f.name+'» كبير جداً (أكثر من 30MB)',null,1);const t=f.type||guessMime(f.name);el._f.push({f,t,o:URL.createObjectURL(f),u:/^image\//.test(t)})});stgH(el)}
+function stgMk(tid){const el=document.createElement('div');el.className='fstg';el._f=[];el._d=[];el._x=tid?attsOf('tx',tid):[];stgH(el);
+  el.onclick=async e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();const d=b.dataset;
+    if(d.add!=null){if(MODE!=='dbx')return toast('المرفقات بتنحفظ بـDropbox، وهالمتصفح مش مربوط فيه.',null,1);const cam=d.add==='1',i=document.createElement('input');i.type='file';i.multiple=!cam;i.accept=cam?'image/*':'image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt';if(cam)i.capture='environment';i.onchange=()=>stgAdd(el,[...i.files]);i.click()}
+    else if(d.rm!=null){if(d.x)el._d.push(d.rm);else el._f.splice(+d.rm,1).forEach(x=>URL.revokeObjectURL(x.o));stgH(el)}
+    else if(d.pk!=null){if(!d.x){const x=el._f[+d.pk];return fpvOpen(x.f.name,x.t,x.o)}
+      const a=el._x.find(x=>x.id===d.pk);toast('جاري فتح «'+a.name+'»…');try{const c=await dbxGetBin(a.path),pl=await crypto.subtle.decrypt({name:'AES-GCM',iv:c.slice(0,12)},DEK,c.slice(12));document.querySelector('.toast')?.remove();fpvOpen(a.name,a.type,URL.createObjectURL(new Blob([pl],{type:a.type})),1)}catch(er){toast('ما قدرنا نفتح المرفق. تأكد من الإنترنت',null,1)}}};
+  return el}
+/* معاينة فوق النموذج المفتوح (ما بتمسح اللي مكتوب) */
+function fpvClose(){const p=$('#pkov');if(!p)return;if(p._r)URL.revokeObjectURL(p._u);removeEventListener('keydown',fpvKey,true);p.remove()}
+function fpvKey(e){if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();fpvClose()}}
+function fpvOpen(n,t,u,rev){fpvClose();const p=document.createElement('div');p.id='pkov';p._u=u;p._r=rev;p.innerHTML=`<div class="pkb" role="dialog" aria-modal="true" aria-label="${esc(n)}"><div class="dhd"><h3>${attIcon({type:t})} ${esc(n)}</h3><button type="button" class="x" aria-label="إغلاق" onclick="fpvClose()">✕</button></div>${/^image\//.test(t)?`<img src="${u}" alt="${esc(n)}" style="max-width:100%;border-radius:8px">`:/pdf/.test(t)?`<iframe src="${u}" title="${esc(n)}" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:8px"></iframe>`:'<div class="mut">هالنوع ما بينعرض هون.</div>'}<div class="dft"><button class="btn sec" type="button" onclick="fpvClose()">رجوع للنموذج</button></div></div>`;
+  document.body.append(p);addEventListener('keydown',fpvKey,true);attZoomOn(p);p.querySelector('.x').focus()}
+/* بعد الحفظ: ارفع الجديد واحذف اللي انشال */
+async function stgSave(P){for(const [el,tid] of P){if(!el)continue;
+  for(const id of el._d){const a=(S.atts||[]).find(x=>x.id===id);if(a){S.atts=S.atts.filter(x=>x.id!==id);save();dbxDel(a.path)}}
+  const F=el._f;if(F.length){await attUpload(F.map(x=>x.f),'tx',tid);F.forEach(x=>URL.revokeObjectURL(x.o))}else if(el._d.length)render();if(!S)return}}
+/* صندوق الفاتورة بنموذج askForm المفتوح هلأ */
+function stgForm(tid){const el=stgMk(tid),f=$('#dlg .dft');if(f)f.before(el);return el}
+{const o=dyRowH;dyRowH=i=>o(i).replace(/<\/div>\s*$/,'<div class="stgs"></div></div>')}
+function dyRowStg(){document.querySelectorAll('.jdmr .stgs').forEach(s=>s.replaceWith(stgMk()))}
+{const o=dyMAdd;dyMAdd=function(){o();dyRowStg()}}
+{const o=A.dyMulti;A.dyMulti=op=>{const r=o(op);dyRowStg();return r}}
+/* الكبسة على بطاقة موجودة: على الجوال بيفتح الصندوق (تصوير أو ملف)، وعلى الكمبيوتر اختيار أكثر من ملف */
+{const o=A.dyCam;A.dyCam=id=>{const d=DY().find(x=>x.id===id);if(!d)return;d.tid=d.tid||uid();return isTouch()?A.dyAtt(id):A.attAdd('tx',d.tid)}}
+/* مسودة انحذفت: ملفاتها بتنمسح بعد دقيقة (بعد فرصة «تراجع») */
+['dyDel','dySelDel'].forEach(k=>{const o=A[k];A[k]=async(...a)=>{const b=DY().map(d=>d.tid).filter(Boolean);await o(...a);if(!S)return;const n=new Set(DY().map(d=>d.tid)),g=b.filter(t=>!n.has(t)&&attsOf('tx',t).length);if(!g.length)return;
+  setTimeout(()=>{if(!S)return;const live=new Set([...DY().map(d=>d.tid),...S.tx.map(t=>t.id)]),D=(S.atts||[]).filter(x=>x.t==='tx'&&g.includes(x.rid)&&!live.has(x.rid));if(!D.length)return;S.atts=S.atts.filter(x=>!D.includes(x));save();if(MODE==='dbx')D.forEach(x=>x.path&&dbxDel(x.path))},60000)}});
+document.head.insertAdjacentHTML('beforeend',`<style>.fstg{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0}.stgi{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:10px;padding:3px 6px;font-size:12px;max-width:100%}.stgi i{font-style:normal;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pkov{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:12px}.pkb{background:var(--card);color:var(--ink,inherit);border-radius:14px;padding:14px;width:min(820px,100%);max-height:94vh;overflow:auto}</style>`);
+{const o=dyMDel;dyMDel=function(x){const r=x.closest('.jdmr'),s=r.querySelector('.fstg');if(s){s._f.forEach(y=>URL.revokeObjectURL(y.o));s._f=[];stgH(s)}return o(x)}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -9385,7 +9422,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L239';
+const APP_VER='L240';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
