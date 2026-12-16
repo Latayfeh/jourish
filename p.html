@@ -6649,12 +6649,13 @@ const SAFE=()=>{const s=S.safe=S.safe||{};s.pages=s.pages||[];s.moves=s.moves||[
 const sfPage=id=>SAFE().pages.find(p=>p.id===id)||SAFE().pages[0];
 const sfBal=id=>{const p=sfPage(id);return (+p.open||0)+sum(SAFE().moves.filter(m=>m.page===p.id),m=>m.type==='in'?+m.amt||0:-(+m.amt||0))};
 const sfList=k=>[...new Set(SAFE().moves.map(m=>m[k]).filter(Boolean))].sort();
-crud('safemv',()=>SAFE().moves,'حركة خزنة',[
+const SF_F=[
  {k:'page',l:'الصفحة',t:'select',o:()=>SAFE().pages.map(p=>({v:p.id,l:p.name+' ('+p.cur+')'}))},
  {k:'type',l:'نوع الحركة',t:'select',o:()=>[{v:'in',l:'إيداع (داخل)'},{v:'out',l:'صرف (خارج)'}]},
  {k:'date',l:'التاريخ',t:'date'},{k:'amt',l:'المبلغ (بعملة الصفحة)',t:'number',req:1},
  {k:'party',l:'المصدر / الجهة',t:'list',o:()=>sfList('party')},{k:'cat',l:'التصنيف (اختياري)',t:'list',o:()=>sfList('cat')},
- {k:'desc',l:'البيان',t:'text'},{k:'note',l:'ملاحظات',t:'textarea'}]);
+ {k:'desc',l:'البيان',t:'text'},{k:'note',l:'ملاحظات',t:'textarea'}];
+crud('safemv',()=>SAFE().moves,'حركة خزنة',SF_F);
 A.sfAdd=type=>{C.safemv.pre=()=>({page:sfPage(ST.sfp).id,type,date:today()});C.safemv.add()};
 A.sfEd=id=>{C.safemv.edit(id);const b=$('#fsave');if(b&&!$('#sf_del'))b.insertAdjacentHTML('afterend',`<button class="btn red" type="button" id="sf_del" onclick="A.sfDel('${id}')">🗑 حذف</button>`)};
 A.sfDel=async id=>{const L=SAFE().moves,i=L.findIndex(m=>m.id===id);if(i<0)return;if(!(await ask('حذف هالحركة؟',{title:'حذف',ok:'حذف',danger:true})))return;closeM(true);const [m]=L.splice(i,1);save();render();toast('انحذفت',()=>{L.splice(i,0,m);save();render()})};
@@ -6670,7 +6671,7 @@ R.safe=()=>{if(!pinOpen())return pinGate('الخزنة');const s=SAFE(),p=sfPage
    <div class="sftabs">${s.pages.map(x=>`<button type="button" class="${x.id===p.id?'on':''}" onclick="ST.sfp='${x.id}';render()"><b>${esc(x.name)}</b><small>${fmt(sfBal(x.id))} ${esc(x.cur)}</small></button>`).join('')}<button type="button" class="sfadd" onclick="A.sfPage()">＋ صفحة</button></div>
    <div class="sfks">${kp_('الرصيد',fmt(bal)+' '+cur,bal<0?'neg':'pos')}${kp_('الرصيد الافتتاحي'+(p.openDate?' ('+p.openDate+')':''),fmt(+p.open||0)+' '+cur)}${kp_('مجموع الإيداع',fmt(inn)+' '+cur,'pos')}${kp_('مجموع الصرف',fmt(out)+' '+cur,'neg')}</div>
    <div class="tool"><button class="btn" onclick="A.sfAdd('in')">＋ إيداع</button><button class="btn red" onclick="A.sfAdd('out')">− صرف</button><span style="flex:1"></span><button class="btn sec sm" onclick="A.sfPage('${p.id}')">✏️ الصفحة</button><button class="btn sec sm" onclick="A.sfPageDel()">حذف الصفحة</button><button class="btn sec sm" onclick="A.sfPrint()">🖨 كشف</button></div>
-   <section class="panel"><div class="tw"><table><thead><tr><th>التاريخ</th><th>الحركة</th><th>المصدر / الجهة</th><th>البيان</th><th class="n">إيداع</th><th class="n">صرف</th><th class="n">الرصيد</th></tr></thead><tbody>${all.length?[...all].reverse().map(m=>`<tr style="cursor:pointer" onclick="A.sfEd('${m.id}')"><td>${esc(m.date||'')}</td><td>${m.type==='in'?'<span class="pos">إيداع</span>':'<span class="neg">صرف</span>'}</td><td>${esc(m.party||'')}${m.cat?` <span class="pill">${esc(m.cat)}</span>`:''}</td><td>${esc(m.desc||'')}</td><td class="n">${m.type==='in'?fmt(m.amt):''}</td><td class="n">${m.type==='out'?fmt(m.amt):''}</td><td class="n"><b>${fmt(m.bal)}</b></td></tr>`).join(''):'<tr><td colspan="7" class="mut">ما في حركات لسا. ابدأ بـ«＋ إيداع».</td></tr>'}</tbody></table></div></section>`};
+   <section class="panel"><div class="tw"><table><thead><tr><th>التاريخ</th><th>الحركة</th><th>المصدر / الجهة</th><th>البيان</th><th>📎 الفاتورة</th><th class="n">إيداع</th><th class="n">صرف</th><th class="n">الرصيد</th></tr></thead><tbody>${all.length?[...all].reverse().map(m=>`<tr style="cursor:pointer" onclick="A.sfEd('${m.id}')"><td>${esc(m.date||'')}</td><td>${m.type==='in'?'<span class="pos">إيداع</span>':'<span class="neg">صرف</span>'}</td><td>${esc(m.party||'')}${m.cat?` <span class="pill">${esc(m.cat)}</span>`:''}</td><td>${esc(m.desc||'')}</td><td>${sfAttCell(m.id)}</td><td class="n">${m.type==='in'?fmt(m.amt):''}</td><td class="n">${m.type==='out'?fmt(m.amt):''}</td><td class="n"><b>${fmt(m.bal)}</b></td></tr>`).join(''):'<tr><td colspan="8" class="mut">ما في حركات لسا. ابدأ بـ«＋ إيداع».</td></tr>'}</tbody></table></div></section>`};
 A.sfPrint=()=>{const p=sfPage(ST.sfp);let bal=+p.open||0;const all=SAFE().moves.filter(m=>m.page===p.id).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(m=>{bal+=m.type==='in'?+m.amt||0:-(+m.amt||0);return{...m,bal}});
   repWin('كشف الخزنة – '+p.name,p.cur+' · '+today(),kp([['الرصيد الافتتاحي',fmt(+p.open||0)],['الرصيد',fmt(bal)]])+rt([{l:'التاريخ',k:'date'},{l:'المصدر / الجهة',k:'party'},{l:'البيان',k:'desc'},{l:'إيداع',n:1,f:m=>m.type==='in'?fmt(m.amt):''},{l:'صرف',n:1,f:m=>m.type==='out'?fmt(m.amt):''},{l:'الرصيد',n:1,f:m=>fmt(m.bal)}],all))};
 {const i=PAGES.findIndex(p=>p[0]==='assets');PAGES.splice(i+1,0,['safe','🔐 الخزنة']);const g=NAVG.find(x=>x[1].includes('assets'));if(g)g[1].splice(g[1].indexOf('assets')+1,0,'safe')}
@@ -7787,7 +7788,7 @@ function sfDups(pid){const g={};SAFE().moves.filter(m=>m.page===pid).forEach(m=>
 A.sfDupFix=async()=>{const s=SAFE(),p=sfPage(ST.sfp),D=sfDups(p.id);if(!D.length)return info('ما في حركات مكررة بصفحة «'+p.name+'» ✓');
   const extra=D.reduce((n,a)=>n+a.length-1,0);
   if(!(await ask(`بصفحة «${p.name}» في ${D.length} حركة إلها نسخ مكررة (نفس التاريخ والنوع والمبلغ والبيان)، يعني ${extra} نسخة زيادة.\nأمثلة:\n${D.slice(0,6).map(a=>'• '+a[0].date+' · '+(a[0].desc||'')+' · '+fmt(a[0].amt)+' ×'+a.length).join('\n')}\n\nبنخلّي نسخة وحدة من كل وحدة ومنشيل الباقي. إذا في حركتين حقيقيتين متطابقتين، رجّعها بزر التراجع.`,{title:'🧩 الحركات المكررة',ok:'شيل الزيادة'})))return;
-  const snap=JSON.stringify(s),kill=new Set();D.forEach(a=>a.slice(1).forEach(m=>kill.add(m.id)));s.moves=s.moves.filter(m=>!kill.has(m.id));save();render();toast('✓ انشالت '+kill.size+' نسخة مكررة',()=>{S.safe=JSON.parse(snap);save();render()})};
+  const snap=JSON.stringify(s),kill=new Set();D.forEach(a=>a.slice(1).forEach(m=>{kill.add(m.id);attsOf('safemv',m.id).forEach(x=>{x.rid=a[0].id})}));s.moves=s.moves.filter(m=>!kill.has(m.id));save();render();toast('✓ انشالت '+kill.size+' نسخة مكررة',()=>{S.safe=JSON.parse(snap);save();render()})};
 {const o=A.sfImpGo;A.sfImpGo=async()=>{const U=UI.sfi;if(U&&U.pg&&U.pg!=='new'){const have=new Set(SAFE().moves.filter(m=>m.page===U.pg).map(sfKey)),{R}=piParse(U.txt);let n=0;
     const keep=R.filter(r=>{const k=[['out',r.dr],['in',r.cr]].filter(x=>x[1]>0).every(([t,a])=>have.has(sfKey({page:U.pg,type:t,date:r.d,amt:a,desc:r.desc})));if(k)n++;return !k});
     if(n){if(!keep.length){UI.sfi=null;return info('كل الصفوف موجودة أصلاً بهالصفحة، ما انضاف شي ✓')}
@@ -9034,6 +9035,39 @@ A.mtbSave=()=>{const R_=[...document.querySelectorAll('#mtbb tr')].map(tr=>{cons
 /* 🛡 النافذة ما بتسكّر إلا إذا الضغطة بلّشت وخلصت على الخلفية (مش لما تختار من قائمة بتطلع برا النافذة) */
 {let _mdT=null;const md=e=>{_mdT=e.target};document.addEventListener("pointerdown",md,true);document.addEventListener("mousedown",md,true);document.addEventListener("click",e=>{const t=e.target;if(t&&t.classList&&t.classList.contains("mod")&&_mdT!==t){e.stopPropagation();e.preventDefault()}},true)}
 
+/* ========= 📎 L239: فواتير وإيصالات لحركات الخزنة (أكثر من ملف) + تكبير الصور والتنقل بين المرفقات ========= */
+/* attBoxHTML بيقرأ ATT_OK، فهاي الأنواع كانت قائمتها بتطلع فاضية لما يكون في أكثر من مرفق */
+['safemv','vals','rkg','rkp'].forEach(t=>{if(!ATT_OK.includes(t))ATT_OK.push(t)});
+const sfAttCell=id=>attsOf('safemv',id).length?attChip('safemv',id):`<button type="button" class="attb" title="ارفع فاتورة أو إيصال (صورة أو PDF، ممكن أكثر من ملف)" onclick="event.stopPropagation();A.attAdd('safemv','${id}')">📎 فاتورة</button>`;
+/* بشاشة الإدخال: حركة محفوظة = صندوق المرفقات، حركة جديدة = ملفات بتستنى الحفظ */
+function sfNewBox(){const L=UI.sfF||[];return `<div class="attbox" id="sfnew"><div style="display:flex;align-items:center;gap:8px;margin:12px 0 6px;flex-wrap:wrap"><b>📎 فاتورة / إيصال</b><span class="mut" style="font-size:12px">ممكن أكثر من ملف، وبتنرفع لما تكبس حفظ</span><span style="flex:1"></span>${isTouch()?'<button class="btn sec sm" type="button" onclick="A.sfPick(1)">📷 تصوير</button>':''}<button class="btn sec sm" type="button" onclick="A.sfPick()">＋ اختار ملفات</button></div>
+  ${L.map((x,i)=>`<div class="attrw"><button type="button" class="attrow" onclick="A.sfPeek(${i})"><span>${x.u?`<img class="athumb" src="${x.u}" alt="">`:attIcon({type:x.f.type||guessMime(x.f.name)})}</span><span class="an">${esc(x.f.name)}</span><small>${fmtSize(x.f.size)}</small></button><button type="button" class="attb" onclick="A.sfPeek(${i})">👁<i> عرض</i></button><button type="button" class="attb del" onclick="A.sfDrop(${i})">🗑<i> حذف</i></button></div>`).join('')}</div>`}
+const sfNewRe=()=>{const b=$('#sfnew');if(b)b.outerHTML=sfNewBox()};
+const sfFree=L=>(L||[]).forEach(x=>URL.revokeObjectURL(x.o));
+A.sfPick=cam=>{if(MODE!=='dbx')return A.attAdd('safemv','',cam);
+  const i=document.createElement('input');i.type='file';i.multiple=!cam;i.accept=cam?'image/*':'image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt';if(cam)i.capture='environment';i.onchange=()=>sfStage([...i.files]);i.click()};
+function sfStage(fs){if(!$('#sfnew')||!fs.length)return;fs.forEach(f=>{const o=URL.createObjectURL(f);UI.sfF.push({f,o,u:/^image\//.test(f.type)?o:''})});UI.fd=true;sfNewRe()}
+A.sfDrop=i=>{const x=UI.sfF.splice(i,1);sfFree(x);sfNewRe()};
+A.sfPeek=i=>{const x=UI.sfF[i];if(!x)return;const t=x.f.type||guessMime(x.f.name);UI.res=null;
+  dlg(`<div class="dhd"><h3>${attIcon({type:t})} ${esc(x.f.name)}</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${/^image\//.test(t)?`<img src="${x.o}" alt="${esc(x.f.name)}" style="max-width:100%;border-radius:8px">`:/pdf/.test(t)?`<iframe src="${x.o}" title="${esc(x.f.name)}" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:8px"></iframe>`:'<div class="mut">هالنوع ما بينعرض هون. بتقدر تنزّله بعد الحفظ.</div>'}<div class="dft"><button class="btn sec" type="button" onclick="dlgCancel()">إغلاق</button></div>`);
+  $('#dlg .mod>div').style.maxWidth='820px';attZoomOn()};
+SF_F.after=row=>{const g=$('#modal .fgrid');if(!g)return;sfFree(UI.sfF);UI.sfF=[];g.insertAdjacentHTML('afterend',row&&row.id?attBoxHTML('safemv',row.id):sfNewBox())};
+C.safemv.add=()=>openForm('إضافة – حركة خزنة',SF_F,C.safemv.pre?C.safemv.pre():null,r=>{r.id=uid();SAFE().moves.push(r);const L=UI.sfF||[];UI.sfF=[];if(L.length)setTimeout(()=>attUpload(L.map(x=>x.f),'safemv',r.id).finally(()=>sfFree(L)),60)});
+/* ملفات حركة انحذفت: بتنمسح بعد ما تخلص فرصة «تراجع» */
+function sfSweep(){setTimeout(()=>{if(!S||!S.safe)return;const ids=new Set(S.safe.moves.map(m=>m.id)),dead=(S.atts||[]).filter(a=>a.t==='safemv'&&!ids.has(a.rid));if(!dead.length)return;S.atts=S.atts.filter(a=>!dead.includes(a));save();if(MODE==='dbx')dead.forEach(a=>a.path&&dbxDel(a.path))},60000)}
+['sfDel','sfPageDel'].forEach(k=>{const o=A[k];A[k]=async(...a)=>{const n=SAFE().moves.length;await o(...a);if(S&&SAFE().moves.length<n)sfSweep()}});
+/* 🔍 تكبير الصورة: أزرار، دولاب الماوس، دبل كليك، وسحب */
+function attZoomOn(){const im=$('#dlg .mod img:not(.athumb)');if(!im||im.closest('.azw'))return;const w=document.createElement('div');w.className='azw';im.before(w);w.append(im);im.style.maxWidth='none';im.draggable=false;
+  w.insertAdjacentHTML('beforebegin','<div class="azb"><button type="button" class="attb" data-z="-1" title="تصغير">➖</button><b>100%</b><button type="button" class="attb" data-z="1" title="تكبير">➕</button><button type="button" class="attb" data-z="0" title="الحجم الأصلي للشاشة">↺</button><span class="mut">دبل كليك أو دولاب الماوس للتكبير، واسحب الصورة لتتنقل</span></div>');
+  const bar=w.previousElementSibling;let z=1;
+  const set=(n,cx,cy)=>{const r=w.getBoundingClientRect(),x=cx==null?r.width/2:cx-r.left,y=cy==null?r.height/2:cy-r.top,k=Math.min(6,Math.max(1,n))/z;const l=(w.scrollLeft+x)*k-x,t=(w.scrollTop+y)*k-y;z*=k;im.style.width=z*100+'%';w.scrollLeft=l;w.scrollTop=t;bar.querySelector('b').textContent=Math.round(z*100)+'%';w.classList.toggle('on',z>1.01)};
+  im.style.width='100%';bar.onclick=e=>{const b=e.target.closest('[data-z]');if(b)set(b.dataset.z==='0'?1:z*(b.dataset.z==='1'?1.4:1/1.4))};
+  im.ondblclick=e=>set(z>1.01?1:2.5,e.clientX,e.clientY);w.addEventListener('wheel',e=>{e.preventDefault();set(z*(e.deltaY<0?1.2:1/1.2),e.clientX,e.clientY)},{passive:false});
+  let d=null;w.onpointerdown=e=>{if(e.pointerType==='mouse'&&z>1.01){d=[e.clientX+w.scrollLeft,e.clientY+w.scrollTop];w.setPointerCapture(e.pointerId)}};w.onpointermove=e=>{if(d){w.scrollLeft=d[0]-e.clientX;w.scrollTop=d[1]-e.clientY}};w.onpointerup=w.onpointercancel=()=>{d=null}}
+{const o=A.attView;A.attView=async id=>{await o(id);const a=(S&&S.atts||[]).find(x=>x.id===id),f=$('#dlg .dft');if(!a||!f||!f.querySelector('a[download]'))return;attZoomOn();
+  const L=attsOf(a.t,a.rid),i=L.findIndex(x=>x.id===id);if(L.length>1)f.querySelector('.sp').insertAdjacentHTML('beforebegin',`<button class="btn sec sm" type="button" ${i?'':'disabled'} onclick="A.attView('${(L[i-1]||a).id}')">→ السابق</button><span class="mut">${i+1} من ${L.length}</span><button class="btn sec sm" type="button" ${i<L.length-1?'':'disabled'} onclick="A.attView('${(L[i+1]||a).id}')">التالي ←</button>`)}}
+document.head.insertAdjacentHTML('beforeend',`<style>.azw{overflow:auto;max-height:65vh;border-radius:8px;direction:ltr;background:var(--sunk,#222)}.azw img{display:block;cursor:zoom-in}.azw.on img{cursor:grab}.azb{display:flex;align-items:center;gap:6px;margin:4px 0 8px;font-size:13px;flex-wrap:wrap}.azb b{min-width:46px;text-align:center}.azb .mut{font-size:12px}</style>`);
+
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
   const n=(UI.sel||new Set()).size;b.className=n?'on':'';
@@ -9351,7 +9385,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L238';
+const APP_VER='L239';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
