@@ -3438,7 +3438,8 @@ A.tAdd=async(k,id)=>{const x=tp(id);if(!x)return;
   const pick=TR().p.filter(o=>o.id!==id),g=k==='fa'||k==='son'?'m':k==='mo'||k==='dau'?'f':k==='sp'?(x.g==='f'?'m':'f'):'';
   const lbl={fa:'أب',mo:'أم',sp:x.g==='f'?'زوج':'زوجة',son:'ابن',dau:'بنت',sib:'أخ / أخت'}[k];
   const sps=tSpouses(x).map(o=>o.s);
-  const r=await askForm('＋ '+lbl+' لـ '+x.name,[{k:'ex',l:'شخص موجود بالشجرة؟',t:'select',o:[{v:'',l:'— لا، شخص جديد'},...pick.filter(o=>!g||o.g===g).map(o=>({v:o.id,l:(o.full||o.name)+(o.dob?' · '+String(o.dob).slice(0,4):'')}))]},
+  const sug=k==='son'||k==='dau'?trSug(x).filter(o=>o.g===g):[],SG=new Set(sug);
+  const r=await askForm('＋ '+lbl+' لـ '+x.name,[{k:'ex',l:'شخص موجود بالشجرة؟'+(sug.length?' (⭐ '+sug.length+' اسم أبوهم مطابق)':''),t:'select',o:[{v:'',l:'— لا، شخص جديد'},...sug.map(o=>({v:o.id,l:'⭐ '+(o.full||o.name)+(o.dob?' · '+String(o.dob).slice(0,4):'')})),...pick.filter(o=>(!g||o.g===g)&&!SG.has(o)).map(o=>({v:o.id,l:(o.full||o.name)+(o.dob?' · '+String(o.dob).slice(0,4):'')}))]},
     ...(k==='son'||k==='dau')&&sps.length>1?[{k:'other',l:'من '+(x.g==='f'?'الزوج':'الزوجة'),t:'select',o:[{v:'',l:'—'},...sps.map(s=>({v:s.id,l:s.name}))]}]:[]],{ok:'متابعة',note:'اختار شخص موجود لتربطه، أو خليها «شخص جديد» وبيفتحلك نموذج تعبّيه.'});
   if(!r)return;const other=r.other||(sps.length===1?sps[0].id:'');
   const link=n=>{if(k==='fa'){x.fa=n.id;if(x.mo&&!TR().m.some(m=>(m.a===n.id&&m.b===x.mo)||(m.b===n.id&&m.a===x.mo)))TR().m.push({id:uid(),a:n.id,b:x.mo})}
@@ -3446,9 +3447,9 @@ A.tAdd=async(k,id)=>{const x=tp(id);if(!x)return;
     else if(k==='sp'){if(!TR().m.some(m=>(m.a===x.id&&m.b===n.id)||(m.b===x.id&&m.a===n.id)))TR().m.push({id:uid(),a:x.g==='f'?n.id:x.id,b:x.g==='f'?x.id:n.id})}
     else if(k==='son'||k==='dau'){if(x.g==='f'){n.mo=x.id;if(other)n.fa=other}else{n.fa=x.id;if(other)n.mo=other}}
     else if(k==='sib'){n.fa=x.fa||n.fa;n.mo=x.mo||n.mo}};
-  if(r.ex){link(tp(r.ex));save();render();toast('✓ انربط');return}
+  const ctx={x,k,link};if(r.ex){await trLinkTo(r.ex,ctx);return}
   const pre={g:g||'m'};if(k==='son'||k==='dau'||k==='sib'){const fa=k==='sib'?tp(x.fa):x.g==='m'?x:tp(other);if(fa)pre.full=fa.full||fa.name}
-  A.tEdit(null,pre,n=>{link(n);ST.tp=x.id})};
+  UI.trNew=ctx;A.tEdit(null,pre,n=>{link(n);ST.tp=x.id})};
 A.tDel=async id=>{const x=tp(id);if(!(await ask(`حذف «${x.name}» من الشجرة؟ علاقاته (أبناؤه، زواجه) بتنفك، والأشخاص التانيين بيضلّوا.`,{title:'حذف من الشجرة',ok:'حذف',danger:true})))return;
   const T=TR(),snap=JSON.stringify(T);T.p=T.p.filter(o=>o.id!==id);T.p.forEach(o=>{if(o.fa===id)o.fa='';if(o.mo===id)o.mo=''});T.m=T.m.filter(m=>m.a!==id&&m.b!==id);ST.tp=null;save();render();
   toast('انحذف',()=>{S.tree=JSON.parse(snap);save();render()})};
@@ -4349,7 +4350,7 @@ const pxFill={p:r=>({phone:r.phone,country:r.country,rel:r.rel,dob:r.dob,nameEn:
     if(a.go){UI.again=ag;return done(M,null)}
     const same=a.m.g.find(r=>r.s===kind);
     if(same&&self)return info('«'+same.nm+'» مسجّل بنفس القسم كمان، يعني الشخص مسجّل مرتين. ادمجهم أو احذف واحد منهم بعد ما تسكّر هالنموذج.','مسجّل مرتين');
-    if(same){pxOpen(same);toast('هاي معلوماته المسجّلة. عدّل عليها مباشرة');return}
+    if(same){if(kind==='t'&&UI.trCtx&&await trLinkTo(same.id,UI.trCtx,v))return;pxOpen(same);toast('هاي معلوماته المسجّلة. عدّل عليها مباشرة');return}
     const n=fill(a.m.g);pre=a.m.g.map(pxKey);hint.textContent='🔗 رح ينربط بـ: '+pxSec(a.m.g);if(!n){UI.again=ag;return done(M,a.m)}toast('✓ عبّينا '+n+' معلومة من ملفه. راجعها واضغط حفظ')};
   UI.px={kind,el:b,off:()=>{pre=null;hard=0;hint.textContent=''},use:(g,card,names)=>{let n=0;Object.entries(names).forEach(([k,x])=>{const e=$('#f_'+k);if(e&&x&&!e.value.trim()){e.value=x;e.classList.add('pxf');e.dispatchEvent(new Event('input',{bubbles:true}))}});n+=fill(card?[...g,{s:'r',raw:card}]:g);pre=g.map(pxKey);hard=1;hint.textContent='';UI.fd=true}}}}
 /* 🪪 نفس رقم الوثيقة */
@@ -4533,7 +4534,7 @@ async function ppPx(r,name){const u=UI.px;if(!u)return;let key;
   else key=r.p?'p:'+r.p.id:pfKey(r.c);
   if(u.kind==='p'&&r&&!r.p){const c=r.c;if(c.dod||c.mId)return info('«'+rgNm(c)+'» متوفى، فما بيصير جهة تعامل من هون. افتح ملفه بسجل الأفراد إذا لازم.','متوفى');if(!(await ask('«'+rgNm(c)+'» موجود بالسجل. بيصير جهة تعامل بنفس رقمه #'+c.no+'.',{title:'اختيار من السجل',ok:'اختاره'})))return;const p=pfParty(c);regSync();save();closeM(true);ST.person=p.id;go('people');render();return}
   const X=pxIdx(true),rec=X.K.get(key);if(!rec)return;const G=X.G.get(rec.g),same=G.find(x=>x.s===u.kind);
-  if(same){pxOpen(same);toast('مسجّل هون من قبل. هاي معلوماته');return}
+  if(same){if(u.kind==='t'&&UI.trCtx&&await trLinkTo(same.id,UI.trCtx,pxVals(T_F)))return;pxOpen(same);toast('مسجّل هون من قبل. هاي معلوماته');return}
   const c=S.regOn&&rgByKey(key),full=(c&&c.full)||rec.nm,short=c?rgNm(c):rec.nm;u.use(G,ppCard(key),PP_NAMES[u.kind](full,short));
   $('#ppf_l').innerHTML=`🔗 <b>${esc(short)}${c?' #'+c.no:''}</b> <span class="mut">${esc(pxSec(G))}</span> <button type="button" class="btn sec sm" onclick="A.ppUnlink()">✕ فك الربط</button>`}
 /* 👨‍👩‍👧 عائلتي */
@@ -9031,7 +9032,7 @@ A.mtbSave=()=>{const R_=[...document.querySelectorAll('#mtbb tr')].map(tr=>{cons
  T_F.splice(T_F.findIndex(f=>f.k==='g')+1,0,{k:'moN',l:'👩 اسم الأم',t:'list',o:()=>[...new Set(TR().p.filter(p=>p.g==='f').map(p=>p.full||p.name).filter(Boolean))]})}
 {const of=openForm;openForm=function(t,F,row,fn){if(F===T_F&&typeof fn==='function'){const mo=row&&row.mo&&tp(row.mo);if(row&&mo&&!row.moN)row={...row,moN:mo.full||mo.name};const f0=fn;
   fn=function(o){const r=f0.apply(this,arguments);try{const n=norm(o.moN||'');if(n){const x=TR().p.find(p=>(row&&row.id?p.id===row.id:p.name===o.name&&p.moN===o.moN))||TR().p[TR().p.length-1];
-    if(x&&!x.mo){const m=TR().p.find(p=>p.g==='f'&&(norm(p.full||'')===n||norm(p.name||'')===n));if(m&&m.id!==x.id){x.mo=m.id;save()}}}}catch(e){}return r}}return of.call(this,t,F,row,fn)}}
+    if(x&&!x.mo){const m=TR().p.find(p=>p.g==='f'&&(norm(p.full||'')===n||norm(p.name||'')===n));if(m&&m.id!==x.id){x.mo=m.id;save()}}}}catch(e){}return r};fn._tr=f0._tr}return of.call(this,t,F,row,fn)}}
 
 /* 🛡 النافذة ما بتسكّر إلا إذا الضغطة بلّشت وخلصت على الخلفية (مش لما تختار من قائمة بتطلع برا النافذة) */
 {let _mdT=null;const md=e=>{_mdT=e.target};document.addEventListener("pointerdown",md,true);document.addEventListener("mousedown",md,true);document.addEventListener("click",e=>{const t=e.target;if(t&&t.classList&&t.classList.contains("mod")&&_mdT!==t){e.stopPropagation();e.preventDefault()}},true)}
@@ -9104,6 +9105,29 @@ function dyRowStg(){document.querySelectorAll('.jdmr .stgs').forEach(s=>s.replac
 document.head.insertAdjacentHTML('beforeend',`<style>.fstg{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0}.stgi{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:10px;padding:3px 6px;font-size:12px;max-width:100%}.stgi i{font-style:normal;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pkov{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:12px}.pkb{background:var(--card);color:var(--ink,inherit);border-radius:14px;padding:14px;width:min(820px,100%);max-height:94vh;overflow:auto}</style>`);
 {const o=dyMDel;dyMDel=function(x){const r=x.closest('.jdmr'),s=r.querySelector('.fstg');if(s){s._f.forEach(y=>URL.revokeObjectURL(y.o));s._f=[];stgH(s)}return o(x)}}
+
+/* ========= 🌳 L241: إضافة قريب موجود أصلاً بالشجرة = ربط مباشر =========
+   قبل: «هو نفسه» كان يفتح بطاقته وينسى لمين كنا عم نضيفه. هلأ بينربط بالأب/الأم/الزوج/الإخوة فوراً مع تراجع. */
+const TR_L={fa:'أب',mo:'أم',sp:'زوج/زوجة',son:'ابن',dau:'بنت',sib:'أخ/أخت'};
+const trCtxTx=c=>c.k==='son'||c.k==='dau'?`لأولاد «${c.x.name}»`:c.k==='sib'?`لإخوة «${c.x.name}»`:`${TR_L[c.k]} لـ«${c.x.name}»`;
+function trAnc(x){const s=new Set(),q=[x.fa,x.mo];while(q.length){const i=q.pop();if(!i||s.has(i))continue;s.add(i);const p=tp(i);if(p)q.push(p.fa,p.mo)}return s}
+/* → true = انعالج (انربط أو انلغى) */
+async function trLinkTo(id,c,vals){const n=tp(id);if(!c||!n||!tp(c.x.id))return false;const x=c.x,kid=c.k==='son'||c.k==='dau',nm=o=>o?(o.full||o.name):'';
+  if(n.id===x.id)return info('هاد نفس الشخص، ما بينربط بحاله.'),true;
+  if((kid||c.k==='sib')?trAnc(x).has(n.id):(c.k==='fa'||c.k==='mo')&&trAnc(n).has(x.id))return info(`«${n.name}» مسجّل من ${kid||c.k==='sib'?'أجداد أو آباء':'أولاد أو أحفاد'} «${x.name}»، فما بيزبط هالربط. غالباً هاد شخص ثاني بنفس الاسم: اختار «شخص ثاني، كمّل التسجيل».`,'الربط مش منطقي'),true;
+  const want=kid?{[x.g==='f'?'mo':'fa']:x.id}:c.k==='sib'?{fa:x.fa,mo:x.mo}:{},diff=Object.keys(want).filter(k=>want[k]&&n[k]&&tp(n[k])&&n[k]!==want[k]);
+  if(diff.length&&!(await ask(`«${nm(n)}» مربوط هلأ بـ${diff.map(k=>(k==='fa'?'الأب':'الأم')+' «'+nm(tp(n[k]))+'»').join(' و')}. تغيّره لـ${diff.map(k=>'«'+nm(tp(want[k]))+'»').join(' و')}؟`,{title:'إله أهل مسجّلين',ok:'غيّره'})))return true;
+  if(kid&&!diff.length&&n[x.g==='f'?'mo':'fa']===x.id){closeM(true);ST.tp=x.id;render();toast(`«${n.name}» موجود أصلاً بأولاد «${x.name}»`);return true}
+  const snap=JSON.stringify(TR()),b={fa:n.fa,mo:n.mo};c.link(n);
+  if(kid||c.k==='sib')['fa','mo'].forEach(k=>{if(b[k]&&tp(b[k])&&!diff.includes(k))n[k]=b[k]});
+  if(vals)['full','dob','dod','nameEn','nick','pob','burial','job','country','ord','note','moN'].forEach(k=>{const v=vals[k];if(v&&!n[k]){n[k]=k==='ord'?num(v)||'':v;if(k==='dob'&&vals.dobA)n.dobA=vals.dobA;if(k==='dod'&&vals.dodA)n.dodA=vals.dodA}});
+  if(!n.mo&&n.moN){const m=TR().p.find(p=>p.g==='f'&&p.id!==n.id&&[norm(p.full||''),norm(p.name||'')].includes(norm(n.moN)));if(m)n.mo=m.id}
+  PX=null;closeM(true);ST.tp=x.id;save();if(page!=='tree')go('tree');render();toast(`✓ انضاف «${n.name}» ${trCtxTx(c)}`,()=>{S.tree=JSON.parse(snap);PX=null;save();render()});return true}
+/* سياق الإضافة بيضل مع النموذج (وكمان مع «حفظ وإضافة غيره») */
+{const of=openForm;openForm=function(t,F,row,fn){const c=UI.trNew;UI.trNew=null;if(c&&F===T_F&&fn)fn._tr=c;UI.trCtx=F===T_F&&!(row&&row.id)&&fn&&fn._tr||null;return of.call(this,t,F,row,fn)}}
+{const o=pxAsk;pxAsk=function(M,name){const p=o(M,name),c=UI.trCtx;if(c&&$('#modal .fgrid'))document.querySelectorAll('#dlg .pxr').forEach((el,i)=>{const t=M[i]&&M[i].g.find(r=>r.s==='t');if(!t)return;const f=tp(t.raw.fa);el.querySelector('div').insertAdjacentHTML('beforeend',`<small class="mut">الأب بالشجرة: ${f?esc(f.full||f.name):'مش محدد'}</small>`);el.querySelector('.btn').textContent=`✓ هو نفسه، ضيفه ${trCtxTx(c)}`;el.querySelector('.btn').style.whiteSpace='normal'});return p}}
+/* ⭐ موجودين بالشجرة بلا أب، واسم أبوهم بالاسم الكامل مطابق */
+function trSug(x){if(!x||x.g==='f')return[];const a=pxW(x.full||x.name),A=trAnc(x);if(!a.length)return[];return TR().p.filter(o=>{if(o.id===x.id||(o.fa&&tp(o.fa))||A.has(o.id))return false;const w=pxW(o.full||'');if(w.length<2||!pxEq(w[1],a[0]))return false;if(w.length>3&&a.length>2&&!pxEq(w[2],a[1]))return false;return !(x.dob&&o.dob&&+o.dob.slice(0,4)<+x.dob.slice(0,4)+12)})}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -9422,7 +9446,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L240';
+const APP_VER='L241';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
