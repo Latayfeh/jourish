@@ -9352,6 +9352,15 @@ A.spDel=async(cid,mid)=>{const c=rg(cid),x=c&&spOf(c).find(x=>x.m.id===mid);if(!
 {const o=tPage;tPage=function(x){const h=o(x),E=tSpouses(x).filter(q=>q.m.end);return E.length?h.replace(/(<button type="button" class="tadd" onclick="A\.tAdd\('sp',)/,(_,b)=>`<span class="pill">💔 مطلقين: ${E.map(q=>esc(q.s.name)).join('، ')}</span>`+b):h}}
 addEventListener('hashchange',()=>spClose());{const o=A.lock;A.lock=(...a)=>{spClose();return o(...a)}}
 document.head.insertAdjacentHTML('beforeend',`<style>#sph{z-index:60}#sph>div{max-width:520px}#sph [hidden]{display:none!important}.spme{display:flex;gap:10px;align-items:center;margin:8px 0 10px}.spme small{display:block}.spr{display:flex;width:100%;gap:10px;align-items:center;text-align:start;background:var(--sunk);color:inherit;border:1px solid var(--line);border-radius:11px;padding:8px 10px;margin-top:6px;cursor:pointer;font:inherit;min-width:0}.spr:hover,.spr:focus-visible{border-color:var(--pri)}.spr span{min-width:0}.spr>span:not(.tav){flex:1}.spr small{display:block;color:var(--mut);font-size:12.5px}.spr>i{font-style:normal;color:var(--pri);font-weight:600;font-size:13px}.spr.new{border-style:dashed;background:none}.spl{display:flex;gap:6px;align-items:center}.spl .spr{flex:1}.spl .attdel{margin-top:6px}</style>`);
+/* ===== L248: الحالة الاجتماعية بشاشة الشجرة (إضافة وتعديل)، متزامنة مع سجل الأفراد ===== */
+T_F.splice(T_F.findIndex(f=>f.k==='g')+1,0,{k:'marital',l:'💍 الحالة الاجتماعية',t:'select',o:()=>PF_F.flatMap(s=>s[1]).find(f=>f[0]==='marital')[3].map(x=>({v:x[0],l:x[1]}))});
+RG_MAP.t.marital='marital';RG_LBL.marital='الحالة الاجتماعية';
+const spCard=x=>x&&S.regOn&&RG().find(c=>c.trId===x.id);
+{const of=openForm;openForm=function(t,F,row,fn){if(F!==T_F||typeof fn!=='function')return of.apply(this,arguments);const id=row&&row.id,m0=id&&(tp(id)||{}).marital||'',f0=fn;
+  fn=function(o){const K=new Set(TR().p.map(p=>p.id)),r=f0.apply(this,arguments),nw=id?null:TR().p.filter(p=>!K.has(p.id)).find(p=>p.name===o.name),x=id?tp(id):nw;
+    if(x)setTimeout(()=>{if(!S||!S.regOn||!tp(x.id))return;regSync();const c=spCard(x);if(!c)return;const on=spOf(c).some(spOn);if(nw&&on&&!c.marital){c.marital=SP_M;regSync();save();return}if(c.marital===SP_M&&m0!==SP_M&&!on)spOpen(c.id)},200);return r};fn._tr=f0._tr;
+  const r=of.call(this,t,F,row,fn),e=$('#f_marital');if(e){const n=document.createElement('small');n.className='mut';e.after(n);const f=()=>{const c=id&&spCard(tp(id)),L=c?spOf(c).filter(spOn):[];n.textContent=L.length?'💍 '+L.map(q=>rgNm(q.o)).join(' · '):e.value===SP_M&&m0!==SP_M?'بعد الحفظ بنسألك مين الزوج / الزوجة':e.value===SP_M?'⚠️ مش مربوط لسا. اربطه من بطاقته بالشجرة.':''};e.addEventListener('change',f);f()}return r}}
+{const o=tPage;tPage=function(x){const h=o(x);return x.marital?h.replace('<div class="cinfo">',()=>`<div class="cinfo"><div><small>الحالة الاجتماعية</small><b>${esc(x.marital)}</b></div>`):h}}
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -9670,7 +9679,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L247';
+const APP_VER='L248';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
