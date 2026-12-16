@@ -3921,7 +3921,7 @@ function rgSyncOne(c){let n=0;c.b=c.b||{};c.cf=c.cf||{};const Z=v=>v==null?'':v;
   ks.forEach(k=>{const rec=rgRec(c,k),B=c.b[k]=c.b[k]||{};Object.entries(RG_MAP[k]).forEach(([f,rf])=>{const v=rgGet(k,rec,rf);
     if(B[f]===undefined){if(!Z(c[f])&&v){c[f]=v;n++}else if(v&&Z(c[f])!==v)c.cf[k+'.'+f]=v;B[f]=v;n++}
     else if(v!==B[f]){if(c.cf[k+'.'+f]!==undefined){c.cf[k+'.'+f]=v;if(v===Z(c[f]))delete c.cf[k+'.'+f]}else c[f]=v;B[f]=v;n++}})});
-  ks.forEach(k=>{const rec=rgRec(c,k),B=c.b[k];Object.entries(RG_MAP[k]).forEach(([f,rf])=>{if(c.cf[k+'.'+f]!==undefined)return;const v=Z(c[f]),cv=rgGet(k,rec,rf);if(k==='m'&&f==='dob'&&rec.dobA&&/-01-01$/.test(v))return;if(cv!==v){if(!v&&(f==='name'||f==='g'||k==='m')){c[f]=cv;return}rgSet(k,rec,rf,v);n++}if(B[f]!==v){B[f]=v;n++}})});
+  ks.forEach(k=>{const rec=rgRec(c,k),B=c.b[k];Object.entries(RG_MAP[k]).forEach(([f,rf])=>{if(c.cf[k+'.'+f]!==undefined)return;const v=Z(c[f]),cv=rgGet(k,rec,rf);if(k==='m'&&f==='dob'&&rec.dobA&&(/-01-01$/.test(v)||rec.dob===v))return;if(cv!==v){if(!v&&(f==='name'||f==='g'||k==='m')){c[f]=cv;return}rgSet(k,rec,rf,v);n++}if(B[f]!==v){B[f]=v;n++}})});
   Object.keys(c.cf).forEach(x=>{if(!rgRec(c,x[0])||c.cf[x]===Z(c[x.slice(2)])){delete c.cf[x];n++}});
   if(c.pid){const f=rgFam(c.famId),t=rgTr(c.trId);if(f&&f.pid!==c.pid){f.pid=c.pid;n++}if(t&&t.pid!==c.pid){t.pid=c.pid;n++}}
   const t=rgTr(c.trId);if(t&&c.famId&&t.famId!==c.famId){t.famId=c.famId;n++}return n}
@@ -4504,7 +4504,7 @@ const docOld=d=>!!d.exp&&S.docs.some(x=>x!==d&&x.person===d.person&&x.type===d.t
 const pfLoose=()=>S.regOn?RG().filter(c=>!c.arch&&!c.pid&&!c.dod&&!c.mId).flatMap(c=>(c.docs||[]).filter(d=>!c.docs.some(x=>x!==d&&x.type===d.type&&(x.country||'')===(d.country||'')&&x.exp>d.exp)).map(d=>({...d,pn:rgNm(c)}))):[];
 let PF=null;const pfV=k=>PF&&PF.lk&&k==='idNo'?PF.c.idNo||'':String(($('#pf_'+k)||{}).value||'').trim();
 function pfEnd(v){const r=PF&&PF.res;PF=null;const e=$('#pf');if(e)e.remove();cbClose();if(r)r(v||null)}
-const pfSnap=()=>JSON.stringify([...document.querySelectorAll('#pf input:not([type=file]),#pf select,#pf textarea')].map(e=>e.value))+(PF.photo||'');
+const pfSnap=()=>JSON.stringify([...document.querySelectorAll('#pf input:not([type=file]),#pf select,#pf textarea')].map(e=>e.value))+(PF.photo||'')+(PF.dead?1:'');
 A.pfCancel=async()=>{if(!PF||PF.busy)return;if(pfSnap()!==PF.s0&&!(await ask('اللي كتبته هون ما انحفظ. بدك تسكّر؟',{title:'معلومات ما انحفظت',ok:'سكّر بدون حفظ',cancel:'ارجع للكتابة'})))return;pfEnd()};
 const pfCtry=v=>`<option value="">—</option>`+countryOpts().map(o=>`<option value="${esc(o.v)}" ${o.v===v?'selected':''}>${esc(o.l)}</option>`).join('');
 function pfInp([k,l,t,o],v){const id='pf_'+k,a=`id="${id}"`;
@@ -4517,20 +4517,19 @@ function pfPh(){const b=$('#pf_ph');if(b)b.innerHTML=PF.photo?`<img class="tav" 
 A.pfPhoto=()=>pickPhoto(256,u=>{if(PF){PF.photo=u;pfPh()}});
 A.pfKind=k=>{PF.co=k==='co';document.querySelectorAll('#pf .pfk .tab').forEach(t=>t.classList.toggle('on',t.dataset.k===k));$('#pf').classList.toggle('co',PF.co)};
 /* o={c: بطاقة موجودة, name: اسم مكتوب, party: لازم يصير جهة تعامل} → {c,p} أو null */
-function pfOpen(o){if(PF)pfEnd();const c=o.c||null,T=o.tree||null,tn=c&&rgTr(c.trId)||null,lk=!!(c&&ST.regOpen!==DEK&&(T||tn)&&page!=='reg'),V=k=>c?(k==='name'?rgNm(c):c[k]||''):T&&T.pre&&T.pre[k]?T.pre[k]:k==='full'&&o.name?o.name:'';
-  return new Promise(res=>{PF={res,c,tree:T,tn,lk,mom0:c&&c.mom||'',party:!!o.party,co:false,files:[],photo0:c?rgPhoto(c):'',photo:c?rgPhoto(c):'',docs:(c?pfDocs(c):[]).map(d=>({...d}))};PF.ids0=PF.docs.map(d=>d.id);
+function pfOpen(o){if(PF)pfEnd();const c=o.c||null,T=o.tree||null,Q=o.mort||null,mx=c&&rgMt(c.mId)||null,tn=c&&rgTr(c.trId)||null,lk=!!(c&&ST.regOpen!==DEK&&(T||tn||Q)&&page!=='reg'),V=k=>c?(k==='name'?rgNm(c):mx&&!c.dob&&mx.dob&&(k==='dob'||k==='dobA')?mx[k]||'':mx&&k==='idNo'&&!lk?c.idNo||mx.idNo||'':c[k]||''):Q&&k==='g'?'m':T&&T.pre&&T.pre[k]?T.pre[k]:k==='full'&&o.name?o.name:'';
+  return new Promise(res=>{PF={res,c,tree:T,mort:Q,mx,dead:!o.party&&!!(Q||mx||V('dod')),tn,lk,mom0:c&&c.mom||'',party:!!o.party,co:false,files:[],photo0:c?rgPhoto(c):'',photo:c?rgPhoto(c):'',docs:(c?pfDocs(c):[]).map(d=>({...d}))};PF.ids0=PF.docs.map(d=>d.id);
     if(c&&!lk&&c.pass&&!PF.docs.some(d=>pxNum(d.num)===pxNum(c.pass)))PF.docs.unshift({...pfNewDoc('جواز سفر'),num:c.pass});
     if(!c)['جواز سفر','هوية'].forEach(t=>PF.docs.push(pfNewDoc(t)));
-    const w=document.createElement('div');w.id='pf';w.className='mod';w.innerHTML=`<div role="dialog" aria-modal="true" aria-label="معلومات الشخص"><div class="dhd"><h3>${c?'✏️ '+esc(rgNm(c))+' <span class="pno">#'+c.no+'</span>':T?'🌲 فرد جديد بالشجرة'+(T.ctx?' <small class="mut">'+esc(trCtxTx(T.ctx))+'</small>':''):'🆔 شخص جديد'}</h3><button type="button" class="x" onclick="A.pfCancel()" aria-label="إغلاق">✕</button></div>
+    const w=document.createElement('div');w.id='pf';w.className='mod';w.innerHTML=`<div role="dialog" aria-modal="true" aria-label="معلومات الشخص"><div class="dhd"><h3>${c?'✏️ '+esc(rgNm(c))+' <span class="pno">#'+c.no+'</span>':Q?'🕊 إضافة وفاة':T?'🌲 فرد جديد بالشجرة'+(T.ctx?' <small class="mut">'+esc(trCtxTx(T.ctx))+'</small>':''):'🆔 شخص جديد'}</h3><button type="button" class="x" onclick="A.pfCancel()" aria-label="إغلاق">✕</button></div>
      ${o.party&&!c?`<div class="tabs pfk"><button type="button" class="tab on" data-k="p" onclick="A.pfKind('p')">👤 شخص</button><button type="button" class="tab" data-k="co" onclick="A.pfKind('co')">🏢 محل / شركة</button></div>`:''}
-     ${T&&!tn&&!c?`<div class="ppf"><label for="ppf_q">👤 إله ملف عندك؟ اختاره بدل ما تكتب معلوماته</label>${ppIn('pft').replace('<input ','<input id="ppf_q" ')}</div>`:''}
+     ${(T&&!tn||Q)&&!c?`<div class="ppf"><label for="ppf_q">👤 إله ملف عندك؟ اختاره بدل ما تكتب معلوماته</label>${ppIn('pft').replace('<input ','<input id="ppf_q" ')}</div>`:''}
      <div class="pft"><button type="button" id="pf_ph" onclick="A.pfPhoto()" aria-label="الصورة الشخصية"></button><div><button type="button" class="btn sec" onclick="A.pfRead()">🪪 عبّي من صورة جواز / هوية</button><small class="mut" id="pf_rd" aria-live="polite">الاسم بس إلزامي، والباقي لما يتوفر.</small></div></div>
-     ${PF_F.map(([t,F],i)=>{const h=`<div class="pfg">${(i?F.filter(f=>!(lk&&f[0]==='idNo')):pfTrF(F,tn)).map(f=>pfInp(f,f[0]==='tName'?(tn?tn.name:''):V(f[0]))).join('')}</div>`,D=`<details class="pfs sd" ${!c&&!T||c&&!lk&&PF.docs.length?'open':''}><summary>🛂 الجوازات والهويات${c&&!lk&&PF.docs.length?' ('+PF.docs.length+')':''}</summary>${lk?'<div class="mut">🔒 سجل الأفراد مقفول. افتحه من صفحته لتشوف الهوية والجوازات.</div>':`<div id="pf_docs"></div><div class="tool"><button type="button" class="btn sec sm" onclick="A.pfDocAdd('جواز سفر')">＋ جواز</button><button type="button" class="btn sec sm" onclick="A.pfDocAdd('هوية')">＋ هوية</button><button type="button" class="btn sec sm" onclick="A.pfDocAdd('إقامة')">＋ هوية إقامة</button></div>`}</details>`;
-       return i?`<details class="pfs s${i}" ${!c&&!T||F.some(f=>V(f[0])&&!(lk&&f[0]==='idNo'))?'open':''}><summary>${t}</summary>${h}</details>${i===1?D:''}`:`<fieldset class="pfs s0"><legend>${t}</legend>${h}</fieldset>`}).join('')}
-     ${o.party?'':`<details class="pfs sm" ${PF_D.some(f=>V(f[0]))?'open':''}><summary>🕊 الوفاة (إذا متوفى)</summary><div class="pfg">${PF_D.map(f=>pfInp(f,V(f[0]))).join('')}</div></details>`}
-     <details class="pfs sn" ${!c&&!T||!lk&&(V('roles')||V('note'))||tn&&tn.note?'open':''}><summary>📝 ملاحظات</summary><div class="pfg">${T||tn?`<div style="grid-column:1/-1"><label for="pf_tNote">نبذة بالشجرة (بتظهر بكتاب العائلة)</label><textarea id="pf_tNote" rows="2">${esc(tn&&tn.note||'')}</textarea></div>`:''}${lk?'':pfInp(['roles','أدوار أخرى (وكيل، محامي، جار…)'],V('roles'))+`<div style="grid-column:1/-1"><label for="pf_note">ملاحظات خاصة (بسجل الأفراد بس)</label><textarea id="pf_note" rows="2">${esc(V('note'))}</textarea></div>`}</div></details>
-     <div class="err" id="pf_err"></div><div class="dft"><button type="button" class="btn" id="pf_save" onclick="A.pfSave()">${o.party?'✓ احفظ وارجع':'حفظ'}</button>${T&&!tn?'<button type="button" class="btn sec" onclick="A.pfSave(1)">حفظ وإضافة غيره</button>':''}<button type="button" class="btn sec" onclick="A.pfCancel()">إلغاء</button></div></div>`;
-    w.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();A.pfCancel()}e.stopPropagation()});document.body.appendChild(w);pfDocDraw();pfPh();PF.s0=pfSnap();setTimeout(()=>{const f=$(T&&!c?'#pf_tName':'#pf_full');if(f)f.focus()},30)})}
+     ${PF_F.map(([t,F],i)=>{const h=`<div class="pfg">${(i?F.filter(f=>!(lk&&f[0]==='idNo')):pfTrF(F,tn)).map(f=>pfInp(f,f[0]==='tName'?(tn?tn.name:''):V(f[0]))).join('')}</div>`,D=`<details class="pfs sd" ${!c&&!T&&!Q||c&&!lk&&PF.docs.length?'open':''}><summary>🛂 الجوازات والهويات${c&&!lk&&PF.docs.length?' ('+PF.docs.length+')':''}</summary>${lk?'<div class="mut">🔒 سجل الأفراد مقفول. افتحه من صفحته لتشوف الهوية والجوازات.</div>':`<div id="pf_docs"></div><div class="tool"><button type="button" class="btn sec sm" onclick="A.pfDocAdd('جواز سفر')">＋ جواز</button><button type="button" class="btn sec sm" onclick="A.pfDocAdd('هوية')">＋ هوية</button><button type="button" class="btn sec sm" onclick="A.pfDocAdd('إقامة')">＋ هوية إقامة</button></div>`}</details>`;
+       return i?`<details class="pfs s${i}" ${!c&&!T&&!Q||F.some(f=>V(f[0])&&!(lk&&f[0]==='idNo'))?'open':''}><summary>${t}</summary>${h}</details>${i===1?D:''}`:`<fieldset class="pfs s0"><legend>${t}</legend>${h}${o.party?'':pfChips()}</fieldset>${o.party?'':pfDeadH(V)}`}).join('')}
+     <details class="pfs sn" ${!c&&!T&&!Q||!lk&&(V('roles')||V('note'))||tn&&tn.note?'open':''}><summary>📝 ملاحظات</summary><div class="pfg">${T||tn?`<div style="grid-column:1/-1"><label for="pf_tNote">نبذة بالشجرة (بتظهر بكتاب العائلة)</label><textarea id="pf_tNote" rows="2">${esc(tn&&tn.note||'')}</textarea></div>`:''}${lk?'':pfInp(['roles','أدوار أخرى (وكيل، محامي، جار…)'],V('roles'))+`<div style="grid-column:1/-1"><label for="pf_note">ملاحظات خاصة (بسجل الأفراد بس)</label><textarea id="pf_note" rows="2">${esc(V('note'))}</textarea></div>`}</div></details>
+     <div class="err" id="pf_err"></div><div class="dft"><button type="button" class="btn" id="pf_save" onclick="A.pfSave()">${o.party?'✓ احفظ وارجع':'حفظ'}</button>${T&&!tn||Q&&!c?'<button type="button" class="btn sec" onclick="A.pfSave(1)">حفظ وإضافة غيره</button>':''}<button type="button" class="btn sec" onclick="A.pfCancel()">إلغاء</button></div></div>`;
+    w.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();A.pfCancel()}e.stopPropagation()});document.body.appendChild(w);pfDocDraw();pfPh();if(!o.party)pfDeadOn();PF.s0=pfSnap();setTimeout(()=>{const f=$(T&&!c?'#pf_tName':'#pf_full');if(f)f.focus()},30)})}
 document.addEventListener('keydown',e=>{if(PF&&!$('#dlg').innerHTML&&!(e.target.closest&&e.target.closest('#pf'))){e.stopPropagation();if(e.key==='Escape')A.pfCancel()}},true);
 addEventListener('hashchange',()=>{if(PF)pfEnd()});
 {const o=A.lock;A.lock=(...a)=>{if(PF)pfEnd();ppClose();return o(...a)}}
@@ -4551,16 +4550,17 @@ function pfWrite(c,u,blankOnly){PF_K.forEach(k=>{if(!$('#pf_'+k))return;let v=pf
   if(c.pid)S.docs=[...S.docs.filter(d=>d.person!==c.pid),...all];else c.docs=all;
   if(!blankOnly){const ps=all.filter(d=>/جواز/.test(d.type)&&d.num).sort((a,b)=>(b.exp||'').localeCompare(a.exp||''));if(ps.length)c.pass=ps[0].num;else if(gone.includes(pxNum(c.pass)))c.pass='';const hy=all.find(d=>d.type==='هوية'&&d.num);if(hy&&!c.idNo)c.idNo=hy.num}
   if(u.photo!==u.photo0&&u.photo&&(!blankOnly||!rgPhoto(c))){const recs=[rgRec(c,'p'),rgRec(c,'f'),rgRec(c,'t'),c].filter(Boolean);recs.forEach(x=>{if(x.photo)x.photo=''});recs[0].photo=u.photo}}
-A.pfSave=async ag=>{const u=PF;if(!u||u.busy)return;if(u.tree)u.tree.again=ag===1;const nm=pfV('name')||pfV('full'),err=t=>{$('#pf_err').textContent=t};if(!nm)return err('اكتب الاسم أول.');
-  if(u.docs.some(d=>d.issue&&d.exp&&d.issue>d.exp))return err('في وثيقة تاريخ إصدارها بعد تاريخ انتهائها.');if(pfV('dob')>today())return err('تاريخ الميلاد لسا ما إجا.');if(pfV('dod')>today())return err('تاريخ الوفاة لسا ما إجا.');if(pfV('dob')&&pfV('dod')&&!pfV('dobA')&&!pfV('dodA')&&pfV('dob')>pfV('dod'))return err('الميلاد بعد الوفاة. راجع التواريخ.');if(u.tree&&!u.party&&!pfV('g'))return err('اختار الجنس.');
+A.pfSave=async ag=>{const u=PF;if(!u||u.busy)return;if(u.tree)u.tree.again=ag===1;if(u.mort)u.mort.again=ag===1;const nm=pfV('name')||pfV('full'),err=t=>{$('#pf_err').textContent=t};if(!nm)return err('اكتب الاسم أول.');
+  if(u.docs.some(d=>d.issue&&d.exp&&d.issue>d.exp))return err('في وثيقة تاريخ إصدارها بعد تاريخ انتهائها.');if(pfV('dob')>today())return err('تاريخ الميلاد لسا ما إجا.');if(pfV('dod')>today())return err('تاريخ الوفاة لسا ما إجا.');if(pfV('dob')&&pfV('dod')&&!pfV('dobA')&&!pfV('dodA')&&pfV('dob')>pfV('dod'))return err('الميلاد بعد الوفاة. راجع التواريخ.');if((u.tree||u.dead)&&!u.party&&!pfV('g'))return err('اختار الجنس.');const nwM=pfNewM(u);if(u.dead&&!nwM&&!u.mx&&!pfV('dod'))return err('اكتب تاريخ الوفاة، أو خلّيه ينضاف لسجل الوفيات.');
   if(u.co){const M=pxFind('p',{name:nm});let m=null;if(M.length){u.busy=1;const a=await pxAsk(M,nm);u.busy=0;if(!a||PF!==u)return;m=a.m;const q=m&&m.g.find(r=>r.s==='p');if(q)return pfEnd({p:person(q.id)})}const p={id:uid(),name:norm(nm),tag:'جهة / شركة',rel:pfV('rel'),country:pfV('country'),cur:'AED',phone:pfV('phone'),note:pfV('note'),created:today()};S.people.push(p);pNos();if(M.length)pxDecide('p:'+p.id,M,m);save();return pfEnd({p})}
   const sig=(...x)=>JSON.stringify(x.map(v=>v||'')),ids=[pfV('idNo'),...u.docs.map(d=>d.num)].filter(Boolean),inp={name:[pfV('full'),nm,pfV('nameEn')],dob:pfV('dobA')?'':pfV('dob'),dod:pfV('dodA')?'':pfV('dod'),ids,fa:u.tree&&pfFa(u.tree)||''},self=u.c?pfKey(u.c):'';
   const same=u.c&&sig(u.c.full,rgNm(u.c),u.c.nameEn,u.c.dob,u.c.idNo)===sig(pfV('full'),nm,pfV('nameEn'),pfV('dob'),pfV('idNo'))&&!u.docs.some(d=>!d.id&&d.num&&pxNum(d.num)!==pxNum(u.c.pass));
-  const M=same?[]:pxFind(u.tree?'t':'r',inp,self);let m=null,c=u.c,p=null;
+  let M=same&&!nwM?[]:pxFind(u.tree?'t':u.mort?'m':'r',inp,self);if(same)M=M.filter(x=>x.g.some(q=>q.s==='m'));let m=null,c=u.c,p=null;
   if(M.length){u.busy=1;const a=await pxAsk(M,nm);u.busy=0;if(!a||PF!==u)return;m=a.m||null}
   if(m&&!c){const q=m.g.find(r=>r.s==='p');regSync();c=q?RG().find(x=>x.pid===q.id):m.g.map(r=>rgByKey(pxKey(r))).find(Boolean);
     if(!c&&q)return pfEnd({p:person(q.id)});
     if(c&&u.party&&!c.pid&&(c.dod||c.mId))return info('«'+rgNm(c)+'» مسجّل متوفى، فما بيطلع بقوائم الحركات.','متوفى');
+    if(c&&u.mort&&c.mId){const id=c.mId;pfEnd();A.mtCard(id);toast('مسجّل بالوفيات من قبل. هاي بطاقته');return}
     if(c&&u.tree&&rgTr(c.trId)){if(await pfInTree(u,c))return;if(PF!==u)return;pfEnd();ST.tp=c.trId;if(page!=='tree')go('tree');render();toast('مسجّل بالشجرة من قبل. هاي بطاقته');return}
     if(c){if(u.party){p=pfParty(c);regSync()}pfWrite(c,u,true);return pfDone(u,c,p)}}
   if(!c){pNos();c=rgNew({name:nm});pfWrite(c,u);if(u.party)p=pfParty(c)}else pfWrite(c,u);
@@ -9378,7 +9378,7 @@ function pfTrF(F,tn){return PF.tree||tn?[['tName','🌲 الاسم بالشجر�
 const pfFa=T=>{const c=T.ctx,x=c&&c.x;if(!x)return T.id?(tp(T.id)||{}).fa||'':'';return c.k==='sib'?x.fa||'':(c.k==='son'||c.k==='dau')&&x.g!=='f'?x.id:''};
 /* القيم بأسماء حقول الشجرة، لربط شخص موجود */
 const pfTVals=()=>({full:pfV('full'),dob:pfV('dob'),dod:pfV('dod'),dobA:pfV('dobA'),dodA:pfV('dodA'),nameEn:pfV('nameEn'),nick:pfV('nick'),pob:pfV('pob'),burial:pfV('burial'),job:pfV('job'),country:pfV('nat'),ord:pfV('sibN'),note:pfV('tNote'),moN:pfV('mom')});
-async function pfInTree(u,c){const T=u.tree;if(!T.ctx)return false;u.busy=1;const ok=await trLinkTo(c.trId,T.ctx,pfTVals());u.busy=0;if(ok&&PF===u){T.again=0;pfEnd()}return ok}
+async function pfInTree(u,c){const T=u.tree;if(!T.ctx)return false;u.busy=1;const ok=await trLinkTo(c.trId,T.ctx,pfTVals());u.busy=0;if(ok&&PF===u){T.again=0;if(u.dead){regSync();pfMort(u,c);regSync();save()}pfEnd()}return ok}
 /* بعد الكتابة على البطاقة: بطاقة الشجرة + ربط الأهل + الأم */
 function pfTree(u,c){let x=rgTr(c.trId);const T=u.tree,nw=!x;if(nw){if(!T)return;x=spNode(c);x.marital=c.marital||'';x.moN=c.mom||'';if(T.after)T.after(x);SPX=null;const L=spOf(c).filter(spOn);if(L.length)[c,...L.map(q=>q.o)].forEach(q=>{if(!q.marital)q.marital=SP_M})}
   const nm=pfV('tName');if($('#pf_tName')){if(nm)x.name=nm;else if(nw)x.name=spShort(c.full||rgNm(c))}if($('#pf_tNote')&&(nw||u.tn))x.note=pfV('tNote');
@@ -9389,9 +9389,43 @@ function pfTree(u,c){let x=rgTr(c.trId);const T=u.tree,nw=!x;if(nw){if(!T)return
 /* الاسم الكامل بيتركّب لحاله: الاسم + اسم الأب */
 document.addEventListener('input',e=>{const u=PF,t=e.target;if(!u||!u.tree||u.c||t.id!=='pf_tName')return;const f=$('#pf_full'),b=u.tree.pre.full||'';if(f&&(f.value===(u.autoF==null?b:u.autoF))){u.autoF=f.value=t.value.trim()&&b?t.value.trim()+' '+b:t.value.trim()||b}},true);
 /* 👤 اختيار شخص إله ملف */
-{const o=ppPick;ppPick=async function(el,r,q){if(el.dataset.pp!=='pft')return o.apply(this,arguments);ppClose();el.value='';const u=PF;if(!u||!u.tree)return;if(!r){$('#pf_full').value=q;$('#pf_full').focus();return}
-  regSync();const c=r.c||RG().find(c=>c.pid===r.p.id);if(!c)return;if(rgTr(c.trId)){if(await pfInTree(u,c))return;if(PF!==u)return;pfEnd();ST.tp=c.trId;if(page!=='tree')go('tree');render();toast('مسجّل بالشجرة من قبل. هاي بطاقته');return}
+{const o=ppPick;ppPick=async function(el,r,q){if(el.dataset.pp!=='pft')return o.apply(this,arguments);ppClose();el.value='';const u=PF;if(!u||!(u.tree||u.mort))return;if(!r){$('#pf_full').value=q;$('#pf_full').focus();return}
+  regSync();const c=r.c||RG().find(c=>c.pid===r.p.id);if(!c)return;if(u.mort){if(c.mId){const id=c.mId;pfEnd();A.mtCard(id);toast('مسجّل بالوفيات من قبل. هاي بطاقته');return}const res=u.res,Q=u.mort;u.res=null;pfOpen({c,mort:Q}).then(res);toast('هاي معلوماته. كمّل الوفاة واضغط حفظ');return}if(rgTr(c.trId)){if(await pfInTree(u,c))return;if(PF!==u)return;pfEnd();ST.tp=c.trId;if(page!=='tree')go('tree');render();toast('مسجّل بالشجرة من قبل. هاي بطاقته');return}
   const res=u.res,T=u.tree;u.res=null;pfOpen({c,tree:T}).then(res);const n=$('#pf_tName');if(n)n.value=spShort(c.full||rgNm(c));if(T.pre.g&&T.ctx&&!c.g)$('#pf_g').value=T.pre.g;toast('هاي معلوماته. راجعها واضغط حفظ')}}
+
+/* ========= 🧩 L250: حقول حسب حالة الشخص («شو هالشخص؟») =========
+   أول حالة: 🕊 متوفى. PF.dead = العلامة مضوّية · PF.mx = سجل الوفاة المفتوح · PF.mort={again} = النموذج انفتح من صفحة الوفيات.
+   حقول سجل الوفاة الخاصة = #pf_m…، وبتنكتب على S.mort بـ pfMort. بلا S.regM بتضل الحقول العامة بس (dod,dodA,burial). */
+const PF_M=[['mPod','pod'],['mCause','cause'],['mKin','kin'],['mFam','fam'],['mLink','link'],['mNote','note'],['mSp','spouse']];
+const pfChips=()=>`<div class="pfw"><span>شو هالشخص؟</span><button type="button" id="pf_dead" aria-pressed="false" onclick="A.pfDead()">🕊 متوفى</button></div>`;
+function pfDeadH(V){const x=PF.mx,v=k=>x?x[k]||'':'',r=PF.c&&PF.c.rel;
+  return `<fieldset class="pfs sm" hidden><legend>🕊 الوفاة</legend><div class="pfg">${pfInp(PF_D[0],V('dod'))}${S.regM?pfInp(['mAge','⏳ العمر عند الوفاة','number'],v('ageAt')):''}${pfInp(['yob','سنة الميلاد بس (إذا اليوم مش معروف)','number'],'')}${pfInp(PF_D[1],V('dodA'))}${S.regM?pfInp(['mPod','مكان الوفاة','l',mtOpts('pod',[])],v('pod'))+pfInp(['mCause','سبب الوفاة','l',mtOpts('cause',MT_CAUSE)],v('cause')):''}${pfInp([...PF_D[2],'l',mtOpts('burial',[])],V('burial'))}${S.regM?pfInp(['mKin','صلة القرابة (فيك)','l',mtOpts('kin',MT_KIN)],x?v('kin'):MT_KIN.includes(r)?r:'')+pfInp(['mFam','اسم العائلة','l',mtOpts('fam',[])],v('fam'))+pfInp(['mLink','رابط خبر / نعي','url'],v('link'))+(v('spouse')?pfInp(['mSp','الزوج / الزوجة (مكتوب)'],v('spouse')):'')+`<div style="grid-column:1/-1"><label for="pf_mNote">ملاحظات الوفاة (بتظهر بسجل الوفيات)</label><textarea id="pf_mNote" rows="2">${esc(v('note'))}</textarea></div>`:''}</div>
+   ${S.regM&&!x&&!PF.mort?`<label class="pfck"><input type="checkbox" id="pf_mAdd" ${PF.c&&PF.c.dod?'':'checked'}> ضيفه كمان لسجل الوفيات</label>`:''}</fieldset>`}
+/* بيضوّي العلامة وبيفتح حقولها */
+function pfDeadOn(){const b=$('#pf_dead'),f=$('#pf .sm');if(!b||!f)return;b.setAttribute('aria-pressed',PF.dead?'true':'false');b.classList.toggle('on',PF.dead);f.hidden=!PF.dead;const w=b.closest('.pfw');w.hidden=!!PF.mort;pfAge()}
+A.pfDead=async()=>{const u=PF;if(!u||u.busy)return;if(u.dead){if(u.mx)return info('«'+rgNm(u.c)+'» مسجّل بسجل الوفيات. إذا انضاف بالغلط، احذفه من صفحة الوفيات أول، وبعدها شيل العلامة من هون.','متوفى');
+    if(pfV('dod')&&!(await ask('بينشال تاريخ الوفاة لما تحفظ، وبيرجع مسجّل حيّ بكل الأقسام.',{title:'مش متوفى؟',ok:'شيل العلامة'})))return;if(PF!==u)return;['dod','dodA'].forEach(k=>{$('#pf_'+k).value=''})}
+  u.dead=!u.dead;pfDeadOn();if(u.dead)$('#pf_dod').focus()};
+/* العمر بيطلع لحاله إذا التواريخ معروفة */
+function pfAge(){const a=$('#pf_mAge'),y=$('#pf_yob');if(y&&document.activeElement!==y&&!y.value&&pfV('dobA')&&/-01-01$/.test(pfV('dob')))y.value=pfV('dob').slice(0,4);if(!a)return;const o={dob:pfV('dob'),dod:pfV('dod'),dobA:pfV('dobA')},v=o.dob&&o.dod&&o.dob<=o.dod?mtAge(o):null;if(v!=null)a.value=v;else if(a.readOnly)a.value='';a.readOnly=v!=null;a.classList.toggle('mtau',v!=null)}
+['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const i=PF&&!PF.party&&e.target.id;if(!i)return;
+  if(i==='pf_yob'){const y=num(e.target.value),d=$('#pf_dob'),a=$('#pf_dobA');if(y>1800&&y<=+today().slice(0,4)&&(!d.value||a.value)){d.value=y+'-01-01';a.value='1'}else if(!e.target.value&&a.value&&/-01-01$/.test(d.value)){d.value='';a.value=''}pfAge()}
+  else if(i==='pf_dob'||i==='pf_dod'||i==='pf_dobA'){if(i==='pf_dob'&&$('#pf_yob'))$('#pf_yob').value='';pfAge()}},true));
+/* لازم ينعمل سجل وفاة جديد؟ */
+const pfNewM=u=>!!(u.dead&&S.regOn&&S.regM&&!(u.c&&u.c.mId)&&(u.mort||($('#pf_mAdd')||{}).checked));
+/* البطاقة → سجل الوفاة. السجل المفتوح بينكتب كامل، وسجل لقيناه بالمطابقة بيتعبّى الفاضي فيه بس */
+function pfMort(u,c){if(!u.dead||!S.regM||!$('#pf .sm'))return;let x=rgMt(c.mId);const nw=!x;if(nw){if(!pfNewM(u))return;x={id:uid(),name:c.full||rgNm(c),photo:''};MT().push(x);c.mId=x.id}
+  const all=nw||x===u.mx,put=(k,v)=>{if(all?true:v&&!x[k])x[k]=v||''};
+  if(all)Object.entries(RG_MAP.m).forEach(([f,rf])=>{if(f!=='full'&&f!=='dob'&&(c[f]||$('#pf_'+f)))x[rf]=c[f]||''});if(all&&c.full)x.name=c.full;if(all){x.dob=c.dob||'';x.dobA=c.dob&&c.dobA?'1':''}
+  PF_M.forEach(([k,rf])=>{if($('#pf_'+k))put(rf,k==='mNote'?$('#pf_mNote').value.trim():pfV(k))});const a=$('#pf_mAge');if(a)put('ageAt',a.readOnly?'':num(a.value)||'');
+  if(nw||u.photo!==u.photo0){const ph=u.photo||rgPhoto(c);if(ph&&(all||!x.photo)){x.photo=ph;c.photo=''}}
+  if(all){if(c.b)delete c.b.m;Object.keys(c.cf||{}).forEach(k=>{if(/^m\./.test(k))delete c.cf[k]})}mtSeq(x)}
+/* سجل الوفاة المفتوح لازم ينكتب قبل أول مزامنة، وإلا اللي انمسح بيرجع منه */
+{const o=pfWrite;pfWrite=function(c,u,b){o.apply(this,arguments);if(!b&&u.mx&&rgMt(c.mId)===u.mx)pfMort(u,c)}}
+{const o=pfDone;pfDone=function(u,c,p){pfMort(u,c);return o.apply(this,arguments)}}
+/* 🕊 صفحة الوفيات بتفتح نفس النموذج */
+{const old=A.mtEdit;A.mtEdit=async id=>{if(!S.regOn||!S.regM)return old(id);let c=null;if(id){regSync();c=rgByKey('m:'+id);if(!c)return old(id)}closeM(true);const Q={};const r=await pfOpen({c,mort:Q});if(!S)return;if(!r)return;render();if(Q.again&&!id)A.mtEdit()}}
+document.head.insertAdjacentHTML('beforeend',`<style>.pfw{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:13.5px}.pfw[hidden],.pfs[hidden]{display:none}.pfw button{min-height:40px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;padding:6px 16px;cursor:pointer}.pfw button.on{background:#2d4250;border-color:#2d4250;color:#fff;font-weight:700}.pfck{display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer}.pfck input{width:auto;min-height:0}#pf.co .pfw{display:none}#pf input.mtau{background:var(--sunk)}</style>`);
 
 /* ========= ☑ تحديد وحذف جماعي (لكل الجداول) ========= */
 function selBar(){let b=$('#bulk');if(!b){b=document.createElement('div');b.id='bulk';b.setAttribute('role','region');b.setAttribute('aria-label','التحديد');document.body.appendChild(b)}
@@ -9710,7 +9744,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L249';
+const APP_VER='L250';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
