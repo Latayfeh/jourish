@@ -718,6 +718,40 @@ function armIdle(){
   idleReset();
 }
 
+/* ========= 📋 لصق الصور بكل مكان =========
+   أي اختيار ملف بيقبل صور (input.click أو label) بيفتح شباك صغير: من الجهاز / لصق / سحب / تصوير. الأزرار القديمة ما بتتغيّر.
+   i._ps=1 بيتخطى الشباك. Ctrl+V مباشرة (بدون شباك) بيروح لصندوق المرفقات أو الصورة بأعلى نافذة مفتوحة. */
+let PS=null,PSF=null;
+const psWant=i=>i.type==='file'&&!i._ps&&!i.hasAttribute('capture')&&!i.webkitdirectory&&/image\//.test(i.accept||'')&&!i.disabled;
+const psOk=(i,f)=>(i.accept||'').split(',').map(x=>x.trim().toLowerCase()).some(a=>a.endsWith('/*')?(f.type||'').startsWith(a.slice(0,-1)):a[0]==='.'?f.name.toLowerCase().endsWith(a):a===f.type);
+/* اسم واضح بدل image.png */
+const psNm=f=>{if(f.name&&!/^image\.\w+$/i.test(f.name))return f;const d=new Date(),x=((f.type||'').split('/')[1]||'png').replace('jpeg','jpg').replace(/\+.*/,'');return new File([f],'صورة ملصوقة '+iso(d)+' '+d.toTimeString().slice(0,8).replace(/:/g,'-')+'.'+x,{type:f.type})};
+const psFiles=d=>d?[...(d.files&&d.files.length?d.files:[...(d.items||[])].filter(x=>x.kind==='file').map(x=>x.getAsFile()).filter(Boolean))].map(psNm):[];
+function psPut(i,fs){const L=fs.filter(f=>psOk(i,f));if(!L.length){toast(fs.length?'هالنوع من الملفات ما بينفع هون':'ما في صورة منسوخة. انسخ الصورة نفسها أول',null,1);return false}
+  const t=new DataTransfer();(i.multiple?L:L.slice(0,1)).forEach(f=>t.items.add(f));psClose();i.files=t.files;i.dispatchEvent(new Event('change',{bubbles:true}));return true}
+function psClose(){const e=$('#psh');if(e)e.remove();const b=PS&&PS.back;PS=null;if(b&&b.isConnected)try{b.focus({preventScroll:true})}catch(x){}}
+function psGo(cam){const i=PS&&PS.i;if(!i)return;psClose();if(cam)i.setAttribute('capture','environment');i._ps=1;try{i.click()}finally{i._ps=0;if(cam)i.removeAttribute('capture')}}
+async function psClip(){const i=PS&&PS.i;if(!i)return;let F=[];try{for(const it of await navigator.clipboard.read()){const t=it.types.find(t=>/^image\//.test(t));if(t)F.push(psNm(new File([await it.getType(t)],'image.png',{type:t})))}}
+  catch(e){const s=$('#ps_m');if(s)s.textContent=isTouch()?'المتصفح ما سمح باللصق. اسمح له بالوصول للحافظة وجرّب كمان مرة.':'المتصفح ما سمح باللصق من الزر. اضغط Ctrl + V هلأ.';return}
+  if(PS&&PS.i===i)psPut(i,F)}
+function psOpen(i){psClose();PS={i,back:document.activeElement};const w=document.createElement('div');w.id='psh';const im=!/pdf|audio|\.doc/.test(i.accept);
+  w.innerHTML=`<div class="psb" role="dialog" aria-modal="true" aria-label="إضافة صورة"><div class="dhd"><h3>${im?'📷 إضافة صورة':'📎 إضافة صورة أو ملف'}</h3><button type="button" class="x" data-ps="x" aria-label="إغلاق">✕</button></div><div class="psg"><button type="button" class="btn" data-ps="f">🖼 من الجهاز</button><button type="button" class="btn sec" data-ps="p">📋 الصق الصورة</button>${isTouch()?'<button type="button" class="btn sec" data-ps="c">📷 صوّر هلأ</button>':''}</div><div class="psd" id="ps_m" aria-live="polite">${isTouch()?'انسخ الصورة من أي تطبيق، وارجع اضغط «الصق الصورة».':'أو اضغط <b>Ctrl + V</b>، أو اسحب الصورة لهون'}</div></div>`;
+  w.onclick=e=>{e.stopPropagation();if(e.target===w)return psClose();const b=e.target.closest('[data-ps]');if(!b)return;const k=b.dataset.ps;k==='x'?psClose():k==='p'?psClip():psGo(k==='c')};
+  w.ondragover=e=>{e.preventDefault();w.classList.add('on')};w.ondragleave=()=>w.classList.remove('on');w.ondrop=e=>{e.preventDefault();e.stopPropagation();w.classList.remove('on');const f=psFiles(e.dataTransfer);if(PS)psPut(PS.i,f)};
+  document.body.append(w);w.querySelector('[data-ps=f]').focus()}
+{const o=HTMLInputElement.prototype.click;HTMLInputElement.prototype.click=function(){if(!S||!psWant(this))return o.call(this);if(PSF){const f=PSF;PSF=null;psPut(this,f);return}psOpen(this)}}
+addEventListener('click',e=>{const i=e.target;if(S&&i&&i.tagName==='INPUT'&&psWant(i)){e.preventDefault();psOpen(i)}},true);
+addEventListener('keydown',e=>{if(!PS)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();psClose()}
+  else if(e.key==='Tab'){const B=[...document.querySelectorAll('#psh button')],n=B.indexOf(document.activeElement);e.preventDefault();e.stopImmediatePropagation();B[(n+(e.shiftKey?-1:1)+B.length)%B.length].focus()}else e.stopImmediatePropagation()},true);
+/* وين يروح Ctrl+V بدون شباك: صندوق واحد بأعلى نافذة، أو اللي الماوس عليه إذا في أكثر من واحد */
+function psZone(){if($('#pkov')||$('#pal')&&$('#pal').innerHTML)return null;const top=[$('#pf'),$('#dlg'),$('#modal'),$('#page')].find(e=>e&&e.innerHTML.trim());if(!top||top.querySelector('#mtpb,#wbp'))return null;
+  const Z=[...top.querySelectorAll('#pf_ph,.attbox button[onclick^="A.attAdd("],#sfnew button[onclick="A.sfPick()"],.fstg [data-add="0"]')].filter(b=>!/,1\)$/.test(b.getAttribute('onclick')||'')&&b.offsetParent);
+  if(Z.length<2)return Z[0]||null;const a=document.activeElement,h=b=>b.closest('.attbox,.fstg,.jdmr')||b;return Z.find(b=>h(b).matches(':hover'))||Z.find(b=>{const r=b.closest('.jdmr');return r&&(r.matches(':hover')||r.contains(a))})||0}
+addEventListener('paste',e=>{if(!S)return;const F=psFiles(e.clipboardData);if(PS){e.preventDefault();e.stopImmediatePropagation();psPut(PS.i,F);return}
+  if(!F.length||e.clipboardData.getData('text/plain').trim())return;const z=psZone();if(z===null)return;e.preventDefault();e.stopImmediatePropagation();if(!z)return toast('حط الماوس على المكان اللي بدك الصورة فيه، وارجع اضغط Ctrl + V',null,1);PSF=F;try{z.click()}finally{PSF=null}},true);
+addEventListener('hashchange',()=>psClose());
+document.head.insertAdjacentHTML('beforeend',`<style>#psh{position:fixed;inset:0;z-index:99998;background:rgba(20,18,24,.55);display:grid;place-items:center;padding:14px}.psb{background:var(--card);color:var(--ink);border-radius:16px;padding:16px;width:min(420px,100%);box-shadow:0 16px 50px rgba(0,0,0,.35)}.psg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.psg .btn{min-height:48px}.psg .btn:nth-child(3){grid-column:1/-1}.psd{margin-top:10px;border:1.5px dashed var(--line);border-radius:12px;padding:16px 10px;text-align:center;color:var(--mut);font-size:13.5px}#psh.on .psd{border-color:var(--pri);color:var(--pri)}</style>`);
+
 /* ========= النماذج (Forms) ========= */
 function openForm(title,fields,row,onSave){
   const v=row||{};
@@ -2944,7 +2978,7 @@ A.qline=async()=>{if(!S.accounts.length)return info('أضف حساب واحد ع
   const r=await askForm('⚡ إدخال سريع بسطر',[{k:'q',l:'اكتب الحركة بكلامك',t:'text',req:1,v:''}],{ok:'متابعة ←',note:'أمثلة: «بنزين 120 نقداً» · «دفعت لسعيد 500 دينار» · «استلمت من محمد 300» · «راتب 28000». بيفتحلك نموذج الحركة معبّى، بتراجعه وبتحفظ.',check:v=>/\d|[٠-٩]/.test(v.q)?null:'اكتب المبلغ بالأرقام'});
   if(!r)return;const o=qlParse(r.q);if(o._acc)UI.qlAcc=o._acc.id;delete o._acc;delete o._p;openEntry(null,o)};
 /* 📷 صورة الفاتورة من نموذج الحركة: بتنحفظ مرفق مشفّر مع الحركة بعد الحفظ */
-A.entCam=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';if(isTouch())i.capture='environment';i.onchange=()=>{const f=i.files[0];if(!f)return;(UI.ent.files=UI.ent.files||[]).push(f);const b=$('#e_camb');if(b)b.textContent='📷 '+UI.ent.files.length+' صورة ✓';toast('✓ الصورة بتنرفع مع الحركة لما تحفظ')};i.click()};
+A.entCam=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files[0];if(!f)return;(UI.ent.files=UI.ent.files||[]).push(f);const b=$('#e_camb');if(b)b.textContent='📷 '+UI.ent.files.length+' صورة ✓';toast('✓ الصورة بتنرفع مع الحركة لما تحفظ')};i.click()};
 /* ========= 🆔 هوية موحّدة: رقم ثابت لكل شخص + ربط كل الأسماء (الإرث، الحبايل، التركة) بنفس الشخص وصورته ========= */
 function pNos(){let mx=Math.max(+S.pseq||0,0,...S.people.map(p=>+p.no||0)),ch=0;S.people.forEach(p=>{if(!p.no){p.no=++mx;ch=1}});if(+S.pseq!==mx){S.pseq=mx;ch=1}if(ch)setTimeout(()=>S&&autoSave(),0)}
 function whoP(n){if(!n)return null;if(typeof n==='object')return n;n=String(n).trim();if(person(n))return person(n);const k=nz(n);
@@ -4006,7 +4040,7 @@ function mtPhBox(row){UI.mtPh=row.photo||'';const g=$('#modal .fgrid');if(!g)ret
   m.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files'))e.preventDefault()});m.addEventListener('drop',e=>{const f=[...e.dataTransfer.files].find(f=>/^image\//.test(f.type));if(f){e.preventDefault();mtPhFile(f)}})}
 function mtPhDraw(){const w=$('#mtpb');if(!w)return;const n=$('#f_g');w.innerHTML=`${UI.mtPh?`<img class="mtav" src="${UI.mtPh}" alt="الصورة" style="width:84px;height:84px">`:`<span class="mtav no" style="width:84px;height:84px;font-size:16px">${n&&n.value==='f'?'رحمها':'رحمه'}<br>الله</span>`}<div><label>📷 الصورة</label><div class="mtpbb"><button type="button" class="btn sec sm" onclick="A.mtPhPick()">🖼 من الجهاز</button><button type="button" class="btn sec sm" onclick="A.mtPhClip()">📋 لصق</button>${UI.mtPh?`<button type="button" class="btn sec sm" onclick="UI.mtPh='';UI.fd=true;mtPhDraw()">🗑 شيل الصورة</button>`:''}</div><small class="mut">أو انسخ الصورة واضغط Ctrl + V، أو اسحبها لهون.</small></div>`}
 async function mtPhFile(f){const w=$('#mtpb'),u=URL.createObjectURL(f);try{const d=await wbShrink(u,false);if($('#mtpb')===w&&w){UI.mtPh=d;UI.fd=true;mtPhDraw()}}catch(e){toast(e.message==='small'?'الصورة صغيرة كثير':'ما قدرنا نقرأ الصورة',null,1)}URL.revokeObjectURL(u)}
-A.mtPhPick=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>i.files[0]&&mtPhFile(i.files[0]);i.click()};
+A.mtPhPick=()=>{const i=document.createElement('input');i._ps=1;i.type='file';i.accept='image/*';i.onchange=()=>i.files[0]&&mtPhFile(i.files[0]);i.click()};
 A.mtPhClip=async()=>{try{for(const it of await navigator.clipboard.read()){const t=it.types.find(t=>/^image\//.test(t));if(t)return mtPhFile(await it.getType(t))}toast('ما في صورة منسوخة. انسخ الصورة نفسها أول',null,1)}catch(e){toast('المتصفح ما سمح باللصق من الزر. اضغط Ctrl + V',null,1)}};
 document.addEventListener('change',e=>{if(e.target.id==='f_g'&&$('#mtpb'))mtPhDraw()});
 /* سطر واحد: الميلاد ثم الوفاة ثم العمر، والعمر بيطلع لحاله */
@@ -7988,7 +8022,7 @@ function dyGuess(d){if(!d.cat)return;const T=TY[d.k],m=(dyCfg().map||{})[nz(d.ca
   if(T.f==='acct'&&!d.src&&m.src&&dyAcc(m.src)){d.src=m.src;d.guess=1;const a=dyAcc(m.src);if(a&&!d.curSet)d.cur=a.cur}
   if(T.t==='acct'&&!d.dst&&m.dst&&dyAcc(m.dst)){d.dst=m.dst;d.guess=1}}
 /* 📷 صورة الفاتورة: بتنحفظ مشفّرة على نفس رقم الحركة، فبعد الترحيل بتضل معها */
-A.dyCam=id=>{const d=DY().find(x=>x.id===id);if(!d)return;d.tid=d.tid||uid();const i=document.createElement('input');i.type='file';i.accept='image/*,application/pdf';if(isTouch())i.capture='environment';
+A.dyCam=id=>{const d=DY().find(x=>x.id===id);if(!d)return;d.tid=d.tid||uid();const i=document.createElement('input');i.type='file';i.accept='image/*,application/pdf';
   i.onchange=async()=>{if(!i.files.length)return;await attUpload([...i.files],'tx',d.tid);save();render()};i.click()};
 A.dyAtt=id=>{const d=DY().find(x=>x.id===id);if(!d||!d.tid)return;dlg(`<div class="dhd"><h3>📎 مرفقات الحركة</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div>${attBoxHTML('tx',d.tid)}<div class="dft"><button class="btn sec" type="button" onclick="dlgCancel()">إغلاق</button></div>`)};
 const dyAttN=d=>d.tid?attsOf('tx',d.tid).length:0;
@@ -9545,7 +9579,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L244';
+const APP_VER='L245';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
