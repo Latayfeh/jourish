@@ -344,6 +344,7 @@ body.fit #page>.tw.fitw{flex:1 1 auto;min-height:120px;overflow:auto}
 body.fit #page>.tw.fitw th{top:0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 td.dt,th.dt{white-space:nowrap}
+.cfg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.cfb{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}.cfb small{color:var(--mut);flex:1}.cfb .btn{white-space:normal}@media(max-width:560px){.cfg{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -508,22 +509,48 @@ async function dbxUpload(txt,force){
   if(!r.ok)throw new Error('upload '+r.status);
   DBX.rev=(await r.json()).rev;
 }
-/* تعارض: الملف تغيّر من جهاز ثاني بعد ما فتحناه */
-async function dbxConflict(txt){
+/* تعارض: الملف تغيّر من جهاز ثاني بعد ما فتحناه.
+   النسختين بينحفظوا بنسخ الأمان قبل أي اختيار، و✕ ما بيغيّر شي. UI.mE = في تعديل كتبه المستخدم (مش حفظ تلقائي) */
+async function dbxPeek(){
+  const r=await fetch('https://content.dropboxapi.com/2/files/download',{method:'POST',headers:{Authorization:'Bearer '+await dbxToken(),'Dropbox-API-Arg':apiArg({path:DBX_PATH})}});
+  if(!r.ok)throw new Error('download '+r.status);const m=JSON.parse(r.headers.get('dropbox-api-result')||'{}'),f=JSON.parse(await r.text());return{f,rev:m.rev||await dbxRev(),at:m.server_modified||''};
+}
+const cfBusy=()=>!!($('#dlg')&&$('#dlg').innerHTML)||!!$('#pf')||!!document.querySelector('#modal input:not([type=file]),#modal select,#modal textarea');
+const cfT=t=>{const d=new Date(t);return isNaN(d)?'—':(iso(d)===today()?'اليوم':iso(d))+' الساعة '+d.toTimeString().slice(0,5)};
+function cfAsk(o){return new Promise(res=>{UI.res=v=>res(v||null);
+  const box=(t,w,k,b,c)=>`<div class="cfb"><b>${t}</b><small>${w}</small><button type="button" class="btn ${c}" data-cf="${k}">${b}</button></div>`;
+  dlg(`<div class="dhd"><h3>⚠️ تعارض في الحفظ</h3><button type="button" class="x" onclick="dlgCancel()" aria-label="إغلاق">✕</button></div><p class="dmsg">البيانات انحفظت من جهاز أو تبويب ثاني وهي مفتوحة هون. أي نسخة بدك تكمّل عليها؟</p>
+  <div class="cfg">${box('💻 الجهاز الثاني',o?'انحفظت '+esc(cfT(o.at)):'ما قدرنا نقرأها. تأكد من الإنترنت.','other','حمّل نسخة الجهاز الثاني','')}${box('📍 هالشاشة','آخر تعديل '+esc(cfT(UI.edAt||Date.now())),'mine','خلّي تعديلاتي أنا','sec')}</div>
+  <p class="dmsg">🛟 النسخة اللي ما بتختارها بتضل محفوظة على هالجهاز، وبترجع لها من «نسخ الأمان» بالإعدادات. إذا سكّرت النافذة، ما بيتغيّر شي، وبنسألك بالحفظ الجاي.</p>`);
+  document.querySelectorAll('#dlg [data-cf]').forEach(b=>{if(b.dataset.cf==='mine'&&!o)b.disabled=true;b.onclick=()=>{const r=UI.res;dlgClose();r&&r(b.dataset.cf)}})})}
+async function dbxConflict(txt,d){
   if(UI.inConflict)return;UI.inConflict=1;
-  const keepMine=await ask('ملف البيانات انعدّل من جهاز ثاني بعد ما فتحته هنا. لو حمّلت نسخة الجهاز الثاني، التعديلات اللي سوّيتها هنا من آخر حفظ بتضيع. ولو كتبت فوقها، تضيع تعديلات الجهاز الثاني.',{title:'⚠️ تعارض في الحفظ',ok:'اكتب تعديلاتي فوقها',cancel:'حمّل نسخة الجهاز الثاني'});
-  UI.inConflict=0;
-  if(keepMine){try{await dbxUpload(txt,true);dirty=false;idbDel('pend');setSt('محفوظ ☁️ ✓')}catch(e){setSt('ما انحفظ',1)}}
-  else await dbxReload(true);
+  try{
+    await idbSet('pend',{d,at:Date.now(),rev:DBX.rev});setSt('ما انحفظ: في نسخة من جهاز ثاني',1);
+    /* في نموذج مفتوح: بنستنى لحد ما يسكّر، عشان اللي مكتوب فيه ما يضيع */
+    if(cfBusy()){clearInterval(UI.cfI);UI.cfI=setInterval(()=>{if(!S||!DEK)return clearInterval(UI.cfI);if(!cfBusy()){clearInterval(UI.cfI);if(dirty)persist()}},1000);return}
+    let o=null;try{o=await dbxPeek()}catch(e){}
+    if(!S||!DEK)return;
+    /* ما كتبت شي هون (حفظ تلقائي بس): منحمّل الأحدث بدون سؤال */
+    if(o&&!UI.mE&&!cfBusy()){await snapAdd(d,'قبل تعارض الحفظ: هالشاشة');if(await dbxReload(false))await idbDel('pend');return}
+    const a=await cfAsk(o);if(!S||!DEK||!a)return;
+    if(a==='other'){await snapAdd(d,'قبل تعارض الحفظ: هالشاشة');if(await dbxReload(true))await idbDel('pend');return}
+    await snapAdd(o.f.d,'قبل تعارض الحفظ: الجهاز الثاني');
+    /* بنكتب فوق النسخة اللي حفظناها بالذات؛ إذا تغيّرت كمان مرة بيرجع يسأل */
+    if(!V&&o.f.vault)FILE.vault=o.f.vault;DBX.rev=o.rev;setTimeout(()=>{if(S&&DEK)persist()},0);
+  }finally{UI.inConflict=0}
 }
 async function dbxReload(manual){
-  try{const f=await dbxDownload();if(!f)return;FILE=f;S=JSON.parse(td.decode(await aesDec(DEK,FILE.d)));
-    if(V){V=null;VDEK=null}dirty=false;S.settings=Object.assign(emptyState().settings,S.settings);migrate();render();setSt('محفوظ ☁️ ✓');toast(manual?'✓ حمّلنا آخر نسخة':'↻ تحدّثت البيانات من جهاز ثاني')}
-  catch(e){toast('ما قدرنا نحمّل آخر نسخة. تأكد من كلمة المرور أو الإنترنت',null,1)}
+  const rv0=DBX.rev;
+  try{const f=await dbxDownload();if(!f)return false;const st=JSON.parse(td.decode(await aesDec(DEK,f.d)));FILE=f;S=st;
+    if(V){V=null;VDEK=null}clearTimeout(saveT);dirty=false;UI.mE=0;S.settings=Object.assign(emptyState().settings,S.settings);migrate();render();setSt('محفوظ ☁️ ✓');toast(manual?'✓ حمّلنا آخر نسخة':'↻ تحدّثت البيانات من جهاز ثاني');return true}
+  catch(e){DBX.rev=rv0;toast('ما قدرنا نحمّل آخر نسخة. تأكد من كلمة المرور أو الإنترنت',null,1);return false}
 }
+/* حفظ تلقائي من البرنامج نفسه (ترقيم، مزامنة): ما بيعتبر تعديل من المستخدم */
+const autoSave=()=>{UI.auS=1;try{save()}finally{UI.auS=0}};
 /* لما ترجع للتطبيق: لو الملف تغيّر من جهاز ثاني وما عندك تعديلات معلّقة، يتحدّث لحاله */
 document.addEventListener('visibilitychange',async()=>{
-  if(document.hidden||MODE!=='dbx'||!S||dirty||UI.inConflict)return;
+  if(document.hidden||MODE!=='dbx'||!S||dirty||UI.inConflict||cfBusy())return;
   try{const rv=await dbxRev();if(rv&&DBX.rev&&rv!==DBX.rev)await dbxReload(false)}catch(e){}
 });
 const dbxUnlink=async()=>{if(!(await ask('قطع الربط مع Dropbox على هذا الجهاز؟ بياناتك تبقى في Dropbox، وتقدر تربط مرة ثانية.',{title:'قطع الربط',ok:'قطع الربط',danger:true})))return;
@@ -550,8 +577,8 @@ async function persist(){
   if(MODE==='dbx'){
     UI.upQ=(UI.upQ||Promise.resolve()).then(async()=>{
       setSt('جاري الحفظ ☁️…');
-      try{await dbxUpload(txt);if(UI.edN===edN)dirty=false;setSt('محفوظ ☁️ ✓');clearTimeout(UI.retryT);idbDel('pend')}
-      catch(e){if(e.conflict){await snapAdd(dNow,'قبل تعارض الحفظ');return dbxConflict(txt)}await idbSet('pend',{d:dNow,at:Date.now(),rev:DBX.rev});
+      try{await dbxUpload(txt);if(UI.edN===edN){dirty=false;UI.mE=0}setSt('محفوظ ☁️ ✓');clearTimeout(UI.retryT);idbDel('pend')}
+      catch(e){if(e.conflict)return dbxConflict(txt,dNow);await idbSet('pend',{d:dNow,at:Date.now(),rev:DBX.rev});
         setSt(e.auth?'انتهى الربط مع Dropbox':'ما انحفظ: بدون إنترنت؟ بنعيد المحاولة',1);clearTimeout(UI.retryT);if(!e.auth)UI.retryT=setTimeout(()=>{if(dirty)persist()},15000)}
     });return UI.upQ;
   }
@@ -561,7 +588,7 @@ async function persist(){
   }else{setSt('غير محفوظ – نزّل نسخة',1)}
 }
 function setSt(t,bad){const e=$('#savest');if(e){e.textContent=t;e.className='pill'+(bad?' bad':'')}}
-function save(){dirty=true;UI.edN=(UI.edN||0)+1;setSt('جاري الحفظ…');clearTimeout(saveT);saveT=setTimeout(persist,500)}
+function save(){dirty=true;if(!UI.auS){UI.mE=1;UI.edAt=Date.now()}UI.edN=(UI.edN||0)+1;setSt('جاري الحفظ…');clearTimeout(saveT);saveT=setTimeout(persist,500)}
 function download(){if(!FILE)return;const b=new Blob([JSON.stringify(FILE)],{type:'application/octet-stream'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Jourish_Home_'+today()+'.data';a.click();if(S){S.settings.lastBackup=today();save()}}
 
 /* ========= شاشات الدخول ========= */
@@ -3809,7 +3836,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v100';
+const APP_VER='v101';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
