@@ -3528,7 +3528,7 @@ A.tAdd=async(k,id)=>{const x=tp(id);if(!x)return;
     else if(k==='son'||k==='dau'){if(x.g==='f'){n.mo=x.id;if(other)n.fa=other}else{n.fa=x.id;if(other)n.mo=other}}
     else if(k==='sib'){n.fa=x.fa||n.fa;n.mo=x.mo||n.mo}};
   const ctx={x,k,link};if(r.ex){await trLinkTo(r.ex,ctx);return}
-  const pre={g:g||'m'};if(k==='son'||k==='dau'||k==='sib'){const fa=k==='sib'?tp(x.fa):x.g==='m'?x:tp(other);if(fa)pre.full=fa.full||fa.name}
+  const pre={g:g||'m'};if(k==='son'||k==='dau'||k==='sib'){const fa=k==='sib'?tp(x.fa):x.g==='m'?x:tp(other);if(fa)pre.full=fa.full||fa.name;const mo=k==='sib'?tp(x.mo):x.g==='f'?x:tp(other);if(mo)pre.mom=mo.full||mo.name}
   UI.trNew=ctx;A.tEdit(null,pre,n=>{link(n);ST.tp=x.id})};
 A.tDel=async id=>{const x=tp(id);if(!(await ask(`حذف «${x.name}» من الشجرة؟ علاقاته (أبناؤه، زواجه) بتنفك، والأشخاص التانيين بيضلّوا.`,{title:'حذف من الشجرة',ok:'حذف',danger:true})))return;
   const T=TR(),snap=JSON.stringify(T);T.p=T.p.filter(o=>o.id!==id);T.p.forEach(o=>{if(o.fa===id)o.fa='';if(o.mo===id)o.mo=''});T.m=T.m.filter(m=>m.a!==id&&m.b!==id);ST.tp=null;save();render();
@@ -4492,7 +4492,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>.rgp{border:1px solid var(-
    الوثائق: جهة تعامل → S.docs · غير هيك → c.docs (بتنتقل لـ S.docs لما يصير جهة تعامل). طبقة #pf فوق النموذج المفتوح، فاللي انكتب فيه ما بيضيع */
 const PF_AP=[['','لا، دقيق'],['1','آه، تقريبي']];
 /* نموذج واحد للشخص من كل مكان: الأفراد، الشجرة، جهات التعامل. tr=1: بيظهر بس إذا الشخص بالشجرة */
-const PF_F=[['👤 الأساسي',[['full','الاسم الكامل بالعربي'],['name','الاسم المختصر (اختياري)'],['g','الجنس','s',[['','—'],['m','ذكر'],['f','أنثى']]],['marital','💍 الحالة الاجتماعية','s',['','أعزب / عزباء','متزوج/ة','مطلق/ة','أرمل/ة'].map(x=>[x,x||'—'])],['mom','👩 اسم الأم','l',()=>S.tree&&ST.treeOpen===DEK?[...new Set((S.tree.p||[]).filter(p=>p.g==='f').map(p=>p.full||p.name).filter(Boolean))]:[]],['dob','تاريخ الميلاد','date'],['dobA','الميلاد تقريبي؟','s',PF_AP],['pob','مكان الميلاد']]],
+const PF_F=[['👤 الأساسي',[['full','الاسم الكامل بالعربي'],['name','الاسم المختصر (اختياري)'],['g','الجنس','s',[['','—'],['m','ذكر'],['f','أنثى']]],['marital','💍 الحالة الاجتماعية','s',['','أعزب / عزباء','متزوج/ة','مطلق/ة','أرمل/ة'].map(x=>[x,x||'—'])],['mom','👩 اسم الأم','l',()=>S.tree&&ST.treeOpen===DEK?pfMoms():[]],['dob','تاريخ الميلاد','date'],['dobA','الميلاد تقريبي؟','s',PF_AP],['pob','مكان الميلاد']]],
  ['🪪 الهوية والعمل',[['nameEn','الاسم بالإنجليزي'],['nick','اللقب / الكنية'],['nat','الجنسية','l',['أردني','فلسطيني','إماراتي','أمريكي']],['idNo','الرقم الوطني / رقم الهوية'],['job','المهنة']]],
  ['📍 السكن والتواصل',[['country','بلد الإقامة','c'],['city','المدينة / العنوان'],['phone','الموبايل','tel'],['phone2','موبايل ثاني','tel'],['email','الإيميل','email'],['rel','العلاقة']]]];
 const PF_D=[['dod','تاريخ الوفاة','date'],['dodA','الوفاة تقريبية؟','s',PF_AP],['burial','مكان الدفن']];
@@ -9375,6 +9375,8 @@ const spCard=x=>x&&S.regOn&&RG().find(c=>c.trId===x.id);
 RG_MAP.t.dobA='dobA';RG_MAP.t.dodA='dodA';RG_LBL.dobA='الميلاد تقريبي';RG_LBL.dodA='الوفاة تقريبية';
 /* الاسم بالشجرة بيظهر أول واحد إذا الشخص بالشجرة */
 function pfTrF(F,tn){return PF.tree||tn?[['tName','🌲 الاسم بالشجرة (الأول)'],...F.map(f=>f[0]==='name'?['name','اسم العرض بالقوائم (اختياري)']:f)]:F}
+/* 👩 قائمة الأم: زوجات الأب أول */
+function pfMoms(){const u=PF,f=u&&(u.tn?tp(u.tn.fa):u.tree&&tp(pfFa(u.tree))),W=f?tSpouses(f).map(o=>o.s).filter(s=>s.g==='f'):[];return [...new Set([...W,...(S.tree.p||[]).filter(p=>p.g==='f')].map(p=>p.full||p.name).filter(Boolean))]}
 const pfFa=T=>{const c=T.ctx,x=c&&c.x;if(!x)return T.id?(tp(T.id)||{}).fa||'':'';return c.k==='sib'?x.fa||'':(c.k==='son'||c.k==='dau')&&x.g!=='f'?x.id:''};
 /* القيم بأسماء حقول الشجرة، لربط شخص موجود */
 const pfTVals=()=>({full:pfV('full'),dob:pfV('dob'),dod:pfV('dod'),dobA:pfV('dobA'),dodA:pfV('dodA'),nameEn:pfV('nameEn'),nick:pfV('nick'),pob:pfV('pob'),burial:pfV('burial'),job:pfV('job'),country:pfV('nat'),ord:pfV('sibN'),note:pfV('tNote'),moN:pfV('mom')});
@@ -9382,7 +9384,7 @@ async function pfInTree(u,c){const T=u.tree;if(!T.ctx)return false;u.busy=1;cons
 /* بعد الكتابة على البطاقة: بطاقة الشجرة + ربط الأهل + الأم */
 function pfTree(u,c){let x=rgTr(c.trId);const T=u.tree,nw=!x;if(nw){if(!T)return;x=spNode(c);x.marital=c.marital||'';x.moN=c.mom||'';if(T.after)T.after(x);SPX=null;const L=spOf(c).filter(spOn);if(L.length)[c,...L.map(q=>q.o)].forEach(q=>{if(!q.marital)q.marital=SP_M})}
   const nm=pfV('tName');if($('#pf_tName')){if(nm)x.name=nm;else if(nw)x.name=spShort(c.full||rgNm(c))}if($('#pf_tNote')&&(nw||u.tn))x.note=pfV('tNote');
-  if($('#pf_mom')&&(nw?c.mom:pfV('mom')!==u.mom0))moSaved(x,pfV('mom'),!nw);if(nw)T.nid=x.id}
+  if($('#pf_mom')&&(nw?c.mom||T.pre.mom:pfV('mom')!==u.mom0))moSaved(x,pfV('mom'),!nw||!!T.pre.mom);if(nw)T.nid=x.id}
 {const old=A.tEdit;A.tEdit=async(id,pre,after)=>{const ctx=UI.trNew||null;if(!S.regOn)return old(id,pre,after);UI.trNew=null;let c=null;if(id){regSync();c=spCard(tp(id));if(!c)return old(id,pre,after)}
   const T={id,pre:{g:'m',...(pre||{})},after,ctx};UI.trCtx=ctx;const r=await pfOpen({c,tree:T});if(UI.trCtx===ctx)UI.trCtx=null;if(!r||!S)return;if(!id&&!after)ST.tp=T.nid||r.c.trId;render();
   if(T.again&&!id){if(!after)ST.tp=null;UI.trNew=ctx;A.tEdit(null,pre,after)}}}
@@ -9744,7 +9746,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L250';
+const APP_VER='L251';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
