@@ -752,6 +752,25 @@ addEventListener('paste',e=>{if(!S)return;const F=psFiles(e.clipboardData);if(PS
 addEventListener('hashchange',()=>psClose());
 document.head.insertAdjacentHTML('beforeend',`<style>#psh{position:fixed;inset:0;z-index:99998;background:rgba(20,18,24,.55);display:grid;place-items:center;padding:14px}.psb{background:var(--card);color:var(--ink);border-radius:16px;padding:16px;width:min(420px,100%);box-shadow:0 16px 50px rgba(0,0,0,.35)}.psg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.psg .btn{min-height:48px}.psg .btn:nth-child(3){grid-column:1/-1}.psd{margin-top:10px;border:1.5px dashed var(--line);border-radius:12px;padding:16px 10px;text-align:center;color:var(--mut);font-size:13.5px}#psh.on .psd{border-color:var(--pri);color:var(--pri)}</style>`);
 
+/* ========= ✥ تحريك الشاشات بالماوس من شريط العنوان =========
+   أي نافذة (.mod>div / #psh / #pkov) إلا التقارير. دبل كليك على العنوان بيرجّعها للنص. نفس النافذة إذا انرسمت من جديد فوراً بتضل مكانها. */
+let MV=null,mvL={};
+const mvBox=h=>{const b=h.closest('.mod>div,.psb,.pkb');return b&&!b.closest('.repov')&&!b.querySelector('.paper')?b:null};
+const mvKey=b=>{const t=b.querySelector('.dhd h3');return t?t.textContent.trim():''};
+function mvSet(b,x,y){b._mv=[x,y];b.style.translate=x||y?x+'px '+y+'px':'';const m=b.parentElement;m&&m.classList.toggle('mvd',!!(x||y));mvL={k:mvKey(b),x,y,t:0}}
+addEventListener('pointerdown',e=>{if(e.button||e.pointerType==='touch'||!e.target.closest)return;const h=e.target.closest('.dhd');if(!h||e.target.closest('button,a,input,select,textarea,label,[onclick]:not(.mod)'))return;const b=mvBox(h);if(!b)return;
+  const o=b._mv||[0,0],r=b.getBoundingClientRect();MV={b,h,id:e.pointerId,x:e.clientX-o[0],y:e.clientY-o[1],sx:e.clientX,sy:e.clientY,L:r.left-o[0],T:r.top-o[1],w:r.width,on:0};
+  if(typeof cbClose==='function')cbClose()});
+addEventListener('pointermove',e=>{if(!MV||e.pointerId!==MV.id)return;if(!(e.buttons&1)||!MV.b.isConnected){mvEnd();return}if(!MV.on){if(Math.hypot(e.clientX-MV.sx,e.clientY-MV.sy)<4)return;MV.on=1;try{MV.h.setPointerCapture(MV.id)}catch(x){}document.body.classList.add('mving')}
+  /* العنوان بيضل ظاهر على الشاشة دايماً */
+  const x=Math.min(innerWidth-90-MV.L,Math.max(90-MV.L-MV.w,e.clientX-MV.x)),y=Math.min(innerHeight-50-MV.T,Math.max(-MV.T,e.clientY-MV.y));mvSet(MV.b,Math.round(x),Math.round(y));e.preventDefault()});
+function mvEnd(){MV=null;document.body.classList.remove('mving');try{const a=document.activeElement;if(typeof kbBadge==='function'&&UI.kbEl&&UI.kbEl===a)kbBadge(a)}catch(e){}}
+addEventListener('pointerup',()=>MV&&mvEnd());addEventListener('pointercancel',()=>MV&&mvEnd());
+addEventListener('dblclick',e=>{const h=e.target.closest&&e.target.closest('.dhd');if(!h||e.target.closest('button,a,input,select'))return;const b=mvBox(h);if(b&&b._mv)mvSet(b,0,0)});
+addEventListener('resize',()=>document.querySelectorAll('.mvd>div').forEach(b=>mvSet(b,0,0)));
+setTimeout(()=>{const ob=new MutationObserver(()=>{const L=[...document.querySelectorAll('#modal .mod>div,#dlg .mod>div')];if(mvL.k&&!L.some(b=>b._mv&&mvKey(b)===mvL.k)&&!mvL.t)mvL.t=Date.now();L.forEach(b=>{if(b._mv||!mvL.k||!(mvL.x||mvL.y)||Date.now()-mvL.t>1500||mvKey(b)!==mvL.k||!mvBox(b.querySelector('.dhd')||b))return;mvSet(b,mvL.x,mvL.y)})});['#modal','#dlg'].forEach(s=>{const e=$(s);e&&ob.observe(e,{childList:true})})},0);
+document.head.insertAdjacentHTML('beforeend',`<style>@media(pointer:fine){.mod:not(.repov)>div>.dhd,.mod:not(.repov)>div>*>.dhd,.psb .dhd,.pkb .dhd{cursor:move;user-select:none}}.mod.mvd,#psh.mvd{background:rgba(20,18,24,.18)}body.mving #kbb{visibility:hidden}body.mving,body.mving *{cursor:grabbing!important;user-select:none!important}</style>`);
+
 /* ========= النماذج (Forms) ========= */
 function openForm(title,fields,row,onSave){
   const v=row||{};
@@ -9579,7 +9598,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L245';
+const APP_VER='L246';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
