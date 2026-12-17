@@ -2870,7 +2870,7 @@ function matParse(lines){const J=lines.map(c=>Array.isArray(c)?c.join(' '):Strin
     const dm=s.match(/(\d{4}-\d\d-\d\d)/);
     const sn=s.replace(/\s+/g,''),ty=/فاتورةمبيعات/.test(sn)?'inv':/مردودات/.test(sn)?'ret':/سندقبض/.test(sn)?'rcv':/سنددفع/.test(sn)?'pay':null;
     if(dm&&ty){const [pre,post]=[s.slice(0,dm.index),s.slice(dm.index+10)];const no=(post.match(/(\d{3,})\s*$/)||s.match(/(\d{3,})\s*$/)||[])[1]||'';
-      const tk=pre.trim().split(' '),nums=[];let note=[];tk.forEach(t=>{const n=mtNum(t);if(n===null){if(!nums.length&&t!=='NIS')note.push(t)}else nums.push(n)});
+      const tk=pre.trim().split(' '),nums=[];let note=[];tk.forEach((t,j)=>{const n=mtNum(t);/* رقم بالملاحظة (مثل «حواله 2456») قبل الأعمدة: لاحقه كلمة مش رقم */if(n!==null&&!nums.length&&tk[j+1]&&mtNum(tk[j+1])===null&&tk[j+1]!=='NIS'){note.push(t);return}if(n===null){if(!nums.length&&t!=='NIS')note.push(t)}else nums.push(n)});
       /* الترتيب: الرصيد، دائن، مدين، [العملة]، المبلغ، السعر */
       const [bal,cr,dr]=nums;const extra=post.replace(/ف\s*ا\s*ت\s*و\s*ر\s*ة\s*م\s*ب\s*ي\s*ع\s*ا\s*ت|م\s*ر\s*د\s*و\s*د\s*ا\s*ت(\s*ا\s*ل\s*م\s*ب\s*ي\s*ع\s*ا\s*ت)?|س\s*ن\s*د\s*(ق\s*ب\s*ض|د\s*ف\s*ع)/,'').replace(/\d{3,}\s*$/,'').trim();
       cur={id:ty+':'+no+':'+dm[1],ty,no,date:dm[1],amt:ty==='inv'||ty==='pay'?(dr||0):(cr||0),bal:bal||0,note:mtJoin([...note,extra].filter(Boolean).join(' ')),items:[]};R_.push(cur);continue}
@@ -3909,7 +3909,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v107';
+const APP_VER='v108';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
