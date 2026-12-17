@@ -548,6 +548,22 @@ function setSt(t,bad){const e=$('#savest');if(e){e.textContent=t;e.className='pi
 function save(){dirty=true;if(!UI.auS){UI.mE=1;UI.edAt=Date.now()}UI.edN=(UI.edN||0)+1;setSt('جاري الحفظ…');clearTimeout(saveT);saveT=setTimeout(persist,500)}
 function download(){if(!FILE)return;const b=new Blob([JSON.stringify(FILE)],{type:'application/octet-stream'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Jourish_Personal_'+today()+'.data';a.click();if(S){S.settings.lastBackup=today();save()}}
 
+/* ========= 📦 تصدير للموقع الجديد (Jourish One): كل البيانات بملف واحد مشفّر بكلمة سر (PBKDF2 600000 + AES-GCM) ========= */
+const j1B64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode.apply(null,a.subarray(i,i+32768));return btoa(s)};
+async function j1Pack(data,pw,i=600000){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']),key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:i},base,{name:'AES-GCM',length:256},false,['encrypt']);
+  const site=APP_VER[0]==='L'?'life':'home',ad=new TextEncoder().encode('jourish-export|'+site);
+  return {app:'jourish-export',v:1,site,ver:APP_VER,at:new Date().toISOString(),kdf:{n:'PBKDF2',h:'SHA-256',i,s:j1B64(salt)},iv:j1B64(iv),d:j1B64(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:ad},key,new TextEncoder().encode(JSON.stringify(data))))}}
+async function j1Export(){if(!S)return;
+  const r=await askForm('📦 تصدير للموقع الجديد',[{k:'pw',l:'كلمة سر للملف (10 خانات أو أكثر)',t:'password',req:1},{k:'pw2',l:'اكتبها مرة ثانية',t:'password',req:1}],{ok:'تصدير',
+    note:'بيطلع ملف واحد فيه كل بياناتك، مشفّر بهالكلمة. بالموقع الجديد: الإعدادات ← استيراد من إكسل ← اختار الملف واكتب نفس الكلمة. المرفقات والصور ما بتدخل بالملف.',
+    check:v=>v.pw.length<10?'كلمة السر لازم 10 خانات أو أكثر':v.pw!==v.pw2?'الكلمتين مش متطابقتين':null});
+  if(!r)return;toast('جاري التجهيز…');
+  try{const f=await j1Pack(S,r.pw),b=new Blob([JSON.stringify(f)],{type:'application/octet-stream'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Jourish_to_One_'+f.site+'_'+today()+'.j1x';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    info('انعمل الملف ونزل عندك. افتحه من الموقع الجديد. الملف مشفّر، بس احذفه بعد ما تخلص الاستيراد.','📦 تصدير للموقع الجديد')}
+  catch(e){info('ما زبط التصدير: '+(e&&e.message||e))}}
+const j1Btn=()=>'<button class="btn sec" onclick="j1Export()" title="ملف واحد مشفّر لنقل بياناتك لـ Jourish One">📦 تصدير للموقع الجديد</button>';
+
 /* ========= شاشات الدخول ========= */
 const L=h=>{$('#lbox').innerHTML=h;document.querySelectorAll('#lbox input[type=password]').forEach(i=>{const w=document.createElement('div');w.className='pwwrap';i.parentNode.insertBefore(w,i);w.appendChild(i);const b=document.createElement('button');b.type='button';b.textContent='👁';b.title='إظهار / إخفاء الباسورد';b.onclick=()=>{i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'👁':'🙈';i.focus()};w.appendChild(b)})};
 /* تذكّر الدخول: مفتاح جهاز غير قابل للاستخراج (IndexedDB) يشفّر مفتاح البيانات.
@@ -1776,7 +1792,7 @@ R.settings=()=>{const c=cfgS(),T=ST.stab;
   if(T==='security')return tabs+navSw+`<div class="grid2"><section class="panel"><h3>الحساب</h3><label for="s_em">إيميل الاسترجاع</label><input id="s_em" dir="ltr" value="${esc(c.email||'')}"><label for="s_lk">القفل التلقائي بعد (دقائق)</label><input type="number" id="s_lk" value="${c.lockMin||10}">
     <div class="dft" style="padding:0;margin-top:10px"><button class="btn sm" onclick="A.saveSet()">حفظ</button><button class="btn sec sm" onclick="A.chgPw()">تغيير الباسورد</button><button class="btn sec sm" onclick="A.newRec()">مفتاح استرجاع جديد</button>${pkSetHTML()}</div></section>
    <section class="panel"><h3>الحفظ والنسخ</h3><div class="mut" style="font-size:13px;line-height:1.8">${MODE==='dbx'?'☁️ البيانات محفوظة مشفّرة على Dropbox وبتتزامن مع الجوال.':'📁 البيانات محفوظة بملف على هذا الكمبيوتر.'}<br>آخر نسخة احتياطية يدوية: ${esc(c.lastBackup||'—')}</div>
-    <div class="dft" style="padding:0;margin-top:10px"><button class="btn sec sm" onclick="download()">⬇ نسخة احتياطية مشفّرة</button>${snapBtn()}<button class="btn sec sm" onclick="persist()">حفظ الآن</button>${MODE==='dbx'?'<button class="btn sec sm" onclick="dbxReload(true)">↻ حمّل آخر نسخة</button><button class="btn red sm" onclick="dbxUnlink()">قطع ربط Dropbox</button>':'<button class="btn sm" onclick="A.toDbx()">☁️ انقل البيانات لـ Dropbox</button>'}</div></section></div>`;
+    <div class="dft" style="padding:0;margin-top:10px"><button class="btn sec sm" onclick="download()">⬇ نسخة احتياطية مشفّرة</button>${snapBtn()}${j1Btn()}<button class="btn sec sm" onclick="persist()">حفظ الآن</button>${MODE==='dbx'?'<button class="btn sec sm" onclick="dbxReload(true)">↻ حمّل آخر نسخة</button><button class="btn red sm" onclick="dbxUnlink()">قطع ربط Dropbox</button>':'<button class="btn sm" onclick="A.toDbx()">☁️ انقل البيانات لـ Dropbox</button>'}</div></section></div>`;
   if(T==='data')return tabs+`<section class="panel"><h3>تصدير (غير مشفّر)</h3><div class="dft" style="padding:0"><button class="btn sec sm" onclick="A.csvTx()">السجل CSV</button><button class="btn sec sm" onclick="csv('people')">جهات التعامل CSV</button><button class="btn sec sm" onclick="csv('accounts')">الحسابات CSV</button></div><div class="note">ملفات CSV مش مشفّرة. احذفها بعد الاستخدام.</div></section>
    ${S.legacyHome?`<section class="panel" style="margin-top:12px"><h3>نسخة الحبايل القديمة</h3><div class="mut" style="font-size:13px;line-height:1.8">كان فيه نسخة منسوخة من بيانات الحبايل داخل هذا الملف (${(S.legacyHome.data.expenses||[]).length} مصروف). صارت محفوظة جانباً وما بتنعرض، لأن الحبايل إله تطبيقه وبياناته على Dropbox. بالمرحلة الجاية بينربط ملخصه مباشرة.</div><div class="dft" style="padding:0;margin-top:8px"><button class="btn red sm" onclick="A.dropLegacy()">حذف النسخة القديمة</button></div></section>`:''}`;
   return tabs+banksPanel()+`<section class="panel"><div class="mut" style="font-size:12.5px;margin-bottom:6px">اكتب الاسم واضغط إضافة (أو Enter). اضغط على الاسم لتعديله (بيتعدّل بكل السجلات)، و✕ للحذف. الرقم الصغير = عدد مرات الاستخدام.</div><div class="grid2"><div>${chips('tags')}${chips('rels')}${chips('countries')}</div><div>${chips('currencies')}${chips('cats')}${chips('docTypes')}${chips('occTypes')}${chips('occRoles')}${chips('memCats')}${(tripCats(),chips('tripCats'))}${(eduCats(),chips('eduCats'))}${(carCats(),chips('carCats'))}</div></div></section>`};
@@ -9873,7 +9889,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='L254';
+const APP_VER='L255';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.life;
