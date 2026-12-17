@@ -2896,19 +2896,21 @@ A.matImport=()=>{const i=document.createElement('input');i.type='file';i.accept=
   const r=await askForm('🧱 استيراد كشف المواد',[{k:'sup',l:'اسم المورّد',v:MAT()[0]?.sup||'',dl:sups,req:1}],{ok:'استورد',note:`لقيت ${P.rows.filter(x=>x.ty==='inv').length} فاتورة (${P.rows.reduce((n,x)=>n+x.items.length,0)} صنف)، و${P.rows.filter(x=>x.ty!=='inv').length} سند/مردود. اللي موجود من قبل بيتحدّث وما بيتكرر.`});if(!r)return;
   const ex=new Map(MAT().map(x=>[x.sup+'|'+x.id,x]));let nw=0,up=0;
   P.rows.forEach(x=>{x.sup=r.sup;const o=ex.get(r.sup+'|'+x.id);if(o){Object.assign(o,{amt:x.amt,bal:x.bal,note:x.note,items:x.items.map(it=>{const oi=o.items.find(y=>y.n===it.n);return oi&&oi.cx?{...it,c:oi.c,cx:1}:it})});up++}else{MAT().push(x);nw++}});
-  const st=cfgS().matTot=cfgS().matTot||{};if(P.tot)st[r.sup]={...P.tot,at:today()};
+  const st=cfgS().matTot=cfgS().matTot||{};if(P.tot)st[r.sup]={...P.tot,at:today(),ids:P.rows.map(x=>x.id)};
   save();render();toast(`✓ ${nw} جديد، ${up} تحدّث`)};i.click()};
 A.matCat=async n=>{const cs=[...MT_CAT.map(x=>x[0]),'أخرى',...new Set(MAT().flatMap(x=>x.items.map(i=>i.c)))];const r=await askForm('تصنيف «'+n+'»',[{k:'c',l:'التصنيف',v:(MAT().flatMap(x=>x.items).find(i=>i.n===n)||{}).c||'',dl:[...new Set(cs)],req:1}],{note:'بيتغيّر لكل مرّات هالصنف.'});if(!r)return;
   MAT().forEach(x=>x.items.forEach(i=>{if(i.n===n){i.c=r.c.trim();i.cx=1}}));save();render()};
 A.matDelSup=async sup=>{const n=MAT().filter(x=>x.sup===sup).length;if(!(await ask(`حذف كل بيانات «${sup}» المستوردة (${n} حركة)؟ ما بتأثر على المصاريف.`,{title:'حذف كشف',ok:'احذف',danger:true})))return;const old=S.matInv.slice();S.matInv=MAT().filter(x=>x.sup!==sup);save();render();toast('انحذف',()=>{S.matInv=old;save();render()})};
+const mtInS=(o,x)=>x.date>=o.from&&(!o.ids||o.ids.includes(x.id));
+A.matDelX=async sup=>{const o=(cfgS().matTot||{})[sup];if(!o||!o.ids)return;const X=MAT().filter(x=>x.sup===sup&&x.date>=o.from&&!o.ids.includes(x.id));if(!X.length)return;if(!(await ask(`حذف ${X.length} سطر مش موجودين بآخر كشف لـ«${sup}»؟ (مكررات أو أسطر قديمة) ما بتأثر على المصاريف.`,{title:'تنظيف الكشف',ok:'احذف',danger:true})))return;const old=S.matInv.slice(),ids=new Set(X.map(x=>x.id));S.matInv=MAT().filter(x=>!(x.sup===sup&&ids.has(x.id)));save();render();toast('انحذفوا',()=>{S.matInv=old;save();render()})};
 R.materials=()=>{const U=UI.mt=UI.mt||{sup:'',sg:'',q:'',v:'cat'};const sups=[...new Set(MAT().map(x=>x.sup))];if(U.sup&&!sups.includes(U.sup))U.sup='';
   const sg=U.sg&&sgFind(U.sg),inF=x=>(!U.sup||x.sup===U.sup)&&(!sg||sgIn(sg,x.date));const L=MAT().filter(inF),T=mtTotals(L);let bal=T.inv+T.pay-T.ret-T.rcv;
   /* كشف بيبدأ برصيد مدوّر: الرصيد = المدوّر + حركات الكشف من تاريخه (مش مجموع كل الكشوف القديمة) */
-  if(!sg){const MT=cfgS().matTot||{};bal=0;[...new Set(L.map(x=>x.sup))].forEach(sp=>{const o=MT[sp],Ls=L.filter(x=>x.sup===sp);if(o&&o.open!=null){const t=mtTotals(Ls.filter(x=>x.date>=o.from));bal+=o.open+t.inv+t.pay-t.ret-t.rcv}else{const t=mtTotals(Ls);bal+=t.inv+t.pay-t.ret-t.rcv}})}
+  if(!sg){const MT=cfgS().matTot||{};bal=0;[...new Set(L.map(x=>x.sup))].forEach(sp=>{const o=MT[sp],Ls=L.filter(x=>x.sup===sp);if(o&&o.open!=null){const t=mtTotals(Ls.filter(x=>mtInS(o,x)));bal+=o.open+t.inv+t.pay-t.ret-t.rcv}else{const t=mtTotals(Ls);bal+=t.inv+t.pay-t.ret-t.rcv}})}
   const its=L.flatMap(x=>x.items.map(i=>({...i,date:x.date,sgn:x.ty==='ret'?-1:1}))).filter(i=>!U.q||i.n.includes(U.q)||i.c.includes(U.q));
   const byC={},byN={};its.forEach(i=>{(byC[i.c]=byC[i.c]||{c:i.c,t:0,n:0}).t+=i.t*i.sgn;byC[i.c].n++;const b=byN[i.n]=byN[i.n]||{n:i.n,c:i.c,q:0,t:0,k:0,last:''};b.q+=i.q*i.sgn;b.t+=i.t*i.sgn;b.k++;if(i.date>b.last)b.last=i.date});
   const cs=Object.values(byC).sort((a,b)=>b.t-a.t),ns=Object.values(byN).sort((a,b)=>b.t-a.t),ct=sum(cs,x=>x.t);
-  const chk=!sg&&U.sup&&cfgS().matTot&&cfgS().matTot[U.sup],ok=chk&&(chk.open!=null?(()=>{const t=mtTotals(L.filter(x=>x.date>=chk.from));return Math.abs(chk.dr-chk.open-(t.inv+t.pay))<1&&Math.abs(chk.cr-(t.ret+t.rcv))<1})():Math.abs(chk.dr-(T.inv+T.pay))<1&&Math.abs(chk.cr-(T.ret+T.rcv))<1);
+  const cS=U.sup||(sups.length===1?sups[0]:''),chk=!sg&&cS&&cfgS().matTot&&cfgS().matTot[cS],xtra=chk&&chk.open!=null&&chk.ids?MAT().filter(x=>x.sup===cS&&x.date>=chk.from&&!chk.ids.includes(x.id)):[],ok=chk&&(chk.open!=null?(()=>{const t=mtTotals(L.filter(x=>x.sup===cS&&mtInS(chk,x)));return Math.abs(chk.dr-chk.open-(t.inv+t.pay))<1&&Math.abs(chk.cr-(t.ret+t.rcv))<1})():Math.abs(chk.dr-(T.inv+T.pay))<1&&Math.abs(chk.cr-(T.ret+T.rcv))<1);
   const opt=(a,v)=>a.map(o=>`<option value="${esc(o.v)}" ${o.v===v?'selected':''}>${esc(o.l)}</option>`).join('');
   const tl={inv:'🧾 فاتورة',ret:'↩ مردود',rcv:'💵 سند قبض',pay:'📤 سند دفع'};
   if(!MAT().length)return `<div class="panel" style="text-align:center;padding:30px"><div style="font-size:40px">🧱</div><b>ما في مشتريات مواد لسا</b><div class="mut" style="margin:6px 0 14px">استورد كشف حساب المورّد (PDF أو Excel)، وبيطلعلك كل فاتورة بأصنافها، ومجموع كل صنف (حديد، باطون، بلك…) وكمياته.</div><button class="btn" onclick="A.matImport()">📥 استيراد كشف</button></div>`;
@@ -2917,7 +2919,7 @@ R.materials=()=>{const U=UI.mt=UI.mt||{sup:'',sg:'',q:'',v:'cat'};const sups=[..
    <select onchange="UI.mt.sg=this.value;render()">${opt([{v:'',l:'كل الفترات'},...sgAll().filter(a=>{const s=sgFind(a.id);return s&&s.from}).map(a=>({v:a.id,l:'🏗 '+a.l}))],U.sg)}</select>
    <input type="search" placeholder="🔍 صنف أو تصنيف" value="${esc(U.q)}" onchange="UI.mt.q=this.value.trim();render()" style="max-width:180px"></div>
   <div class="cards">${card('المشتريات',fmt(T.inv)+' ₪')}${T.ret?card('المردودات',fmt(T.ret)+' ₪','g'):''}${card('المدفوع (سندات)',fmt(T.rcv-T.pay)+' ₪','g')}${card(sg?'صافي الفترة':'الرصيد المستحق',fmt(bal)+' ₪','r')}</div>
-  ${chk?`<div class="alert ${ok?'ok':'bad'}" style="margin-bottom:10px">${ok?'✓ المجموع مطابق لرصيد آخر الكشف':'⚠️ المجموع مش مطابق لآخر الكشف'} (مدين ${fmt(chk.dr)} · دائن ${fmt(chk.cr)} · رصيد ${fmt(chk.bal)}) <span class="mut">· آخر استيراد ${esc(chk.at||'')}</span></div>`:''}
+  ${chk?`<div class="alert ${ok?'ok':'bad'}" style="margin-bottom:10px">${ok?'✓ المجموع مطابق لرصيد آخر الكشف':'⚠️ المجموع مش مطابق لآخر الكشف'}${xtra.length?` <b>· في ${xtra.length} سطر بعد ${esc(chk.from)} مش موجودين بآخر كشف (ما انحسبوا بالرصيد)</b> <button class="btn sm" onclick="A.matDelX('${esc(cS)}')">🧹 احذفهم</button> <span class="mut">${xtra.slice(0,8).map(x=>esc(x.no+' '+x.date+' '+fmt(x.amt))).join(' · ')}</span>`:''} (مدين ${fmt(chk.dr)} · دائن ${fmt(chk.cr)} · رصيد ${fmt(chk.bal)}) <span class="mut">· آخر استيراد ${esc(chk.at||'')}</span></div>`:''}
   <div class="tabs" style="margin-bottom:8px">${[['cat','📊 حسب التصنيف'],['item','🔩 حسب الصنف'],['inv','🧾 الفواتير']].map(([k,l])=>`<button class="tab ${U.v===k?'on':''}" onclick="UI.mt.v='${k}';render()">${l}</button>`).join('')}</div>
   <div class="panel">${U.v==='cat'?table([{l:'التصنيف',f:x=>`<a href="#" onclick="event.preventDefault();UI.mt.q='${esc(x.c)}';UI.mt.v='item';render()">${esc(x.c)}</a>`},{l:'عدد السطور',n:1,f:x=>x.n},{l:'المبلغ ₪',n:1,f:x=>fmt(x.t)},{l:'النسبة',n:1,f:x=>ct?Math.round(x.t/ct*100)+'%':''}],cs,{actions:false,foot:`<td>المجموع</td><td></td><td class="n">${fmt(ct)}</td><td></td>`})
    :U.v==='item'?table([{l:'الصنف',f:x=>esc(x.n)},{l:'التصنيف',f:x=>`<a href="#" title="غيّر التصنيف" onclick="event.preventDefault();A.matCat(${esc(JSON.stringify(x.n))})">${esc(x.c)} ✏️</a>`},{l:'الكمية',n:1,f:x=>fmt(x.q)},{l:'متوسط السعر',n:1,f:x=>x.q?fmt(x.t/x.q):''},{l:'المبلغ ₪',n:1,f:x=>fmt(x.t)},{l:'مرّات',n:1,f:x=>x.k},{l:'آخر شراء',f:x=>esc(x.last)}],ns.slice(0,300),{actions:false,foot:`<td colspan="4">المجموع</td><td class="n">${fmt(sum(ns,x=>x.t))}</td><td colspan="2"></td>`})
@@ -3912,7 +3914,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v109';
+const APP_VER='v110';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
