@@ -2864,11 +2864,11 @@ const MT_CAT=[['حديد',/حديد|حدبد|زاويه|زاوية|ريشت|قو
  ['دهان وعزل',/دهان|زفته|زفتة|عزل|معجون|سيلكون|سيليكون|فرشا|رول/],['نقل',/نقل|تحميل/],['مسامير وبراغي',/مسامير|برغي|براغي|بوالد|بولاد/],['عدد وأدوات',/نايلون|^تب|ربس|دلو|ترله|كفوف|شفره|قلم|مشار|^w$/i]];
 const mtCat=n=>{for(const [c,re] of MT_CAT)if(re.test(n))return c;return 'أخرى'};
 /* بيقرأ سطور الكشف ويطلع: فواتير بأصنافها، مردودات، سندات، والرصيد الأخير */
-function matParse(lines){const J=lines.map(c=>Array.isArray(c)?c.join(' '):String(c||'')),rev=J.some(x=>MT_REV.test(x.normalize('NFKC').replace(/\s+/g,''))),L=J.map(x=>mtFix(x,rev)).filter(Boolean),R_=[];let cur=null,tot=null;
+function matParse(lines){const J=lines.map(c=>Array.isArray(c)?c.join(' '):String(c||'')),rev=J.some(x=>MT_REV.test(x.normalize('NFKC').replace(/\s+/g,''))),L=J.map(x=>mtFix(x,rev)).filter(Boolean),R_=[];let cur=null,tot=null,open=null;
   for(let i=0;i<L.length;i++){let s=L[i];
     if(/NIS/.test(s)&&!/\d{4}-\d\d-\d\d/.test(s)&&L[i+1]&&/\d{4}-\d\d-\d\d/.test(L[i+1]))s=s+' '+L[++i];
     const dm=s.match(/(\d{4}-\d\d-\d\d)/);
-    const sn=s.replace(/\s+/g,''),ty=/فاتورةمبيعات/.test(sn)?'inv':/مردودات/.test(sn)?'ret':/سندقبض/.test(sn)?'rcv':/سنددفع/.test(sn)?'pay':null;
+    const sn=s.replace(/\s+/g,'');if(!R_.length&&!dm&&open===null&&/المدور|رودملا/.test(sn.normalize('NFKC'))){const n0=s.split(' ').map(mtNum).find(x=>x!==null);if(n0!==null&&n0!==undefined){open=n0;continue}}const ty=/فاتورةمبيعات/.test(sn)?'inv':/مردودات/.test(sn)?'ret':/سندقبض/.test(sn)?'rcv':/سنددفع/.test(sn)?'pay':null;
     if(dm&&ty){const [pre,post]=[s.slice(0,dm.index),s.slice(dm.index+10)];const no=(post.match(/(\d{3,})\s*$/)||s.match(/(\d{3,})\s*$/)||[])[1]||'';
       const tk=pre.trim().split(' '),nums=[];let note=[];tk.forEach((t,j)=>{const n=mtNum(t);/* رقم بالملاحظة (مثل «حواله 2456») قبل الأعمدة: لاحقه كلمة مش رقم */if(n!==null&&!nums.length&&tk[j+1]&&mtNum(tk[j+1])===null&&tk[j+1]!=='NIS'){note.push(t);return}if(n===null){if(!nums.length&&t!=='NIS')note.push(t)}else nums.push(n)});
       /* الترتيب: الرصيد، دائن، مدين، [العملة]، المبلغ، السعر */
@@ -2878,6 +2878,7 @@ function matParse(lines){const J=lines.map(c=>Array.isArray(c)?c.join(' '):Strin
     const bm=s.match(/^([\d,]+\.\d+)\s+([\d,]+\.\d+)\s+([\d,]+\.\d+)\s+ا\s*ل\s*ر\s*ص\s*ي\s*د$/);if(bm){tot={bal:mtNum(bm[1]),cr:mtNum(bm[2]),dr:mtNum(bm[3])};cur=null;continue}
     if(cur&&(cur.ty==='inv'||cur.ty==='ret')){const tk=s.split(' '),n=[];let k=0;while(k<tk.length&&n.length<4&&mtNum(tk[k])!==null)n.push(mtNum(tk[k++]));
       if(n.length===4){const name=mtJoin(tk.slice(k).join(' '));if(name&&!/الرصيد|الشيكات/.test(name.replace(/\s+/g,''))){const [t,d,p,q]=n;cur.items.push({n:name,q,p,d,t,c:mtCat(name)})}}}}
+  if(tot&&open!==null){tot.open=open;tot.from=R_[0]?.date||''}
   return{rows:R_,tot}}
 const mtTotals=(L,f)=>{const r=L.filter(x=>!f||f(x));return{inv:sum(r.filter(x=>x.ty==='inv'),x=>x.amt),ret:sum(r.filter(x=>x.ty==='ret'),x=>x.amt),rcv:sum(r.filter(x=>x.ty==='rcv'),x=>x.amt),pay:sum(r.filter(x=>x.ty==='pay'),x=>x.amt)}};
 /* قراءة PDF الكشف حرف بحرف: نرتّب على السطر من اليسار لليمين ونحط مسافة لما تكون الفجوة كبيرة (زي ما بيطلع بالطباعة) */
@@ -2901,11 +2902,13 @@ A.matCat=async n=>{const cs=[...MT_CAT.map(x=>x[0]),'أخرى',...new Set(MAT().
   MAT().forEach(x=>x.items.forEach(i=>{if(i.n===n){i.c=r.c.trim();i.cx=1}}));save();render()};
 A.matDelSup=async sup=>{const n=MAT().filter(x=>x.sup===sup).length;if(!(await ask(`حذف كل بيانات «${sup}» المستوردة (${n} حركة)؟ ما بتأثر على المصاريف.`,{title:'حذف كشف',ok:'احذف',danger:true})))return;const old=S.matInv.slice();S.matInv=MAT().filter(x=>x.sup!==sup);save();render();toast('انحذف',()=>{S.matInv=old;save();render()})};
 R.materials=()=>{const U=UI.mt=UI.mt||{sup:'',sg:'',q:'',v:'cat'};const sups=[...new Set(MAT().map(x=>x.sup))];if(U.sup&&!sups.includes(U.sup))U.sup='';
-  const sg=U.sg&&sgFind(U.sg),inF=x=>(!U.sup||x.sup===U.sup)&&(!sg||sgIn(sg,x.date));const L=MAT().filter(inF),T=mtTotals(L),bal=T.inv+T.pay-T.ret-T.rcv;
+  const sg=U.sg&&sgFind(U.sg),inF=x=>(!U.sup||x.sup===U.sup)&&(!sg||sgIn(sg,x.date));const L=MAT().filter(inF),T=mtTotals(L);let bal=T.inv+T.pay-T.ret-T.rcv;
+  /* كشف بيبدأ برصيد مدوّر: الرصيد = المدوّر + حركات الكشف من تاريخه (مش مجموع كل الكشوف القديمة) */
+  if(!sg){const MT=cfgS().matTot||{};bal=0;[...new Set(L.map(x=>x.sup))].forEach(sp=>{const o=MT[sp],Ls=L.filter(x=>x.sup===sp);if(o&&o.open!=null){const t=mtTotals(Ls.filter(x=>x.date>=o.from));bal+=o.open+t.inv+t.pay-t.ret-t.rcv}else{const t=mtTotals(Ls);bal+=t.inv+t.pay-t.ret-t.rcv}})}
   const its=L.flatMap(x=>x.items.map(i=>({...i,date:x.date,sgn:x.ty==='ret'?-1:1}))).filter(i=>!U.q||i.n.includes(U.q)||i.c.includes(U.q));
   const byC={},byN={};its.forEach(i=>{(byC[i.c]=byC[i.c]||{c:i.c,t:0,n:0}).t+=i.t*i.sgn;byC[i.c].n++;const b=byN[i.n]=byN[i.n]||{n:i.n,c:i.c,q:0,t:0,k:0,last:''};b.q+=i.q*i.sgn;b.t+=i.t*i.sgn;b.k++;if(i.date>b.last)b.last=i.date});
   const cs=Object.values(byC).sort((a,b)=>b.t-a.t),ns=Object.values(byN).sort((a,b)=>b.t-a.t),ct=sum(cs,x=>x.t);
-  const chk=!sg&&U.sup&&cfgS().matTot&&cfgS().matTot[U.sup],ok=chk&&Math.abs(chk.dr-(T.inv+T.pay))<1&&Math.abs(chk.cr-(T.ret+T.rcv))<1;
+  const chk=!sg&&U.sup&&cfgS().matTot&&cfgS().matTot[U.sup],ok=chk&&(chk.open!=null?(()=>{const t=mtTotals(L.filter(x=>x.date>=chk.from));return Math.abs(chk.dr-chk.open-(t.inv+t.pay))<1&&Math.abs(chk.cr-(t.ret+t.rcv))<1})():Math.abs(chk.dr-(T.inv+T.pay))<1&&Math.abs(chk.cr-(T.ret+T.rcv))<1);
   const opt=(a,v)=>a.map(o=>`<option value="${esc(o.v)}" ${o.v===v?'selected':''}>${esc(o.l)}</option>`).join('');
   const tl={inv:'🧾 فاتورة',ret:'↩ مردود',rcv:'💵 سند قبض',pay:'📤 سند دفع'};
   if(!MAT().length)return `<div class="panel" style="text-align:center;padding:30px"><div style="font-size:40px">🧱</div><b>ما في مشتريات مواد لسا</b><div class="mut" style="margin:6px 0 14px">استورد كشف حساب المورّد (PDF أو Excel)، وبيطلعلك كل فاتورة بأصنافها، ومجموع كل صنف (حديد، باطون، بلك…) وكمياته.</div><button class="btn" onclick="A.matImport()">📥 استيراد كشف</button></div>`;
@@ -3909,7 +3912,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v108';
+const APP_VER='v109';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
