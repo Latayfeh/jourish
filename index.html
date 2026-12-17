@@ -597,12 +597,16 @@ async function j1Pack(data,pw,i=600000){const salt=crypto.getRandomValues(new Ui
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']),key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:i},base,{name:'AES-GCM',length:256},false,['encrypt']);
   const site=APP_VER[0]==='L'?'life':'home',ad=new TextEncoder().encode('jourish-export|'+site);
   return {app:'jourish-export',v:1,site,ver:APP_VER,at:new Date().toISOString(),kdf:{n:'PBKDF2',h:'SHA-256',i,s:j1B64(salt)},iv:j1B64(iv),d:j1B64(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:ad},key,new TextEncoder().encode(JSON.stringify(data))))}}
+/* للموقع الجديد: توزيع كل مصروف على المراحل بنفس حساب هالموقع (تقسيم، نسب المعلم، قاعدة البند، التاريخ) */
+function j1Data(){if(typeof SG!=='function'||typeof sgRows!=='function')return S;const r2=x=>Math.round(x*100)/100,al=[];
+  for(const s of SG()){for(const e of sgRows(s))al.push([e.id,s.id,r2(e.amt)]);for(const p of s.parts||[])for(const e of sgRows({...p,parts:[]}))al.push([e.id,p.id,r2(e.amt),1])}
+  return {...S,_sg:{stages:SG(),alloc:al}}}
 async function j1Export(){if(!S)return;
   const r=await askForm('📦 تصدير للموقع الجديد',[{k:'pw',l:'كلمة سر للملف (10 خانات أو أكثر)',t:'password',req:1},{k:'pw2',l:'اكتبها مرة ثانية',t:'password',req:1}],{ok:'تصدير',
     note:'بيطلع ملف واحد فيه كل بياناتك، مشفّر بهالكلمة. بالموقع الجديد: الإعدادات ← استيراد من إكسل ← اختار الملف واكتب نفس الكلمة. المرفقات والصور ما بتدخل بالملف.',
     check:v=>v.pw.length<10?'كلمة السر لازم 10 خانات أو أكثر':v.pw!==v.pw2?'الكلمتين مش متطابقتين':null});
   if(!r)return;toast('جاري التجهيز…');
-  try{const f=await j1Pack(S,r.pw),b=new Blob([JSON.stringify(f)],{type:'application/octet-stream'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Jourish_to_One_'+f.site+'_'+today()+'.j1x';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  try{const f=await j1Pack(j1Data(),r.pw),b=new Blob([JSON.stringify(f)],{type:'application/octet-stream'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Jourish_to_One_'+f.site+'_'+today()+'.j1x';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
     info('انعمل الملف ونزل عندك. افتحه من الموقع الجديد. الملف مشفّر، بس احذفه بعد ما تخلص الاستيراد.','📦 تصدير للموقع الجديد')}
   catch(e){info('ما زبط التصدير: '+(e&&e.message||e))}}
 const j1Btn=()=>'<button class="btn sec" onclick="j1Export()" title="ملف واحد مشفّر لنقل بياناتك لـ Jourish One">📦 تصدير للموقع الجديد</button>';
@@ -3905,7 +3909,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v106';
+const APP_VER='v107';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
