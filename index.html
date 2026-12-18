@@ -603,13 +603,36 @@ function j1Data(){if(typeof SG!=='function'||typeof sgRows!=='function')return S
   return {...S,_sg:{stages:SG(),alloc:al}}}
 async function j1Export(){if(!S)return;
   const r=await askForm('📦 تصدير للموقع الجديد',[{k:'pw',l:'كلمة سر للملف (10 خانات أو أكثر)',t:'password',req:1},{k:'pw2',l:'اكتبها مرة ثانية',t:'password',req:1}],{ok:'تصدير',
-    note:'بيطلع ملف واحد فيه كل بياناتك، مشفّر بهالكلمة. بالموقع الجديد: الإعدادات ← استيراد من إكسل ← اختار الملف واكتب نفس الكلمة. المرفقات والصور ما بتدخل بالملف.',
+    note:'بيطلع ملف واحد فيه كل بياناتك، مشفّر بهالكلمة. بالموقع الجديد: الإعدادات ← استيراد من إكسل ← اختار الملف واكتب نفس الكلمة. المرفقات إلها زر لحالها: «📎 تصدير المرفقات».',
     check:v=>v.pw.length<10?'كلمة السر لازم 10 خانات أو أكثر':v.pw!==v.pw2?'الكلمتين مش متطابقتين':null});
   if(!r)return;toast('جاري التجهيز…');
   try{const f=await j1Pack(j1Data(),r.pw),b=new Blob([JSON.stringify(f)],{type:'application/octet-stream'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Jourish_to_One_'+f.site+'_'+today()+'.j1x';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
     info('انعمل الملف ونزل عندك. افتحه من الموقع الجديد. الملف مشفّر، بس احذفه بعد ما تخلص الاستيراد.','📦 تصدير للموقع الجديد')}
   catch(e){info('ما زبط التصدير: '+(e&&e.message||e))}}
-const j1Btn=()=>'<button class="btn sec" onclick="j1Export()" title="ملف واحد مشفّر لنقل بياناتك لـ Jourish One">📦 تصدير للموقع الجديد</button>';
+/* ========= 📎 تصدير المرفقات للموقع الجديد: بينزّل كل ملف من Dropbox، بيفكه بمفتاحك، وبيحطه بملف مشفّر بكلمة سر. ما بيمسح ولا بيغيّر شي هون ========= */
+const j1U32=n=>{const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,n);return b};
+function j1FileList(){const L=(S.atts||[]).filter(a=>a&&a.path).map(a=>({a,get:async()=>{const b=await dbxGetBin(a.path);return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},DEK,b.slice(12)))}}));
+  for(const d of S.docs||[])(d&&d.att||[]).forEach((x,i)=>{if(x&&x.data)L.push({a:{id:'leg-'+d.id+'-'+i,t:'docs',rid:d.id,name:x.name||'',type:x.type||'',path:'leg/'+d.id+'/'+i},get:async()=>Uint8Array.from(atob(x.data.split(',')[1]),c=>c.charCodeAt(0))})});return L}
+async function j1FilePack(L,pw,prog,it=600000,max=180e6){const te=new TextEncoder(),site=APP_VER[0]==='L'?'life':'home',salt=crypto.getRandomValues(new Uint8Array(16)),out=[],bad=[];
+  const base=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']),key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},base,{name:'AES-GCM',length:256},false,['encrypt']);
+  const hd=te.encode(JSON.stringify({site,ver:APP_VER,kdf:{n:'PBKDF2',h:'SHA-256',i:it,s:j1B64(salt)}})),start=()=>({p:[te.encode('J1ATT1\n'),j1U32(hd.length),hd],z:0,n:0});let c=start();
+  for(let k=0;k<L.length;k++){if(prog)prog(k+1,L.length);let b=null;for(let r=0;r<3&&!b;r++)try{b=await L[k].get()}catch(e){if(r<2)await new Promise(x=>setTimeout(x,700*(r+1)))}
+    if(!b){bad.push(L[k].a.name||'?');continue}
+    const {thumb,...m}=L[k].a,mj=te.encode(JSON.stringify({...m,size:b.length})),pl=new Uint8Array(4+mj.length+b.length);pl.set(j1U32(mj.length));pl.set(mj,4);pl.set(b,4+mj.length);
+    const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:te.encode('jourish-att|'+site)},key,pl));
+    if(c.n&&c.z+ct.length>max){out.push(c);c=start()}c.p.push(new Blob([j1U32(12+ct.length),iv,ct]));c.z+=ct.length;c.n++}
+  if(c.n)out.push(c);return {files:out.map(x=>new Blob(x.p,{type:'application/octet-stream'})),n:out.reduce((a,x)=>a+x.n,0),bad,site}}
+async function j1Files(){if(!S)return;const L=j1FileList();if(!L.length)return info('ما في مرفقات محفوظة بهالموقع.','📎 تصدير المرفقات');
+  if((S.atts||[]).length&&MODE!=='dbx')return info('المرفقات محفوظة على Dropbox. افتح الموقع من الرابط واربطه مع Dropbox أول، بعدين صدّر.','📎 تصدير المرفقات');
+  const r=await askForm('📎 تصدير المرفقات للموقع الجديد',[{k:'pw',l:'كلمة سر للملف (10 خانات أو أكثر)',t:'password',req:1},{k:'pw2',l:'اكتبها مرة ثانية',t:'password',req:1}],{ok:'تصدير',
+    note:'عندك '+L.length+' مرفق (صور، وثائق، حجج…). بينزلوا من Dropbox وبينحطوا بملف مشفّر بهالكلمة. خلي الصفحة مفتوحة لحد ما يخلص. بالموقع الجديد: الإعدادات ← استيراد من إكسل ← اختار الملف. ما بينمسح شي من هون.',
+    check:v=>v.pw.length<10?'كلمة السر لازم 10 خانات أو أكثر':v.pw!==v.pw2?'الكلمتين مش متطابقتين':null});
+  if(!r)return;clearTimeout(idleT);
+  try{const x=await j1FilePack(L,r.pw,(a,n)=>toast('📎 '+a+' من '+n+'…'));if(!x.n)return info('ما قدرت أنزّل ولا ملف. تأكد من الإنترنت وجرّب مرة ثانية.','📎 تصدير المرفقات');
+    for(let i=0;i<x.files.length;i++){const a=document.createElement('a');a.href=URL.createObjectURL(x.files[i]);a.download='Jourish_files_'+x.site+'_'+today()+(x.files.length>1?'_'+(i+1):'')+'.j1a';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);await new Promise(z=>setTimeout(z,800))}
+    info('نزل '+(x.files.length>1?x.files.length+' ملفات':'ملف واحد')+' فيه '+x.n+' مرفق.'+(x.bad.length?' ما زبط ينزل '+x.bad.length+': '+x.bad.slice(0,10).join('، '):'')+' افتحه من الموقع الجديد، وبعدها احذفه من جهازك.','📎 تصدير المرفقات')}
+  catch(e){info('ما زبط التصدير: '+(e&&e.message||e))}finally{armIdle()}}
+const j1Btn=()=>'<button class="btn sec" onclick="j1Export()" title="ملف واحد مشفّر لنقل بياناتك لـ Jourish One">📦 تصدير للموقع الجديد</button><button class="btn sec" onclick="j1Files()" title="كل الصور والوثائق المرفقة بملف مشفّر لـ Jourish One">📎 تصدير المرفقات</button>';
 
 /* ========= شاشات الدخول ========= */
 const L=h=>{$('#lbox').innerHTML=h;document.querySelectorAll('#lbox input[type=password]').forEach(i=>{const w=document.createElement('div');w.className='pwwrap';i.parentNode.insertBefore(w,i);w.appendChild(i);const b=document.createElement('button');b.type='button';b.textContent='👁';b.title='إظهار / إخفاء الباسورد';b.onclick=()=>{i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'👁':'🙈';i.focus()};w.appendChild(b)})};
@@ -3915,7 +3938,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 /* تطبيق على الشاشة الرئيسية (PWA): يشتغل لما ينفتح من رابط https */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* تنبيه بالنسخة الجديدة: لو انرفع تحديث والصفحة مفتوحة من قبل، يطلع زر "حدّث الآن" بدل ما تتذكر F5 */
-const APP_VER='v111';
+const APP_VER='v112';
 async function updCheck(){
   if(location.protocol!=='https:'||UI.updShown)return;
   try{const t=await fetch('ver.json?ck='+Date.now(),{cache:'no-store'}).then(r=>r.json()),m=t.home;
